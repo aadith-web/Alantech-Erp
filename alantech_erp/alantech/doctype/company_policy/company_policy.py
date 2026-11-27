@@ -3,6 +3,7 @@ import re
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.model.naming import make_autoname
 from frappe.utils import getdate, nowdate
 
 # Roles allowed to publish, archive and edit published policies
@@ -13,23 +14,47 @@ PRIVILEGED_ROLES = {"HR Manager", "HR User", "System Manager"}
 
 
 class CompanyPolicy(Document):
+    def before_insert(self):
+        """Policy Code is system generated: <company abbreviation>-CP-001, -002, ... (also the record name)."""
+        company = frappe.defaults.get_user_default("Company") or frappe.db.get_single_value(
+            "Global Defaults", "default_company"
+        )
+        abbr = company and frappe.db.get_value("Company", company, "abbr")
+        if not abbr:
+            frappe.throw(_("Set a default Company with an abbreviation to generate the Policy Code."))
+        code = make_autoname(f"{abbr}-CP-.###")
+        while frappe.db.exists("Company Policy", code):
+            code = make_autoname(f"{abbr}-CP-.###")
+        self.policy_code = code
+
     def validate(self):
         self.policy_code = (self.policy_code or "").strip()
         self.policy_title = (self.policy_title or "").strip()
         self.last_updated = nowdate()
-        self.version = (self.version or "").strip()
-        self.validate_version()
         self.validate_category()
+        self.set_version()
         self.validate_status_authorization()
         self.validate_applicability()
         if self.status == "Published":
             self.validate_publication()
 
-    def validate_version(self):
-        if not re.fullmatch(r"[A-Za-z0-9._-]{1,20}", self.version or ""):
-            frappe.throw(
-                _("Version may contain only letters, numbers, '.', '_' and '-' (max 20 characters).")
-            )
+    def set_version(self):
+        """Version is system generated: next number within the policy category (1.0, 2.0, ...)."""
+        before = self.get_doc_before_save()
+        if before and before.category == self.category:
+            self.version = before.version  # unchanged category: keep the existing version
+            return
+        latest = 0
+        for (value,) in frappe.get_all(
+            "Company Policy",
+            filters={"category": self.category, "name": ["!=", self.name]},
+            fields=["version"],
+            as_list=True,
+        ):
+            match = re.match(r"\s*(\d+)", value or "")
+            if match:
+                latest = max(latest, int(match.group(1)))
+        self.version = f"{latest + 1}.0"
 
     def validate_category(self):
         before = self.get_doc_before_save()
