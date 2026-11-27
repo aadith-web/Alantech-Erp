@@ -103,7 +103,12 @@ class EmployeeAssetHandover(Document):
 		if not self.inspection_required:
 			self.inspected_by = self.inspection_date = self.inspection_remarks = None
 		for row in self.items:
+			if not row.asset:
+				continue  # an empty row is dropped in validate_items
+			# blank until an asset is picked in the form (ClickUp 14yr2e58p0u); filled for API / Data Import rows
 			row.condition = row.condition or GOOD
+			if not cint(row.qty) and not is_grouped_asset(row.asset):
+				row.qty = 1
 			if row.condition != DAMAGED:
 				row.issue_description = None
 

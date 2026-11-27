@@ -325,6 +325,9 @@ fixtures = [
 ]
 
 doc_events = {
+    # Appraisal: self appraisal by the appraisee only; KRAs / feedback by HR or reporting manager
+    "Appraisal": {"before_validate": "alantech_erp.setup.appraisal_access.validate"},
+    "Employee Performance Feedback": {"validate": "alantech_erp.setup.appraisal_access.validate_feedback"},
     # Single Asset: one asset per unit, the rest split off in the background (ClickUp 14yr2e58hv1)
     "Asset": {
         "on_submit": "alantech_erp.setup.asset_creation_mode.on_submit",
@@ -777,6 +780,7 @@ after_migrate = [
     "alantech_erp.setup.asset_handover.execute",
     # Asset > Create As (Grouped Asset / Single Asset) (ClickUp 14yr2e58hv1)
     "alantech_erp.setup.asset_creation_mode.execute",
+    "alantech_erp.setup.asset_list_view.execute",
     # Employee / Employee Uniform Issue on the Stock Entry made by a uniform issue
     "alantech_erp.setup.uniform_issue.execute",
     # Quotation approval workflow (Sales Manager, Level 2 above the Selling Settings limit)
