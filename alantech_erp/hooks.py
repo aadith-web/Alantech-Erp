@@ -613,6 +613,8 @@ scheduler_events = {
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
         # sales follow-ups due today / overdue, one notification per owner (CRM C10)
         "alantech_erp.sales.activity.send_follow_up_reminders",
+        # probation ending within 30 days: email HR Manager + department head, ToDo (ClickUp 14yr2e58rwp)
+        "alantech_erp.hr.probation.send_probation_alerts",
     ],
     "monthly": [
         "alantech_erp.setup.shifts.ensure_holiday_lists",
