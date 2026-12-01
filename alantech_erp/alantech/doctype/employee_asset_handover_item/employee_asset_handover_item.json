@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-10-30 12:30:00.000000",
- "modified": "2026-11-25 16:53:10.304580",
+ "modified": "2026-11-27 17:58:16.923248",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -56,23 +56,23 @@
    "fieldname": "qty",
    "fieldtype": "Int",
    "label": "Quantity",
-   "default": "1",
-   "reqd": 1,
    "non_negative": 1,
    "in_list_view": 1,
    "columns": 1,
-   "description": "Quantity issued or received. Cannot be more than the Available Qty."
+   "description": "Filled when the asset is picked (Issue: 1; Receipt: what the employee holds). Cannot be more than the Available Qty.",
+   "read_only_depends_on": "eval:!doc.asset",
+   "mandatory_depends_on": "eval:doc.asset"
   },
   {
    "fieldname": "condition",
    "fieldtype": "Select",
    "label": "Condition",
-   "options": "Good\nDamaged",
+   "options": "\nGood\nDamaged",
    "in_list_view": 1,
    "columns": 2,
-   "default": "Good",
-   "reqd": 1,
-   "description": "Issue: condition when handed to the employee. Receipt: condition when returned; Damaged creates an Asset Repair on submit."
+   "description": "Good when the asset is picked. Issue: condition when handed to the employee. Receipt: condition when returned; Damaged creates an Asset Repair on submit.",
+   "read_only_depends_on": "eval:!doc.asset",
+   "mandatory_depends_on": "eval:doc.asset"
   },
   {
    "fieldname": "current_location",

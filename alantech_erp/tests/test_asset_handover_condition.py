@@ -26,7 +26,10 @@ DOCTYPE = "Employee Asset Handover"
 class UnitTestConditionField(UnitTestCase):
 	def test_condition_dropdown_on_every_row(self):
 		df = frappe.get_meta("Employee Asset Handover Item").get_field("condition")
-		self.assertEqual((df.fieldtype, df.options.split("\n"), df.default, df.reqd), ("Select", ["Good", "Damaged"], "Good", 1))
+		# no default: blank until an asset is picked, then Good (ClickUp 14yr2e58p0u)
+		# blank option, no default, mandatory once the row has an asset; Good when the asset is picked
+		self.assertEqual((df.fieldtype, df.options.split("\n"), df.default, df.mandatory_depends_on),
+			("Select", ["", "Good", "Damaged"], None, "eval:doc.asset"))
 		self.assertFalse(df.depends_on)  # not only a Receipt with inspection
 		self.assertIn("Damaged", frappe.get_meta("Employee Asset Handover Item").get_field("issue_description").mandatory_depends_on)
 

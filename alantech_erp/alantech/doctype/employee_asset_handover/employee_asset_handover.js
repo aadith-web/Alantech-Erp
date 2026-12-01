@@ -93,7 +93,7 @@ frappe.ui.form.on("Employee Asset Handover", {
 						asset: a.asset, asset_name: a.asset_name, current_location: a.location,
 						return_location: a.location,
 						warranty: a.warranty, warranty_expiry_date: a.warranty_expiry_date,
-						qty: a.qty || 1, available_qty: a.qty || 1,
+						qty: a.qty || 1, available_qty: a.qty || 1, condition: "Good",
 					})
 				);
 				frm.refresh_field("items");
@@ -166,7 +166,10 @@ frappe.ui.form.on("Employee Asset Handover Item", {
 	asset(frm, cdt, cdn) {
 		const row = locals[cdt][cdn];
 		if (!row.asset) {
-			["asset_name", "current_location", "return_location", "available_qty", "warranty", "warranty_expiry_date"].forEach((f) => frappe.model.set_value(cdt, cdn, f, null));
+			// Quantity and Condition stay blank (and read-only) until an asset is picked (ClickUp 14yr2e58p0u)
+			["asset_name", "current_location", "return_location", "available_qty", "warranty", "warranty_expiry_date",
+				"qty", "condition", "issue_description"].forEach((f) => frappe.model.set_value(cdt, cdn, f, null));
+			alt_handover_columns(frm);
 			alt_total_assets(frm);
 			return;
 		}
@@ -188,6 +191,8 @@ frappe.ui.form.on("Employee Asset Handover Item", {
 					warranty_expiry_date: d.warranty_expiry_date,
 					// Receipt: everything the employee holds; Issue: 1 to start with
 					qty: frm.doc.transaction_type === "Receipt" ? d.available_qty || 1 : 1,
+					// Good to start with; HR changes it to Damaged when needed
+					condition: locals[cdt][cdn].condition || "Good",
 				});
 				if (d.warranty_expired && frm.doc.transaction_type === "Issue") {
 					frappe.show_alert({

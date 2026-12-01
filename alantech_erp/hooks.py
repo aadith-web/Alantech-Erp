@@ -72,6 +72,10 @@ web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # Grade / Sub Band / Amount on Employee Promotion (ClickUp 14yr2e58nc6)
+    "Employee Promotion": "public/js/employee_promotion.js",
+    # "Create Promotion" on a submitted Appraisal (ClickUp 14yr2e58nc7)
+    "Appraisal": "public/js/appraisal.js",
     # Create As Grouped Asset / Single Asset (ClickUp 14yr2e58hv1)
     "Asset": "public/js/asset.js",
     "Employee": "public/js/employee.js",
@@ -272,6 +276,8 @@ fixtures = [
     {"dt": "Print Format", "filters": [["name", "in", ["Offer Letter", "Appointment Letter"]]]},
     {"dt": "Letter Head", "filters": [["name", "in", ["AlanTech"]]]},
     {"dt": "Dashboard Chart", "filters": [["name", "in", ["Attendance Count"]]]},
+    # one Custom Field entry only: every entry of a doctype exports to the same
+    # fixtures/custom_field.json, so a second entry overwrites the first
     {"dt": "Custom Field", "or_filters": [
         ["fieldname", "like", "alt\\_%"],
         ["name", "in", [
@@ -288,6 +294,8 @@ fixtures = [
           "Company-custom_hr_signatory_name",
           "Company-custom_hr_email",
           "Company-custom_hr_office_address",
+          "Employee Promotion-branch",
+          "Employee Promotion-location",
         ]],
     ]},
     {"dt": "Property Setter", "or_filters": [
@@ -312,12 +320,14 @@ fixtures = [
         "Vice President",
     ]]]},
     {"dt": "Department", "filters": [["name", "!=", "All Departments"]]},
-    {"dt": "Custom Field", "filters": [["name", "in", ["Employee Promotion-branch","Employee Promotion-location"]]]},
     {"dt": "Client Script", "filters": [["name", "=", "Notification List Subject Format"]]},
     {"dt": "Document Type Master"}
 ]
 
 doc_events = {
+    # Appraisal: self appraisal by the appraisee only; KRAs / feedback by HR or reporting manager
+    "Appraisal": {"before_validate": "alantech_erp.setup.appraisal_access.validate"},
+    "Employee Performance Feedback": {"validate": "alantech_erp.setup.appraisal_access.validate_feedback"},
     # Single Asset: one asset per unit, the rest split off in the background (ClickUp 14yr2e58hv1)
     "Asset": {
         "on_submit": "alantech_erp.setup.asset_creation_mode.on_submit",
@@ -327,6 +337,11 @@ doc_events = {
     },
     # Level + Band unique across grades, one row per Sub Band, Gross Amount > 0 (ClickUp 14yr2e586v1)
     "Employee Grade": {"validate": "alantech_erp.setup.employee_grade.validate"},
+    # Grade / Sub Band / Amount; Amount -> Revised CTC on submit (ClickUp 14yr2e58nc6)
+    "Employee Promotion": {
+        "validate": "alantech_erp.setup.promotion_grade.validate",
+        "before_submit": "alantech_erp.setup.promotion_grade.before_submit",
+    },
     # earnings formulas written from Percentage / Percentage Of (ClickUp 14yr2e586v4)
     "Salary Structure": {
         "validate": "alantech_erp.setup.default_salary_structure.set_percentage_formulas",
@@ -598,6 +613,8 @@ scheduler_events = {
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
         # sales follow-ups due today / overdue, one notification per owner (CRM C10)
         "alantech_erp.sales.activity.send_follow_up_reminders",
+        # probation ending within 30 days: email HR Manager + department head, ToDo (ClickUp 14yr2e58rwp)
+        "alantech_erp.hr.probation.send_probation_alerts",
     ],
     "monthly": [
         "alantech_erp.setup.shifts.ensure_holiday_lists",
@@ -765,6 +782,7 @@ after_migrate = [
     "alantech_erp.setup.asset_handover.execute",
     # Asset > Create As (Grouped Asset / Single Asset) (ClickUp 14yr2e58hv1)
     "alantech_erp.setup.asset_creation_mode.execute",
+    "alantech_erp.setup.asset_list_view.execute",
     # Employee / Employee Uniform Issue on the Stock Entry made by a uniform issue
     "alantech_erp.setup.uniform_issue.execute",
     # Quotation approval workflow (Sales Manager, Level 2 above the Selling Settings limit)
@@ -787,6 +805,11 @@ after_migrate = [
     "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.execute",
     # Employee Grade Level / Band / Sub Bands table; Sub Band master A to E (ClickUp 14yr2e586v1)
     "alantech_erp.setup.employee_grade.execute",
+    # Employee Promotion: Grade / Sub Band / Amount custom fields (ClickUp 14yr2e58nc6)
+    "alantech_erp.setup.promotion_grade.execute",
+    # Employee role: SELECT on Designation / KRA / Employee Feedback Criteria so an employee can save
+    # and submit their Appraisal ("Insufficient Permission for Designation")
+    "alantech_erp.setup.appraisal_permissions.execute",
     # Loan Management flow (HR-F05-x): existing HR Managers get Loan Manager
     "alantech_erp.setup.loan_roles.execute",
     # Loan Management flow (HR-F05-x): employee loan ledgers, Loan Product accounts, Company settings
