@@ -439,7 +439,7 @@ def _metrics(ctx):
 	bal_prev = _leave_balance_on(ctx.active_ids, prev_end, lwp)
 
 	return [
-		{"key": "attendance", "value": att, "delta": round(att - att_prev, 1) if att is not None and att_prev is not None else 0,},
+		{"key": "attendance", "value": att, "delta":  round(att - att_prev, 1)},
 		{"key": "attrition", "value": attr, "delta": round(attr - attr_prev, 1)},
 		{"key": "payroll", "value": pay, "delta": round((pay - pay_prev) / pay_prev * 100, 1) if pay_prev else 0},
 		{"key": "leave_balance", "value": round(bal, 1), "delta": round(bal - bal_prev, 1)},
@@ -448,7 +448,7 @@ def _metrics(ctx):
 
 def _attendance_rate(ids, start, end):
 	if not ids or start > end:
-		return None
+		return 0.0
 	statuses = frappe.get_list(
 		"Attendance",
 		filters={
@@ -461,7 +461,7 @@ def _attendance_rate(ids, start, end):
 		limit_page_length=0,
 	)
 	if not statuses:
-		return None
+		return 0.0
 	credit = sum(1 if s in ("Present", "Work From Home") else 0.5 if s == "Half Day" else 0 for s in statuses)
 	return round(credit / len(statuses) * 100, 1)
 
@@ -502,14 +502,20 @@ def _payroll(ids, start, end):
 
 
 def _leave_balance_on(ids, on_date, lwp):
-	"""Average leave balance per employee, from the leave ledger (approximate)."""
+	"""Average leave balance per employee, using HRMS's own balance calculation."""
 	if not ids:
 		return 0.0
-	filters = {"employee": ["in", ids], "docstatus": 1, "is_expired": 0, "from_date": ["<=", str(on_date)]}
-	if lwp:
-		filters["leave_type"] = ["not in", lwp]
-	rows = frappe.get_list("Leave Ledger Entry", filters=filters, pluck="leaves", limit_page_length=0)
-	return sum(flt(r) for r in rows) / len(ids)
+	from hrms.hr.doctype.leave_application.leave_application import get_leave_balance_on
+
+	rows = frappe.get_list(
+		"Leave Ledger Entry",
+		filters={"employee": ["in", ids], "docstatus": 1, "leave_type": ["not in", lwp or [""]]},
+		fields=["employee", "leave_type"],
+		limit_page_length=0,
+	)
+	pairs = {(r.employee, r.leave_type) for r in rows}
+	total = sum(flt(get_leave_balance_on(emp, lt, on_date)) for emp, lt in pairs)
+	return total / len(ids)
 
 
 # ---------------------------------------------------------------- routes
