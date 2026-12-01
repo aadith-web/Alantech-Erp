@@ -808,6 +808,9 @@ after_migrate = [
     "alantech_erp.setup.asset_handover.execute",
     # Asset Request > Asset Inspection fields for returns (ClickUp 14yr2e58th7)
     "alantech_erp.setup.asset_request_return.execute",
+    # HR (and Employee for the category) may pick Asset Category / Asset on an Asset Request
+    # (SELECT only, ClickUp 14yr2e58tdm)
+    "alantech_erp.setup.asset_request_permissions.execute",
     # Asset > Create As (Grouped Asset / Single Asset) (ClickUp 14yr2e58hv1)
     "alantech_erp.setup.asset_creation_mode.execute",
     "alantech_erp.setup.asset_list_view.execute",
