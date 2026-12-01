@@ -3,7 +3,7 @@
  "allow_import": 1,
  "autoname": "naming_series:",
  "creation": "2026-10-30 12:30:00.000000",
- "modified": "2026-11-25 16:53:10.304580",
+ "modified": "2026-12-01 10:00:00.000000",
  "doctype": "DocType",
  "document_type": "Document",
  "engine": "InnoDB",
@@ -37,6 +37,7 @@
   "remarks",
   "column_break_more",
   "asset_movement",
+  "asset_request",
   "amended_from"
  ],
  "fields": [
@@ -211,6 +212,17 @@
    "no_copy": 1,
    "print_hide": 1,
    "description": "Created automatically on submit."
+  },
+  {
+   "fieldname": "asset_request",
+   "fieldtype": "Link",
+   "label": "Asset Request",
+   "options": "Asset Request",
+   "read_only": 1,
+   "no_copy": 1,
+   "search_index": 1,
+   "depends_on": "asset_request",
+   "description": "The employee's approved return request this receipt carries out (ClickUp 14yr2e58th7)"
   },
   {
    "fieldname": "amended_from",

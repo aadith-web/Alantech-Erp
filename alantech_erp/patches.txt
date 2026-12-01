@@ -37,3 +37,6 @@ alantech_erp.patches.v16.handover_total_assets_count
 alantech_erp.patches.v16.handover_item_warranty
 alantech_erp.patches.v16.asset_warranty_expiry
 alantech_erp.patches.v16.asset_warranty_years_months
+alantech_erp.patches.v16.asset_return_notification_title
+alantech_erp.patches.v16.asset_request_damaged_repairs
+alantech_erp.patches.v16.receive_approved_returns
