@@ -8,6 +8,12 @@ profile["private"]["documents"]. HRMS's document actions (upload, ask, review, r
 with HRMS's own private data, so they are wrapped too: the list the page refreshes from keeps
 the mandatory rows. HRMS itself is not changed.
 
+Every call that answers with the profile's private data goes through finish_private, so the page
+always gets the same lists: the mandatory documents, the grouped assets the employee holds
+(ClickUp 14yr2e58t39, setup/employee_profile_assets.py) and the asset requests without the returns
+already received (ClickUp 14yr2e58th7, setup/asset_request_return.py). The asset request and bank
+change actions are wrapped for that too.
+
 hooks.py override_whitelisted_methods points these methods here.
 """
 
@@ -15,9 +21,14 @@ import frappe
 from hrms.hr.page.employee_profile.employee_profile import get_profile as hrms_get_profile
 from hrms.hr.page.employee_profile.employee_profile import get_user_employee
 from hrms.hr.page.employee_profile.employee_profile import remove_document as hrms_remove_document
+from hrms.hr.page.employee_profile.employee_profile import request_asset as hrms_request_asset
+from hrms.hr.page.employee_profile.employee_profile import (
+	request_bank_details_change as hrms_request_bank_details_change,
+)
 from hrms.hr.page.employee_profile.employee_profile import request_document as hrms_request_document
 from hrms.hr.page.employee_profile.employee_profile import review_document as hrms_review_document
 from hrms.hr.page.employee_profile.employee_profile import upload_document as hrms_upload_document
+from hrms.hr.page.employee_profile.employee_profile import withdraw_request as hrms_withdraw_request
 
 from alantech_erp.alantech.doctype.document.document import get_files, mandatory_document_status
 
@@ -70,13 +81,40 @@ def get_profile(employee: str | None = None) -> dict:
 	if not employee:
 		return profile
 
-	profile["private"] = add_mandatory_documents(private, employee)
+	profile["private"] = finish_private(private, employee)
 	return profile
 
 
-def _with_mandatory(private: dict, employee: str | None) -> dict:
+def finish_private(private: dict, employee: str | None) -> dict:
+	"""HRMS's private data of `employee` with alantech's additions (see the module docstring)."""
+	from alantech_erp.setup.asset_request_return import drop_received_returns
+	from alantech_erp.setup.employee_profile_assets import add_grouped_assets
+
 	employee = employee or get_user_employee()
-	return add_mandatory_documents(private, employee) if employee else private
+	if not employee or not private:
+		return private
+	private = add_mandatory_documents(private, employee)
+	private = add_grouped_assets(private, employee)
+	return drop_received_returns(private)
+
+
+# the document actions' name for it
+_with_mandatory = finish_private
+
+
+@frappe.whitelist(methods=["POST"])
+def request_asset(values: dict | str, name: str | None = None) -> dict:
+	return finish_private(hrms_request_asset(values=values, name=name), None)
+
+
+@frappe.whitelist(methods=["POST"])
+def withdraw_request(doctype: str, name: str) -> dict:
+	return finish_private(hrms_withdraw_request(doctype=doctype, name=name), None)
+
+
+@frappe.whitelist(methods=["POST"])
+def request_bank_details_change(values: dict | str, name: str | None = None) -> dict:
+	return finish_private(hrms_request_bank_details_change(values=values, name=name), None)
 
 
 @frappe.whitelist(methods=["POST"])

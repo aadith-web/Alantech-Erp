@@ -81,6 +81,12 @@ frappe.ui.form.on("Employee Asset Handover", {
 
 	get_assets_held(frm) {
 		if (!frm.doc.employee) return;
+		// picking the Employee fills the table already, and a click on Get Assets Held by Employee
+		// right after (or a second trigger) must not show "n asset(s) held by ..." twice
+		// (ClickUp 14yr2e58t39): one fetch at a time per employee, and the same message only once
+		const key = frm.doc.employee;
+		if (frm.__alt_assets_held_pending === key) return;
+		frm.__alt_assets_held_pending = key;
 		frappe
 			.call({
 				method: "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.get_employee_assets",
@@ -98,12 +104,18 @@ frappe.ui.form.on("Employee Asset Handover", {
 				);
 				frm.refresh_field("items");
 				alt_total_assets(frm);
-				frappe.show_alert({
-					message: assets.length
-						? __("{0} asset(s) held by {1}", [assets.length, frm.doc.employee_name || frm.doc.employee])
-						: __("{0} holds no assets", [frm.doc.employee_name || frm.doc.employee]),
-					indicator: assets.length ? "blue" : "green",
-				});
+				// units, not rows: 1 single asset + 2 of a grouped asset are 3 assets (ClickUp 14yr2e58t39)
+				const units = assets.reduce((sum, a) => sum + (cint(a.qty) || 1), 0);
+				const message = assets.length
+					? __("{0} asset(s) held by {1}", [units, frm.doc.employee_name || frm.doc.employee])
+					: __("{0} holds no assets", [frm.doc.employee_name || frm.doc.employee]);
+				const last = frm.__alt_assets_held_alert;
+				if (last && last.message === message && Date.now() - last.at < ALT_ALERT_SECONDS * 1000) return;
+				frm.__alt_assets_held_alert = { message, at: Date.now() };
+				frappe.show_alert({ message, indicator: assets.length ? "blue" : "green" }, ALT_ALERT_SECONDS);
+			})
+			.always(() => {
+				if (frm.__alt_assets_held_pending === key) frm.__alt_assets_held_pending = null;
 			});
 	},
 });
@@ -145,6 +157,8 @@ function alt_total_assets(frm) {
 }
 
 const ALT_HANDOVER = "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover";
+// how long the "n asset(s) held by ..." alert stays; the same message is not repeated meanwhile
+const ALT_ALERT_SECONDS = 7;
 
 // Warranty Expiry in red once it has passed (ClickUp 14yr2e58k7e)
 frappe.ui.form.on("Employee Asset Handover", {

@@ -78,6 +78,9 @@ doctype_js = {
     "Appraisal": "public/js/appraisal.js",
     # Create As Grouped Asset / Single Asset (ClickUp 14yr2e58hv1)
     "Asset": "public/js/asset.js",
+    # Return request: Asset Inspection before approval, received with an Employee Asset Handover
+    # (ClickUp 14yr2e58th7)
+    "Asset Request": "public/js/asset_request.js",
     "Employee": "public/js/employee.js",
     # Sub Bands table: enabled Sub Bands only (ClickUp 14yr2e586v1)
     "Employee Grade": "public/js/employee_grade.js",
@@ -252,6 +255,9 @@ has_permission = {
 override_doctype_class = {
     # Employee import: unused rows of the Series-pre-filled template are skipped (setup/employee_import.py)
     "Data Import": "alantech_erp.setup.employee_import.AlantechDataImport",
+    # a grouped asset can be returned by the employee who holds it (ClickUp 14yr2e58t39,
+    # setup/employee_profile_assets.py)
+    "Asset Request": "alantech_erp.setup.employee_profile_assets.AlantechAssetRequest",
 }
 
 # Employee import: every error of the file listed together before importing (ClickUp 14yr2e587b3,
@@ -335,6 +341,17 @@ doc_events = {
         "validate": "alantech_erp.setup.asset_warranty.validate",
         "before_update_after_submit": "alantech_erp.setup.asset_warranty.validate",
     },
+    # Return request: Asset Condition recorded by HR before approval (ClickUp 14yr2e58th7)
+    # a Damaged return goes to Asset Repair on approval, and the asset is taken back on approval
+    # (Receipt handover, ClickUp 14yr2e58tav); its draft repair goes on cancel
+    "Asset Request": {
+        "validate": "alantech_erp.setup.asset_request_return.validate",
+        "on_submit": "alantech_erp.setup.asset_request_return.on_submit",
+        "before_cancel": "alantech_erp.setup.asset_request_return.before_cancel",
+        "on_cancel": "alantech_erp.setup.asset_request_return.on_cancel",
+    },
+    # HR's notification for a return request says "asset return request" (ClickUp 14yr2e58t39)
+    "Notification Log": {"before_insert": "alantech_erp.setup.employee_profile_assets.notification_before_insert"},
     # Level + Band unique across grades, one row per Sub Band, Gross Amount > 0 (ClickUp 14yr2e586v1)
     "Employee Grade": {"validate": "alantech_erp.setup.employee_grade.validate"},
     # Grade / Sub Band / Amount; Amount -> Revised CTC on submit (ClickUp 14yr2e58nc6)
@@ -649,6 +666,15 @@ override_whitelisted_methods = {
 	"hrms.hr.page.employee_profile.employee_profile.upload_document": "alantech_erp.setup.employee_profile_documents.upload_document",
 	"hrms.hr.page.employee_profile.employee_profile.review_document": "alantech_erp.setup.employee_profile_documents.review_document",
 	"hrms.hr.page.employee_profile.employee_profile.remove_document": "alantech_erp.setup.employee_profile_documents.remove_document",
+	# approved return request -> Employee Asset Handover (Receipt) with HR's inspection, not a bare
+	# Asset Movement; Issue requests unchanged (setup/asset_request_return.py, ClickUp 14yr2e58th7)
+	"hrms.hr.doctype.asset_request.asset_request.make_asset_movement": "alantech_erp.setup.asset_request_return.make_asset_movement",
+	"hrms.hr.page.employee_profile.employee_profile.review_request": "alantech_erp.setup.asset_request_return.review_request",
+	# Employee profile > Assets also lists the grouped assets held, after every profile action too
+	# (setup/employee_profile_assets.py, ClickUp 14yr2e58t39)
+	"hrms.hr.page.employee_profile.employee_profile.request_asset": "alantech_erp.setup.employee_profile_documents.request_asset",
+	"hrms.hr.page.employee_profile.employee_profile.withdraw_request": "alantech_erp.setup.employee_profile_documents.withdraw_request",
+	"hrms.hr.page.employee_profile.employee_profile.request_bank_details_change": "alantech_erp.setup.employee_profile_documents.request_bank_details_change",
 }
 #
 # each overriding function accepts a `data` argument;
@@ -780,6 +806,11 @@ after_migrate = [
     # India Payroll module on the Frappe HR rail (the app ships no Dock mount yet)
     "alantech_erp.setup.india_payroll.execute",
     "alantech_erp.setup.asset_handover.execute",
+    # Asset Request > Asset Inspection fields for returns (ClickUp 14yr2e58th7)
+    "alantech_erp.setup.asset_request_return.execute",
+    # HR (and Employee for the category) may pick Asset Category / Asset on an Asset Request
+    # (SELECT only, ClickUp 14yr2e58tdm)
+    "alantech_erp.setup.asset_request_permissions.execute",
     # Asset > Create As (Grouped Asset / Single Asset) (ClickUp 14yr2e58hv1)
     "alantech_erp.setup.asset_creation_mode.execute",
     "alantech_erp.setup.asset_list_view.execute",

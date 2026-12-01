@@ -39,12 +39,18 @@ has expired is allowed but warned. The handover's Date is labelled Handover Date
 Assets table on a new form (ClickUp 14yr2e58jwx): not marked mandatory (an empty mandatory table has a
 red border that looks like an error); a new Issue starts with one empty row to fill; saving without
 an asset is refused on the server: "Add at least one asset in the Assets table."
+
+Return requests (ClickUp 14yr2e58th7): an approved Asset Request (Return) is received with a Receipt
+made from it (Asset Request field), carrying HR's inspection; see setup/asset_request_return.py.
 """
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cint, formatdate, get_datetime, get_link_to_form, getdate, nowdate
+
+from alantech_erp.setup.asset_request_return import repair_of_request, request_repair
+from alantech_erp.setup.asset_request_return import validate_handover as validate_asset_request
 
 ISSUE, RECEIPT = "Issue", "Receipt"
 GOOD, DAMAGED = "Good", "Damaged"
@@ -66,6 +72,7 @@ class EmployeeAssetHandover(Document):
 		self.clear_fields_for_type()
 		self.validate_items()
 		self.validate_inspection()
+		validate_asset_request(self)
 		self.total_assets = total_assets(self.items)
 
 	def on_submit(self):
@@ -76,8 +83,10 @@ class EmployeeAssetHandover(Document):
 	def before_cancel(self):
 		self.check_later_movements()
 		self.check_grouped_cancel()
+		# a repair opened by the return request's approval belongs to the request, not to this handover
 		submitted = [r.asset_repair for r in self.items
-		             if r.asset_repair and frappe.db.get_value("Asset Repair", r.asset_repair, "docstatus") == 1]
+		             if r.asset_repair and not request_repair(r.asset_repair)
+		             and frappe.db.get_value("Asset Repair", r.asset_repair, "docstatus") == 1]
 		if submitted:
 			frappe.throw(_("Cancel the submitted Asset Repair {0} first.").format(
 				", ".join(get_link_to_form("Asset Repair", n) for n in submitted)))
@@ -155,6 +164,11 @@ class EmployeeAssetHandover(Document):
 			if self.transaction_type == ISSUE and asset.status == "Out of Order":
 				frappe.throw(_("Row {0}: Asset {1} is Out of Order (under repair) and cannot be issued.").format(
 					row.idx, label))
+			repair = unrepaired([row.asset]).get(row.asset) if self.transaction_type == ISSUE else None
+			if repair:
+				frappe.throw(_("Row {0}: Asset {1} can be issued once its Asset Repair {2} is Completed (Repair Status: {3}).").format(
+					row.idx, label, get_link_to_form("Asset Repair", repair.name), _(repair.repair_status)),
+					title=_("Repair Not Completed"))
 
 			if is_grouped(asset):
 				self.validate_grouped_row(row, asset, label)
@@ -251,6 +265,12 @@ class EmployeeAssetHandover(Document):
 		for row in self.items:
 			if row.condition != DAMAGED:
 				continue
+			# approving the return request opened the repair already (ClickUp 14yr2e58th7): link it
+			existing = repair_of_request(self.asset_request, row.asset) if self.asset_request else None
+			if existing:
+				frappe.db.set_value("Asset Repair", existing, "alt_employee_asset_handover", self.name)
+				row.db_set("asset_repair", existing)
+				continue
 			repair = frappe.new_doc("Asset Repair")
 			repair.update({
 				"asset": row.asset,
@@ -311,6 +331,11 @@ class EmployeeAssetHandover(Document):
 
 	def remove_draft_repairs(self):
 		for row in self.items:
+			if row.asset_repair and request_repair(row.asset_repair):
+				# the return request's repair stays; only this handover's link goes
+				frappe.db.set_value("Asset Repair", row.asset_repair, "alt_employee_asset_handover", None)
+				row.db_set("asset_repair", None)
+				continue
 			if row.asset_repair and frappe.db.get_value("Asset Repair", row.asset_repair, "docstatus") == 0:
 				name = row.asset_repair
 				row.db_set("asset_repair", None)   # unlink first, or delete_doc refuses
@@ -359,10 +384,27 @@ def held_qty(asset_names, employee=None):
 	return {(r.asset, r.employee): cint(r.qty) for r in rows if cint(r.qty) > 0}
 
 
+def unrepaired(names):
+	"""{asset: its latest Asset Repair} for the assets whose latest repair (draft or submitted) is not
+	Completed: Pending, or Cancelled (the repair was called off, the asset is still damaged). Such an
+	asset is not issued until a repair is Completed (user request on ClickUp 14yr2e58th7, 2026-12-01).
+	ERPNext's Out of Order covers Pending only."""
+	names = [n for n in names or [] if n]
+	if not names:
+		return {}
+	latest = {}
+	for r in frappe.get_all("Asset Repair", filters={"asset": ["in", names], "docstatus": ["<", 2]},
+	                        fields=["name", "asset", "repair_status"], order_by="creation asc"):
+		latest[r.asset] = r
+	return {asset: r for asset, r in latest.items() if r.repair_status != "Completed"}
+
+
 def available_qty(name, transaction_type=ISSUE, employee=None, asset=None):
 	"""Issue: quantity not issued to anyone. Receipt: quantity `employee` holds."""
 	asset = asset or frappe.db.get_value("Asset", name, ["asset_quantity", "custodian", "status"], as_dict=True)
 	if not asset:
+		return 0
+	if transaction_type == ISSUE and unrepaired([name]):
 		return 0
 	if is_grouped(asset):
 		held = held_qty(name)
@@ -458,8 +500,12 @@ def asset_query(doctype, txt, searchfield, start, page_len, filters):
 	)
 	grouped = [a.name for a in assets if is_grouped(a)]
 	held = held_qty(grouped) if grouped else {}
+	# Issue: an asset is listed again only once its repair is Completed
+	repairing = {} if receipt else unrepaired([a.name for a in assets])
 	result = []
 	for a in assets:
+		if a.name in repairing:
+			continue
 		if is_grouped(a):
 			holdings = {emp: q for (name, emp), q in held.items() if name == a.name}
 			qty = holdings.get(filters.employee, 0) if receipt else cint(a.asset_quantity) - sum(holdings.values())
