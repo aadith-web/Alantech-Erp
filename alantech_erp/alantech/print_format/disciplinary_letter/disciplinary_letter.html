@@ -1,0 +1,17 @@
+{#- Disciplinary letter (ClickUp 14yr2e58rwv): the letter text as issued, on the company letter head.
+    Arabic letters print right to left in an Arabic font. Printed with Chrome (pdf_generator):
+    wkhtmltopdf cuts off the start of right-to-left lines. -#}
+{%- set arabic = doc.language == "Arabic" -%}
+<style>
+	.disciplinary-letter { font-size: 13px; line-height: 1.6; }
+	.disciplinary-letter p { margin: 0 0 10px; }
+	.disciplinary-letter.rtl { direction: rtl; text-align: right; font-family: "Noto Naskh Arabic", "Noto Sans Arabic", "DejaVu Sans", sans-serif; font-size: 14px; }
+	.disciplinary-letter .letter-ref { font-size: 11px; color: #555; margin-bottom: 14px; }
+</style>
+{%- if letter_head and not no_letterhead %}
+<div class="letter-head">{{ letter_head }}</div>
+{%- endif %}
+<div class="disciplinary-letter {{ 'rtl' if arabic else '' }}" dir="{{ 'rtl' if arabic else 'ltr' }}" lang="{{ 'ar' if arabic else 'en' }}">
+	<div class="letter-ref">{{ doc.name }} &middot; {{ doc.case }}</div>
+	{{ doc.letter_html or "" }}
+</div>

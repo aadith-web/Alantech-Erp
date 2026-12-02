@@ -470,7 +470,14 @@ def send_follow_up_reminders():
 	today = getdate(nowdate())
 	rows = frappe.get_all(
 		DOCTYPE,
-		filters={"status": ["!=", CANCELLED], "follow_up_done": 0, "follow_up_date": ["<=", today]},
+		# "is set" too: Frappe's "<=" on a Date counts an empty date as 0001-01-01, so activities
+		# without a follow-up date would match and break the overdue comparison below
+		filters=[
+			["status", "!=", CANCELLED],
+			["follow_up_done", "=", 0],
+			["follow_up_date", "is", "set"],
+			["follow_up_date", "<=", today],
+		],
 		fields=["name", "activity_owner", "subject", "follow_up_date", "activity_type", "status", "party_name"],
 	)
 	by_owner = {}

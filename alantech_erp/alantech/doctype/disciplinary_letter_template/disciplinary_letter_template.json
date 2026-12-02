@@ -1,0 +1,110 @@
+{
+ "actions": [],
+ "autoname": "field:template_name",
+ "creation": "2026-12-03 10:00:00.000000",
+ "modified": "2026-12-03 20:00:00.000000",
+ "doctype": "DocType",
+ "document_type": "Setup",
+ "engine": "InnoDB",
+ "module": "AlanTech",
+ "name": "Disciplinary Letter Template",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "naming_rule": "By fieldname",
+ "links": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "description": "Warning and suspension letter text, in English and Arabic, used by Generate Letter on an approved Disciplinary Case.",
+ "field_order": [
+  "template_name",
+  "letter_type",
+  "column_break_tpl",
+  "enabled",
+  "fields_help",
+  "body_en",
+  "body_ar"
+ ],
+ "fields": [
+  {
+   "fieldname": "template_name",
+   "fieldtype": "Data",
+   "label": "Template Name",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "letter_type",
+   "fieldtype": "Select",
+   "label": "Letter Type",
+   "options": "Warning\nSuspension",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_tpl",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "fields_help",
+   "fieldtype": "Section Break",
+   "label": "Letter Text",
+   "description": "Fields you can use: {{ doc.name }} (case number), {{ doc.employee }}, {{ doc.employee_name }}, {{ employee.designation }}, {{ employee.department }}, {{ incident_date }}, {{ decision }} (in the letter's language), {{ decided_on }}, {{ doc.decision_reason }}, {{ letter_date }}, {{ issued_by }}, {{ company }}. Any other case field: {{ doc.<fieldname> }}."
+  },
+  {
+   "fieldname": "body_en",
+   "fieldtype": "Text Editor",
+   "label": "Body (English)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "body_ar",
+   "fieldtype": "Text Editor",
+   "label": "Body (Arabic)",
+   "description": "Leave blank if this letter is not issued in Arabic."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "email": 1,
+   "share": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1,
+   "print": 1,
+   "report": 1
+  }
+ ]
+}

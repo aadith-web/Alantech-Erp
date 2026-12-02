@@ -152,6 +152,17 @@ class TestActivities(ActivityCase):
 		a.send_follow_up_reminders()
 		self.assertGreater(frappe.db.count("Notification Log", {"for_user": "Administrator"}), before)
 
+	def test_reminder_skips_activities_without_follow_up_date(self):
+		"""An open activity with no follow-up date is not "due": it must not break the daily job."""
+		blank = self.activity("Call")
+		frappe.db.set_value(a.DOCTYPE, blank.name, "follow_up_date", None)
+		self.activity("Task", follow_up_date=nowdate())
+		a.send_follow_up_reminders()  # no error
+		latest = frappe.get_all("Notification Log", filters={"for_user": "Administrator", "document_type": a.DOCTYPE},
+			fields=["email_content"], order_by="creation desc", limit=1)
+		self.assertTrue(latest)
+		self.assertNotIn(frappe.utils.escape_html(blank.subject), latest[0].email_content)
+
 	def test_timeline_and_report(self):
 		self.activity("Meeting", summary="ok", status="Completed")
 		items = a.timeline_content("Lead", self.lead.name)

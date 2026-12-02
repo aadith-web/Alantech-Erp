@@ -72,6 +72,8 @@ web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # Disciplinary Case picker on a grievance (ClickUp 14yr2e58rwy)
+    "Employee Grievance": "public/js/employee_grievance.js",
     # Grade / Sub Band / Amount on Employee Promotion (ClickUp 14yr2e58nc6)
     "Employee Promotion": "public/js/employee_promotion.js",
     # "Create Promotion" on a submitted Appraisal (ClickUp 14yr2e58nc7)
@@ -226,6 +228,10 @@ permission_query_conditions = {
 	"Data Import": "alantech_erp.setup.data_import_permissions.get_permission_query_conditions",
 	# employees see only their own notice period
 	"Employee Notice Period": "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.get_permission_query_conditions",
+	# Disciplinary Case: HR and the assigned investigator; the employee only once closed (14yr2e58rwt)
+	"Disciplinary Case": "alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.get_permission_query_conditions",
+	# issued letters: whoever can read the case (14yr2e58rwv)
+	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.get_permission_query_conditions",
 }
 has_permission = {
 	"Document": "alantech_erp.alantech.doctype.document.document.has_permission",
@@ -238,6 +244,8 @@ has_permission = {
 	"Salary Slip": "alantech_erp.setup.salary_access.has_permission",
 	"Data Import": "alantech_erp.setup.data_import_permissions.has_permission",
 	"Employee Notice Period": "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.has_permission",
+	"Disciplinary Case": "alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.has_permission",
+	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.has_permission",
 	**{
 		doctype: f"{_SALES_HIERARCHY}.has_permission"
 		for doctype in (
@@ -590,7 +598,19 @@ doc_events = {
     # Sales activities (CRM C10, sales/activity.py): emails and comments on a Lead / Customer / Deal
     # are logged as activities; closing an activity's ToDo completes it
     "Communication": {"after_insert": "alantech_erp.sales.activity.communication_after_insert"},
-    "Comment": {"after_insert": "alantech_erp.sales.activity.comment_after_insert"},
+    "Comment": {"after_insert": [
+        "alantech_erp.sales.activity.comment_after_insert",
+        # a comment on a grievance about a disciplinary case is kept on the case (14yr2e58rwy)
+        "alantech_erp.alantech.doctype.disciplinary_case.grievance.comment_after_insert",
+    ]},
+    # grievance on a disciplinary case: checked, and recorded on the case (ClickUp 14yr2e58rwy)
+    "Employee Grievance": {
+        "before_validate": "alantech_erp.alantech.doctype.disciplinary_case.grievance.before_validate",
+        "validate": "alantech_erp.alantech.doctype.disciplinary_case.grievance.validate",
+        "after_insert": "alantech_erp.alantech.doctype.disciplinary_case.grievance.after_insert",
+        "on_update": "alantech_erp.alantech.doctype.disciplinary_case.grievance.on_update",
+        "on_update_after_submit": "alantech_erp.alantech.doctype.disciplinary_case.grievance.on_update",
+    },
     "ToDo": {"on_update": "alantech_erp.sales.activity.todo_on_update"},
     # Campaign: owner / company defaults, child campaign checks, Actual Cost, Income, ROI (CRM C36)
     "Campaign": {
@@ -632,6 +652,8 @@ scheduler_events = {
         "alantech_erp.sales.activity.send_follow_up_reminders",
         # probation ending within 30 days: email HR Manager + department head, ToDo (ClickUp 14yr2e58rwp)
         "alantech_erp.hr.probation.send_probation_alerts",
+        # overdue disciplinary cases: next authority, email + ToDo (ClickUp 14yr2e58rwy)
+        "alantech_erp.alantech.doctype.disciplinary_case.escalation.escalate_overdue_cases",
     ],
     "monthly": [
         "alantech_erp.setup.shifts.ensure_holiday_lists",
@@ -798,6 +820,8 @@ after_migrate = [
     "alantech_erp.org_structure.fill_missing_reports_to",
     "alantech_erp.setup.approvers.execute",
     "alantech_erp.setup.leave_workflow.execute",
+    # Disciplinary Investigator role + "Disciplinary Case" workflow, create-only (ClickUp 14yr2e58rwt)
+    "alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.execute",
     "alantech_erp.setup.attendance_request.execute",
     # HR User prepares Payroll Entries; payroll payable account of type Payable
     "alantech_erp.setup.payroll.execute",
