@@ -177,17 +177,20 @@ def execute():
 
 # Alantech gives loans to employees only: Lending's Customer applicant is removed from the
 # Applicant Type options (Frappe then refuses "Customer" on save, also via API / import), Employee
-# is the default and the only choice, and the Applicant (the employee) is mandatory.
+# is the default and the only choice, and the Applicant (the employee) is mandatory. With a single
+# value the field is hidden on both forms (ClickUp 14yr2e58x07); Applicant lists employees directly.
 EMPLOYEE_ONLY = {
 	DOCTYPE: [
 		("applicant_type", "options", "Employee", "Text"),
 		("applicant_type", "default", "Employee", "Text"),
 		("applicant_type", "read_only", 1, "Check"),
+		("applicant_type", "hidden", 1, "Check"),
 		("applicant", "reqd", 1, "Check"),
 	],
 	"Loan": [
 		("applicant_type", "options", "Employee", "Text"),
 		("applicant_type", "default", "Employee", "Text"),
+		("applicant_type", "hidden", 1, "Check"),
 	],
 }
 

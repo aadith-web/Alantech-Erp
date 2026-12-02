@@ -14,8 +14,9 @@ when the company has just one), Department (with its sub-departments), As On Dat
 
 Same engine as the Loan Application check (loan_rules/engine.py): the rules are loaded once, then
 matched and checked per employee. No matching rule = Eligible No, reason "No Loan Rule applies"
-(such an application cannot be submitted). A Warn rule that fails is also No (the application
-would be saved as Not Eligible).
+(the application would be blocked). A Warn rule that fails is also No (the application would be
+saved as Not Eligible). With Lending Settings > Require Loan Rule off, applications are not checked
+at all; the report then shows a note on top and what the rules would decide.
 
 Access: ref_doctype Loan Rule, roles HR Manager / Loan Manager / System Manager (report
 permission on Loan Rule); employees only read Loan Rules and cannot open it.
@@ -27,6 +28,7 @@ from frappe.utils import getdate, today
 from frappe.utils.nestedset import get_descendants_of
 
 from alantech_erp.loan_rules import engine
+from alantech_erp.setup.loan_rule_settings import is_loan_rule_required
 
 YES, NO = "Yes", "No"
 
@@ -40,7 +42,18 @@ def execute(filters=None):
 		frappe.throw(_("Please select a Loan Product."))
 	filters.as_on_date = getdate(filters.as_on_date or today())
 	data = get_data(filters)
-	return get_columns(), data, None, None, get_summary(data)
+	return get_columns(), data, checks_off_message(), None, get_summary(data)
+
+
+def checks_off_message():
+	"""With Require Loan Rule off the rules are not applied to applications (14yr2e58wyn): the
+	report still shows what they would decide, with this note on top."""
+	if is_loan_rule_required():
+		return None
+	return _(
+		"Lending Settings > Require Loan Rule is off: Loan Applications are not checked against "
+		"these rules. This report shows what the rules would decide once it is ticked."
+	)
 
 
 def get_columns():

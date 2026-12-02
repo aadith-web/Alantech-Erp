@@ -335,7 +335,7 @@ def check_confirmation(required, confirmation_date, posting_date):
 	expected = _("Confirmed on or before {0}").format(formatdate(posting_date))
 	if not confirmation_date:
 		res = incomplete(CONFIRMATION, expected, "Final Confirmation Date")
-		res["message"] += " " + _("Loan applications open after your probation is confirmed.")
+		res["message"] += ". " + _("Loan applications open after your probation is confirmed.")
 		return res
 	return result(
 		CONFIRMATION,

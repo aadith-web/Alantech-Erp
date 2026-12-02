@@ -70,7 +70,9 @@ def make_application(employee, company):
 
 
 def make_open_rule(employee):
-	"""An enabled Loan Rule with no limits for the employee's company: the employee is Eligible."""
+	"""An enabled Loan Rule with no limits for the employee's company: the employee is Eligible.
+	Loan Rules apply only while Lending Settings > Require Loan Rule is ticked (14yr2e58wyn)."""
+	frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)
 	frappe.db.set_value("Employee", employee.name, "status", "Active", update_modified=False)
 	rule = frappe.new_doc("Loan Rule")
 	rule.update(
@@ -144,12 +146,14 @@ class TestLoanApplicationFields(IntegrationTestCase):
 		self.assertEqual(applicant_type.options, "Employee")
 		self.assertEqual(applicant_type.default, "Employee")
 		self.assertTrue(applicant_type.read_only)
+		self.assertTrue(applicant_type.hidden)  # single value: not shown (14yr2e58x07)
 		self.assertTrue(app_meta.get_field("applicant").reqd)
 		self.assertEqual(frappe.new_doc(DOCTYPE).applicant_type, "Employee")
 
 		loan_type = frappe.get_meta("Loan").get_field("applicant_type")
 		self.assertEqual(loan_type.options, "Employee")
 		self.assertEqual(loan_type.default, "Employee")
+		self.assertTrue(loan_type.hidden)
 
 	def test_override_reason_mandatory_when_overridden(self):
 		field = meta_field("override_reason")

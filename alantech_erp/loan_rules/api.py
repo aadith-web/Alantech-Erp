@@ -23,8 +23,8 @@ Access (check_eligibility_access):
     HR User is included because HR Users create Loan Applications for employees and the form
     preview calls this API. The save-time check in loan_application.py stays the authority.
 
-Overall status: Eligible / Not Eligible (a rule applies) or No Loan Rule (none applies; such an
-application can never be submitted).
+Overall status: Eligible / Not Eligible (a rule applies), No Loan Rule (none applies: blocked), or
+Loan Rule Checks Off (Lending Settings > Require Loan Rule off: nothing is checked, 14yr2e58wyn).
 """
 
 import frappe
@@ -37,6 +37,11 @@ from alantech_erp.setup.loan_application_fields import ELIGIBLE, NOT_ELIGIBLE
 from alantech_erp.setup.loan_rule_settings import is_loan_rule_required, no_rule_message
 
 NO_LOAN_RULE = "No Loan Rule"
+CHECKS_OFF = "Loan Rule Checks Off"
+CHECKS_OFF_MESSAGE = (
+	"Loan Rule checks are off (Lending Settings > Require Loan Rule): "
+	"the application is saved and submitted without checks."
+)
 # roles that may check any employee's eligibility (LR-07: HR / Loans Manager)
 ANY_EMPLOYEE_ROLES = ("HR Manager", "HR User", "Loan Manager", "System Manager")
 
@@ -58,9 +63,8 @@ def check_loan_eligibility(
 	eligible, blocked, results, failures, message, html, allow_override, can_override}
 	for one employee + loan product on posting_date (default today).
 
-	status    Eligible / Not Eligible / No Loan Rule
-	eligible  a rule applies and every check passed (without a rule the application can never
-	          be submitted)
+	status    Eligible / Not Eligible / No Loan Rule / Loan Rule Checks Off
+	eligible  every check passed (always true while Require Loan Rule is off: nothing is checked)
 	blocked   saving the application would be refused (Block rule failing, or no rule while
 	          Lending Settings > Require Loan Rule is on) unless an allowed override is ticked
 	results   one row per check: {check, label, passed, expected, actual, message}
@@ -72,6 +76,31 @@ def check_loan_eligibility(
 	posting_date = getdate(posting_date or today())
 	emp = engine.get_employee(employee)
 	company = company or emp.company
+	out = {
+		"employee": employee,
+		"employee_name": emp.employee_name,
+		"company": company,
+		"loan_product": loan_product,
+		"posting_date": str(posting_date),
+	}
+	if not is_loan_rule_required():
+		# Require Loan Rule off: Loan Rules are not applied (14yr2e58wyn)
+		message = _(CHECKS_OFF_MESSAGE)
+		return dict(
+			out,
+			rule=None,
+			enforcement=None,
+			status=CHECKS_OFF,
+			eligible=True,
+			blocked=False,
+			results=[],
+			failures=[],
+			message=message,
+			html=render_message_html(message),
+			allow_override=False,
+			can_override=False,
+		)
+
 	data = engine.check_eligibility(
 		employee,
 		loan_product,
@@ -82,28 +111,16 @@ def check_loan_eligibility(
 		loan_amount=flt(loan_amount) if loan_amount not in (None, "") else None,
 	)
 	rule, results = data["rule"], data["results"]
-	out = {
-		"employee": employee,
-		"employee_name": emp.employee_name,
-		"company": company,
-		"loan_product": loan_product,
-		"posting_date": str(posting_date),
-	}
 
 	if not rule:
-		required = is_loan_rule_required()
-		message = (
-			no_rule_message()
-			if required
-			else _("No Loan Rule applies: the draft can be saved, but it cannot be submitted.")
-		)
+		message = no_rule_message()
 		return dict(
 			out,
 			rule=None,
 			enforcement=None,
 			status=NO_LOAN_RULE,
-			eligible=False,  # never submittable without a rule
-			blocked=required,
+			eligible=False,
+			blocked=True,
 			results=[],
 			failures=[],
 			message=message,

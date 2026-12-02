@@ -19,6 +19,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_months, getdate, today
 
 from alantech_erp.loan_rules.api import (
+	CHECKS_OFF,
 	NO_LOAN_RULE,
 	LoanEligibilityAccessError,
 	can_override_loan_rule,
@@ -54,7 +55,8 @@ class TestLoanEligibilityPreview(IntegrationTestCase):
 		self.today = getdate(today())
 		self.company = self.emp.company
 		frappe.db.set_value("Loan Rule", {"enabled": 1}, "enabled", 0)
-		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
+		# Loan Rules apply only while Require Loan Rule is ticked (14yr2e58wyn)
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)
 		self.set_employee(
 			status="Active",
 			date_of_joining=add_months(self.today, -24),
@@ -118,19 +120,29 @@ class TestLoanEligibilityPreview(IntegrationTestCase):
 		self.assertIsNone(data["rule"])
 		self.assertEqual(data["status"], NO_LOAN_RULE)
 		self.assertEqual(data["results"], [])
-		self.assertFalse(data["eligible"])  # a draft without a rule can never be submitted
-		self.assertFalse(data["blocked"])  # but it can be saved while Require Loan Rule is off
-		self.assertEqual(
-			data["message"], "No Loan Rule applies: the draft can be saved, but it cannot be submitted."
-		)
-		self.assertIn("text-danger", data["html"])
-
-		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)
-		data = self.preview()
 		self.assertFalse(data["eligible"])
 		self.assertTrue(data["blocked"])
 		self.assertEqual(data["message"], no_rule_message())
 		self.assertIn("text-danger", data["html"])
+
+	def test_setting_off_skips_checks(self):
+		"""Require Loan Rule off: no rule is matched or checked, even a failing Block rule (14yr2e58wyn)."""
+		self.make_rule(min_service_months=36)
+		self.assertTrue(self.preview()["blocked"])
+
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
+		data = self.preview()
+		self.assertIsNone(data["rule"])
+		self.assertEqual(data["status"], CHECKS_OFF)
+		self.assertEqual(data["results"], [])
+		self.assertTrue(data["eligible"])
+		self.assertFalse(data["blocked"])
+		self.assertEqual(
+			data["message"],
+			"Loan Rule checks are off (Lending Settings > Require Loan Rule): "
+			"the application is saved and submitted without checks.",
+		)
+		self.assertNotIn("text-danger", data["html"])
 
 	def test_rule_matched_on_loan_product(self):
 		other = self.make_product("HL")

@@ -371,6 +371,7 @@ class TestLoanPermissions(IntegrationTestCase):
 	# ---------------------------------------------------------------- override stamp (server only)
 
 	def test_override_stamp_cannot_be_written_without_override(self):
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)  # rules applied
 		self.make_rule(min_service_months=36, enforcement="Warn")
 		app = self.application(overridden_by="Administrator", override_reason="forged").insert()
 		self.assertEqual(app.eligibility_status, NOT_ELIGIBLE)
@@ -379,6 +380,7 @@ class TestLoanPermissions(IntegrationTestCase):
 		self.assertFalse(app.override_reason)
 
 	def test_override_stamp_kept_after_submit(self):
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)  # rules applied
 		self.make_rule(min_service_months=36, allow_override=1, override_role="HR Manager")
 		app = self.application(rule_override=1, override_reason="Medical emergency").insert()
 		app.submit()

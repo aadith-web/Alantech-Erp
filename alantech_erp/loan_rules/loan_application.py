@@ -10,17 +10,18 @@ Hooked in hooks.py doc_events "Loan Application":
                                 is narrowed in setup/loan_application_fields.py); an employee
                                 applies only for themselves (setup/loan_permissions.py, LR-09)
     validate                    every save and submit
-    before_submit               no matching Loan Rule -> submit refused ("no loan policy" message),
-                                whatever Require Loan Rule says (it only decides the draft save)
+    before_submit               Require Loan Rule on and no matching Loan Rule -> submit refused
+                                ("no loan policy" message)
     before_update_after_submit  status of a submitted application changed to Approved, or
                                 rule_override changed after submit
     on_update / on_update_after_submit   timeline comment for a new override
 
 evaluate(doc), only for Applicant Type = Employee (other applicants: eligibility fields cleared):
-1. Match the Loan Rule (engine.get_applicable_rule) and store it in loan_rule.
-   No rule: Lending Settings > Require Loan Rule on -> blocked with the "no loan policy" message;
-   off -> the draft is saved without checks, eligibility fields cleared; it cannot be submitted
-   (before_submit).
+0. Lending Settings > Require Loan Rule is the master switch (ClickUp 14yr2e58wyn). Off: no Loan
+   Rule is matched and nothing is checked; the application saves, submits and is approved as in
+   standard Lending, eligibility fields cleared.
+1. On: match the Loan Rule (engine.get_applicable_rule) and store it in loan_rule.
+   No rule -> blocked with the "no loan policy" message.
 2. Run every check (engine.run_checks), store the HTML check list in eligibility_result.
 3. All passed -> Eligible (any override is cleared, it is not needed).
    Failures:
@@ -102,9 +103,10 @@ def validate(doc, method=None):
 
 
 def before_submit(doc, method=None):
-	"""An Employee application is submitted only under a Loan Rule. validate() has just matched the
-	rule; with none, saving the draft depends on Require Loan Rule but submitting never works."""
-	if doc.applicant_type == EMPLOYEE and not doc.loan_rule:
+	"""With Require Loan Rule on, an Employee application is submitted only under a Loan Rule
+	(validate() has just matched it; this also covers a draft saved before the setting was turned
+	on). With it off nothing is checked (14yr2e58wyn)."""
+	if doc.applicant_type == EMPLOYEE and not doc.loan_rule and is_loan_rule_required():
 		frappe.throw(no_rule_message(), NoLoanRuleError, title=_("No Loan Policy"))
 
 
@@ -164,16 +166,15 @@ def validate_override_reason(doc):
 
 
 def evaluate(doc):
-	if doc.applicant_type != EMPLOYEE or not doc.applicant:
+	# Require Loan Rule off: Loan Rules are not applied at all (14yr2e58wyn)
+	if doc.applicant_type != EMPLOYEE or not doc.applicant or not is_loan_rule_required():
 		clear_eligibility(doc)
 		return
 
 	rule = engine.get_applicable_rule(doc)
 	if not rule:
 		clear_eligibility(doc)
-		if is_loan_rule_required():
-			frappe.throw(no_rule_message(), NoLoanRuleError, title=_("No Loan Policy"))
-		return
+		frappe.throw(no_rule_message(), NoLoanRuleError, title=_("No Loan Policy"))
 
 	doc.loan_rule = rule.name
 	if newly_overridden(doc):
@@ -245,6 +246,8 @@ def stamp_override(doc):
 	if newly_overridden(doc) or not doc.overridden_by:
 		doc.overridden_by = frappe.session.user
 		doc.overridden_on = now_datetime()
+		# the timeline comment is added once, for the save that stamps the override (14yr2e58xak)
+		doc.flags.loan_rule_override_stamped = True
 
 
 def clear_override(doc):
@@ -278,7 +281,8 @@ def failure_message(rule, failures, warn=False):
 
 def add_override_comment(doc):
 	failures = doc.flags.pop("loan_rule_override_failures", None)
-	if not failures or not newly_overridden_comment_needed(doc):
+	stamped = doc.flags.pop("loan_rule_override_stamped", None)
+	if not failures or not stamped:
 		return
 	items = "".join(f"<li>{escape_html(m)}</li>" for m in failures)
 	doc.add_comment(
@@ -289,8 +293,3 @@ def add_override_comment(doc):
 		+ f"<br>{escape_html(_('Failed checks'))}:<ul>{items}</ul>",
 	)
 
-
-def newly_overridden_comment_needed(doc):
-	"""Comment once per override: when it was stamped in this save."""
-	before = doc.get_doc_before_save()
-	return not before or before.get("overridden_on") != doc.overridden_on
