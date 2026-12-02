@@ -302,6 +302,7 @@ fixtures = [
           "Company-custom_hr_office_address",
           "Employee Promotion-branch",
           "Employee Promotion-location",
+          "Holiday-custom_holiday_type",
         ]],
     ]},
     {"dt": "Property Setter", "or_filters": [
