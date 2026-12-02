@@ -310,6 +310,10 @@ fixtures = [
         ["name", "=", "Event-main-field_order"],
         ["name", "=", "Gender-main-allow_rename"],
         ["name", "=", "Opportunity-main-field_order"],
+        ["name", "in", [
+            "Employee-employment_type-label",
+            "Employee-employee_number-label",
+        ]]
     ]},
     {"dt": "Workflow"},
     {"dt": "Workflow State"},
