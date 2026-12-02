@@ -71,6 +71,8 @@ def create_user(
 	)
 	# welcome email through the Email Queue: a mail server that is down must not fail the save
 	user.flags.delay_emails = True
+	# the welcome mail is sent after the save commits, in the background (see send_welcome_mail)
+	user.flags.no_welcome_mail = True
 	emp.db_set("user_id", email)
 	user.append("roles", {"role": "Employee"})
 	user.insert(ignore_permissions=True)  # the one real difference from ERPNext
@@ -100,8 +102,20 @@ def create_user(
 		add_user_permission("Employee", emp.name, user.name, ignore_permissions=True)
 		add_user_permission("Company", emp.get("company"), user.name, ignore_permissions=True)
 
+	if user.send_welcome_email:
+		frappe.enqueue(
+			"alantech_erp.setup.employee_user.send_welcome_mail",
+			queue="short",
+			user=user.name,
+			enqueue_after_commit=True,
+		)
 	assert user.name is not None
 	return user.name
+
+
+def send_welcome_mail(user):
+	"""Background job: the welcome email kept out of the Employee save (rendering it takes seconds)."""
+	frappe.get_doc("User", user).send_welcome_mail_to_user()
 
 
 def split_name(full_name):
