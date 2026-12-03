@@ -91,9 +91,7 @@
 				e.stopPropagation();
 				window.alt_actions_popup($(this), [
 					{ label: __("View Details"), action: () => alt_row_action("view", name, listview) },
-					{ label: __("Create Salary Structure"), action: () => alt_row_action("salary", name, listview) },
-					{ label: __("Change Shift"), action: () => alt_row_action("shift", name, listview) },
-					{ label: __("Employee Uniform Issue"), action: () => alt_row_action("uniform", name, listview) },
+					{ label: __("Employee Hub"), action: () => alt_row_action("hub", name, listview) },
 					{ label: __("Upload Document"), action: () => alt_row_action("upload", name, listview) },
 				]);
 			});
@@ -110,24 +108,9 @@
 		const row = (listview.data || []).find((d) => d.name === name) || {};
 		if (act === "view") {
 			frappe.set_route("Form", "Employee", name);
-		} else if (act === "salary") {
-			frappe.new_doc("Salary Structure Assignment", {
-				employee: name,
-				employee_name: row.employee_name,
-				company: row.company,
-			});
-		} else if (act === "shift") {
-			frappe.new_doc("Shift Assignment", {
-				employee: name,
-				employee_name: row.employee_name,
-				company: row.company,
-			});
-		} else if (act === "uniform") {
-			frappe.new_doc("Employee Uniform Issue", {
-				employee: name,
-				employee_name: row.employee_name,
-				company: row.company,
-			});
+		} else if (act === "hub") {
+			window.alt_open_hub = name;
+			frappe.set_route("Form", "Employee", name);
 		} else if (act === "upload") {
 			if (!frappe.model.can_create(DOC)) {
 				frappe.msgprint(__("You are not permitted to upload documents."));
@@ -203,4 +186,20 @@
 		dialog.show();
 		show_name();
 	}
+	// Employee Hub: after the Employee form refreshes, switch to its Connections tab
+	$(document).on("form-refresh", (e, frm) => {
+		if (!frm || frm.doctype !== "Employee" || window.alt_open_hub !== frm.docname) return;
+		let n = 0;
+		const iv = setInterval(() => {
+			const tab = (frm.layout.tabs || []).find((t) => t.df.fieldname === "connections_tab");
+			if (tab) {
+				tab.show();
+				tab.tab_link.find(".nav-link").trigger("click");
+			}
+			if (++n >= 10) {
+				clearInterval(iv);
+				window.alt_open_hub = null;
+			}
+		}, 300);
+	});
 })();
