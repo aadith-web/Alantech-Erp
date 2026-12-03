@@ -7,6 +7,9 @@
   hold assets; it stops by itself once the assets are received back.
 
 Recipients: every enabled HR Manager (bell notification, plus email when outgoing email is set up).
+
+A missing asset is then recovered from salary with an Asset Salary Deduction (Reason: Missing), which
+notifies the HR Managers the same way on submit (ClickUp 14yr2e58x82, asset_salary_deduction.py).
 """
 
 import frappe
@@ -65,7 +68,8 @@ def alert_assets_not_returned(employee, show_message=False):
 		+ (f" &times; {a.qty}" if (a.get("qty") or 1) > 1 else "")  # grouped asset (ClickUp 14yr2e58hbm)
 		for a in assets)
 	message = _("{0} {1}. These assets are still issued to the employee:").format(who, when) + "<br>" + lines \
-		+ "<br><br>" + _("Receive them with an Employee Asset Handover (Type: Receipt) before the Full and Final Statement.")
+		+ "<br><br>" + _("Receive them with an Employee Asset Handover (Type: Receipt) before the Full and Final Statement.") \
+		+ " " + _("An asset that is not returned can be recovered from salary with an Asset Salary Deduction (Reason: Missing).")
 
 	send_notification(get_hr_managers(), subject, message, employee)
 

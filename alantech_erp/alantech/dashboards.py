@@ -3,7 +3,7 @@
 from frappe import _
 
 # shown on the Employee form's Connections; each links to the employee by its `employee` field
-EMPLOYEE_LINKS = ["Employee Uniform Issue", "Employee Asset Handover"]
+EMPLOYEE_LINKS = ["Employee Uniform Issue", "Employee Asset Handover", "Asset Salary Deduction"]
 
 
 def employee(data):

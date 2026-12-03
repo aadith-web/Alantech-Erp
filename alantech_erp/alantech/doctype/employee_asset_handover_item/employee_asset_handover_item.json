@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-10-30 12:30:00.000000",
- "modified": "2026-11-27 17:58:16.923248",
+ "modified": "2026-12-03 10:00:00.000000",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -22,6 +22,9 @@
   "warranty",
   "column_break_item",
   "issue_description",
+  "recover_from_salary",
+  "deduction_amount",
+  "asset_salary_deduction",
   "asset_repair"
  ],
  "fields": [
@@ -122,6 +125,35 @@
    "columns": 2,
    "depends_on": "eval:doc.condition=='Damaged'",
    "mandatory_depends_on": "eval:doc.condition=='Damaged'"
+  },
+  {
+   "fieldname": "recover_from_salary",
+   "fieldtype": "Check",
+   "label": "Recover From Salary",
+   "default": "1",
+   "no_copy": 1,
+   "depends_on": "eval:doc.condition=='Damaged' && parent.transaction_type=='Receipt'",
+   "description": "Receipt: deduct the Deduction Amount from the employee's salary (Asset Salary Deduction, created and submitted with the Receipt). Untick it, e.g. for normal wear."
+  },
+  {
+   "fieldname": "deduction_amount",
+   "fieldtype": "Currency",
+   "label": "Deduction Amount",
+   "options": "Company:company:default_currency",
+   "no_copy": 1,
+   "depends_on": "eval:doc.condition=='Damaged' && parent.transaction_type=='Receipt' && doc.recover_from_salary",
+   "mandatory_depends_on": "eval:doc.condition=='Damaged' && parent.transaction_type=='Receipt' && doc.recover_from_salary",
+   "description": "Filled with the asset's current value (value after depreciation); change it if needed."
+  },
+  {
+   "fieldname": "asset_salary_deduction",
+   "fieldtype": "Link",
+   "label": "Asset Salary Deduction",
+   "options": "Asset Salary Deduction",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "eval:doc.asset_salary_deduction",
+   "description": "Created automatically on submit of a Receipt for a Damaged asset with Recover From Salary ticked."
   },
   {
    "fieldname": "asset_repair",

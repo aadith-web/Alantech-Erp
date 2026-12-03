@@ -42,13 +42,25 @@ an asset is refused on the server: "Add at least one asset in the Assets table."
 
 Return requests (ClickUp 14yr2e58th7): an approved Asset Request (Return) is received with a Receipt
 made from it (Asset Request field), carrying HR's inspection; see setup/asset_request_return.py.
+
+Salary deduction for damage (ClickUp 14yr2e58x82): a Damaged row of a Receipt has Recover From Salary
+(ticked by default) and Deduction Amount (filled with the asset's value after depreciation, editable;
+above zero). On submit, after the Asset Repair, each ticked row gets an Asset Salary Deduction
+(Damaged), created and submitted (agreed: automatic, not a draft), which creates the Additional Salary.
+Cancelling the Receipt cancels them, refused once a submitted Salary Slip has deducted one. Other rows
+keep neither field. See asset_salary_deduction.py (also for Missing assets).
 """
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, formatdate, get_datetime, get_link_to_form, getdate, nowdate
+from frappe.utils import cint, flt, formatdate, get_datetime, get_link_to_form, getdate, nowdate
 
+from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import (
+	asset_value,
+	check_not_deducted,
+	make_from_handover,
+)
 from alantech_erp.setup.asset_request_return import repair_of_request, request_repair
 from alantech_erp.setup.asset_request_return import validate_handover as validate_asset_request
 
@@ -79,10 +91,13 @@ class EmployeeAssetHandover(Document):
 		self.make_asset_movement()
 		if self.transaction_type == RECEIPT:
 			self.make_asset_repairs()
+			self.make_salary_deductions()
 
 	def before_cancel(self):
 		self.check_later_movements()
 		self.check_grouped_cancel()
+		for doc in self.salary_deductions():
+			check_not_deducted(doc)
 		# a repair opened by the return request's approval belongs to the request, not to this handover
 		submitted = [r.asset_repair for r in self.items
 		             if r.asset_repair and not request_repair(r.asset_repair)
@@ -93,7 +108,8 @@ class EmployeeAssetHandover(Document):
 
 	def on_cancel(self):
 		# the Asset Movement / Asset Repair created here are removed below, so they must not block the cancel
-		self.ignore_linked_doctypes = ("Asset Movement", "Asset Repair")
+		self.ignore_linked_doctypes = ("Asset Movement", "Asset Repair", "Asset Salary Deduction")
+		self.cancel_salary_deductions()   # before the repairs: a deduction links its repair
 		self.remove_draft_repairs()
 		self.cancel_asset_movement()
 
@@ -120,6 +136,16 @@ class EmployeeAssetHandover(Document):
 				row.qty = 1
 			if row.condition != DAMAGED:
 				row.issue_description = None
+			self.set_deduction_fields(row)
+
+	def set_deduction_fields(self, row):
+		"""Recover From Salary / Deduction Amount only on a Damaged row of a Receipt (ClickUp 14yr2e58x82)."""
+		if self.transaction_type != RECEIPT or row.condition != DAMAGED:
+			row.recover_from_salary = 0
+		if not cint(row.recover_from_salary):
+			row.deduction_amount = 0
+		elif not flt(row.deduction_amount):
+			row.deduction_amount = asset_value(row.asset, cint(row.qty) or 1)
 
 	def validate_items(self):
 		# an empty row left over (e.g. the first row a new Issue starts with) is dropped
@@ -227,6 +253,9 @@ class EmployeeAssetHandover(Document):
 			if row.condition == DAMAGED and not (row.issue_description or "").strip():
 				frappe.throw(_("Row {0}: describe the damage of asset {1} in Damage Details.").format(row.idx, row.asset),
 					title=_("Damage Details Missing"))
+			if cint(row.recover_from_salary) and flt(row.deduction_amount) <= 0:
+				frappe.throw(_("Row {0}: enter a Deduction Amount above zero for asset {1}, or untick Recover From Salary.").format(
+					row.idx, row.asset), title=_("Deduction Amount Missing"))
 		if self.transaction_type == RECEIPT and self.inspection_required:
 			self.inspected_by = self.inspected_by or frappe.session.user
 			self.inspection_date = self.inspection_date or nowdate()
@@ -292,7 +321,40 @@ class EmployeeAssetHandover(Document):
 					", ".join(get_link_to_form("Asset Repair", n) for n in created)),
 				title=_("Damage Reported"), indicator="orange")
 
+	def make_salary_deductions(self):
+		"""Damaged rows with Recover From Salary: Asset Salary Deduction, submitted (ClickUp 14yr2e58x82)."""
+		created = []
+		for row in self.items:
+			if row.condition != DAMAGED or not cint(row.recover_from_salary) or row.asset_salary_deduction:
+				continue
+			doc = make_from_handover(self, row)
+			row.db_set("asset_salary_deduction", doc.name)
+			created.append(doc.name)
+		if created:
+			frappe.msgprint(
+				_("Salary deduction created for the damaged assets: {0}").format(
+					", ".join(get_link_to_form("Asset Salary Deduction", n) for n in created)),
+				title=_("Salary Deduction"), indicator="orange")
+
 	# --- cancel ----------------------------------------------------------
+	def salary_deductions(self):
+		"""This Receipt's deductions that are not cancelled yet."""
+		names = [r.asset_salary_deduction for r in self.items if r.asset_salary_deduction]
+		if not names:
+			return []
+		return [frappe.get_doc("Asset Salary Deduction", n)
+		        for n in frappe.get_all("Asset Salary Deduction",
+		                                filters={"name": ["in", names], "docstatus": ["<", 2]}, pluck="name")]
+
+	def cancel_salary_deductions(self):
+		for doc in self.salary_deductions():
+			doc.flags.ignore_permissions = True
+			doc.flags.ignore_links = True
+			if doc.docstatus == 1:
+				doc.cancel()   # cancels its Additional Salary
+			else:
+				frappe.delete_doc(doc.doctype, doc.name, ignore_permissions=True, force=True)
+
 	def check_later_movements(self):
 		"""Cancelling an older movement while a newer one exists would put the wrong custodian on the asset."""
 		if not self.asset_movement:

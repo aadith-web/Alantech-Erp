@@ -38,6 +38,11 @@ frappe.ui.form.on("Employee", {
 			}
 			frm.add_custom_button(__("Handover History"), () =>
 				frappe.set_route("List", handover, { employee: frm.doc.name }), __("Assets"));
+			// an asset the employee lost: recover its value from salary (ClickUp 14yr2e58x82)
+			if (frappe.model.can_create("Asset Salary Deduction")) {
+				frm.add_custom_button(__("Deduct Missing Asset"), () =>
+					frappe.new_doc("Asset Salary Deduction", { reason: "Missing", employee: frm.doc.name }), __("Assets"));
+			}
 
 			const leaving = frm.doc.status === "Left" || frm.doc.relieving_date || frm.doc.resignation_letter_date;
 			if (!leaving) return;

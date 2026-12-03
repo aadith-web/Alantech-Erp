@@ -4,7 +4,7 @@
 frappe.ui.form.on("Employee Asset Handover", {
 	setup(frm) {
 		// created by this document and cancelled/removed by it, so skip the "cancel all linked" prompt
-		frm.ignore_doctypes_on_cancel_all = ["Asset Movement", "Asset Repair"];
+		frm.ignore_doctypes_on_cancel_all = ["Asset Movement", "Asset Repair", "Asset Salary Deduction"];
 
 		frm.set_query("employee", () => ({ filters: { status: ["!=", "Inactive"] } }));
 		frm.set_query("return_location", "items", () => ({
@@ -33,6 +33,9 @@ frappe.ui.form.on("Employee Asset Handover", {
 		alt_total_assets(frm);
 		if (frm.doc.docstatus === 1 && frm.doc.asset_movement) {
 			frm.add_custom_button(__("Asset Movement"), () => frappe.set_route("Form", "Asset Movement", frm.doc.asset_movement), __("View"));
+		}
+		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction)) {
+			frm.add_custom_button(__("Salary Deductions"), () => frappe.set_route("List", "Asset Salary Deduction", { employee_asset_handover: frm.doc.name }), __("View"));
 		}
 		if (!frm.is_new()) {
 			frm.add_custom_button(__("Asset Repairs"), () => frappe.set_route("List", "Asset Repair", { alt_responsible_employee: frm.doc.employee }), __("View"));
@@ -134,6 +137,10 @@ function alt_handover_columns(frm) {
 	const field = (name) => grid.docfields.find((d) => d.fieldname === name);
 	const changed = Object.entries(wanted).filter(([name, show]) => !!field(name) && !field(name).hidden !== show);
 	if (!changed.length) return;
+	// reset_grid() rebuilds the rows: an open row form would go without hide_form(), leaving the page
+	// frozen (dark overlay, Save blocked). Close it first; the condition handler opens it again.
+	const open_form = frappe.ui.form.get_open_grid_form && frappe.ui.form.get_open_grid_form();
+	if (open_form && open_form.grid === grid) open_form.hide_form();
 	changed.forEach(([name, show]) => {
 		field(name).hidden = show ? 0 : 1; // the grid's own copy (update_docfield_property skips it before the rows exist)
 		grid.update_docfield_property(name, "hidden", show ? 0 : 1);
@@ -233,12 +240,43 @@ frappe.ui.form.on("Employee Asset Handover Item", {
 		} else if (cint(row.qty) < 1) {
 			frappe.model.set_value(cdt, cdn, "qty", 1);
 		}
+		alt_deduction_amount(frm, cdt, cdn, true);
+	},
+
+	recover_from_salary(frm, cdt, cdn) {
+		alt_deduction_amount(frm, cdt, cdn, false);
 	},
 
 	condition(frm, cdt, cdn) {
 		const row = locals[cdt][cdn];
 		if (row.condition !== "Damaged") frappe.model.set_value(cdt, cdn, "issue_description", "");
 		alt_handover_columns(frm); // Damage Details column only while a row is Damaged
-		if (row.condition === "Damaged") frm.fields_dict.items.grid.grid_rows_by_docname[cdn]?.show_form();
+		// Receipt: Recover From Salary is ticked for a Damaged asset, untick for anything else (ClickUp 14yr2e58x82)
+		const damaged_return = row.condition === "Damaged" && frm.doc.transaction_type === "Receipt";
+		if (cint(row.recover_from_salary) !== (damaged_return ? 1 : 0)) {
+			frappe.model.set_value(cdt, cdn, "recover_from_salary", damaged_return ? 1 : 0);
+		}
+		if (!damaged_return && flt(row.deduction_amount)) frappe.model.set_value(cdt, cdn, "deduction_amount", 0);
+		alt_deduction_amount(frm, cdt, cdn, false);
+		// open the row form for the Damage Details. toggle_view does nothing when the row form is open
+		// already; show_form() would freeze the page a second time (frappe.dom.freeze counts), and
+		// closing the row form then left the dark overlay and blocked Save
+		if (row.condition === "Damaged") frm.fields_dict.items.grid.grid_rows_by_docname[cdn]?.toggle_view(true);
 	},
 });
+
+// Deduction Amount = the asset's value after depreciation (per unit x Quantity for a grouped asset),
+// filled when Recover From Salary is ticked on a Damaged return; HR can change it (ClickUp 14yr2e58x82).
+// refresh: the Quantity changed, so the value changes with it.
+function alt_deduction_amount(frm, cdt, cdn, refresh) {
+	const row = locals[cdt][cdn];
+	if (!row.asset || !cint(row.recover_from_salary) || row.condition !== "Damaged" || frm.doc.transaction_type !== "Receipt") return;
+	if (!refresh && flt(row.deduction_amount) > 0) return;
+	frappe
+		.xcall("alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction.get_asset_details", {
+			asset: row.asset, qty: row.qty || 1,
+		})
+		.then((d) => {
+			if (d && locals[cdt][cdn] && locals[cdt][cdn].asset === row.asset) frappe.model.set_value(cdt, cdn, "deduction_amount", d.asset_value);
+		});
+}
