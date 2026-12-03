@@ -32,14 +32,87 @@
 		);
 	};
 
-	// 2. "Upload" button on every row
-	if (!settings.button) {
-		settings.button = {
-			show: () => frappe.model.can_create(DOC),
-			get_label: () => __("Upload"),
-			get_description: (doc) => __("Upload a document for {0}", [doc.employee_name || doc.name]),
-			action: (doc) => alt_upload_document(doc.name),
-		};
+	// 2. Actions column (three-dot menu) on every row. The old per-row "Upload" button is removed;
+	//    upload stays in the toolbar / Actions menu above and in this menu.
+	settings.add_fields = Array.from(
+		new Set([...(settings.add_fields || []), "employee_name", "company"])
+	);
+	const erpnext_refresh = settings.refresh;
+	settings.refresh = function (listview) {
+		if (erpnext_refresh) erpnext_refresh.call(this, listview);
+		alt_add_actions_column(listview);
+	};
+
+	function alt_add_actions_column(listview) {
+		const $head = listview.$result.find(".list-row-head .level-left").first();
+		if ($head.length && !$head.find(".alt-emp-actions-head").length) {
+			$head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
+		}
+
+		listview.$result.find(".list-row").not(".list-row-head").each(function () {
+			const $row = $(this);
+			if ($row.find(".alt-emp-actions").length) return;
+			const name = $row.find(".list-row-checkbox").data("name");
+			if (!name) return;
+
+			const $cell = $(`
+        <div class="alt-emp-actions">
+            <button type="button" class="btn btn-xs btn-default alt-emp-dots">&#8942;</button>
+             <ul class="dropdown-menu dropdown-menu-right alt-emp-menu">
+                  <li><a class="dropdown-item" data-act="view">${__("View Details")}</a></li>
+                  <li><a class="dropdown-item" data-act="salary">${__("Create Salary Structure")}</a></li>
+                  <li><a class="dropdown-item" data-act="shift">${__("Change Shift")}</a></li>
+                  <li><a class="dropdown-item" data-act="upload">${__("Upload Document")}</a></li>
+              </ul>
+        </div>`);
+
+			// toggle this row's menu, close any other open one
+			$cell.on("click", ".alt-emp-dots", function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				const $menu = $cell.find(".alt-emp-menu");
+				const open = $menu.hasClass("show");
+				$(".alt-emp-menu.show").removeClass("show");
+				if (!open) $menu.addClass("show");
+			});
+
+			$cell.on("click", ".dropdown-item", function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				$(".alt-emp-menu.show").removeClass("show");
+				alt_row_action($(this).data("act"), name, listview);
+			});
+
+			// keep the row click (open form) from firing on the cell
+			$cell.on("click", (e) => e.stopPropagation());
+
+			$row.find(".level-left").first().append($cell);
+		});
+	}
+
+	function alt_row_action(act, name, listview) {
+		const row = (listview.data || []).find((d) => d.name === name) || {};
+		if (act === "view") {
+			frappe.set_route("Form", "Employee", name);
+		} else if (act === "salary") {
+			frappe.new_doc("Salary Structure Assignment", {
+				employee: name,
+				employee_name: row.employee_name,
+				company: row.company,
+			});
+		} else if (act === "shift") {
+			frappe.new_doc("Shift Assignment", {
+				employee: name,
+				employee_name: row.employee_name,
+				company: row.company,
+			});
+		} else if (act === "upload") {
+			if (!frappe.model.can_create(DOC)) {
+				frappe.msgprint(__("You are not permitted to upload documents."));
+				return;
+			}
+			alt_upload_document(name);
+		}
 	}
 
 	// Department filter must always include sub-departments ("All Departments" = everyone).
@@ -50,7 +123,7 @@
 		if (!field || !field.df.condition) return;
 		Object.defineProperty(field.df, "match_type", {
 			get: () => field.df.condition,
-			set: () => {},
+			set: () => { },
 			configurable: true,
 		});
 		if (field.get_value()) listview.refresh();
@@ -108,4 +181,5 @@
 		dialog.show();
 		show_name();
 	}
+	$(document).on("click.alt_emp_menu", () => $(".alt-emp-menu.show").removeClass("show"));
 })();
