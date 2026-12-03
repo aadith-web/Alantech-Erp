@@ -14,6 +14,7 @@ FILES=(
   asset_assign_override.js
   sales_activity.js
   loan_applicant_name.js
+  list_actions.js
 )
 OUT=alantech_desk_bundle.js
 {

@@ -43,12 +43,38 @@
 		alt_add_actions_column(listview);
 	};
 
+	let alt_actions_width = 90;
+
+	function alt_set_actions_width(listview, w) {
+		alt_actions_width = Math.max(60, Math.min(300, w));
+		listview.$result
+			.find(".alt-emp-actions, .alt-emp-actions-head")
+			.css({ flex: `0 0 ${alt_actions_width}px`, width: alt_actions_width + "px" });
+	}
+
 	function alt_add_actions_column(listview) {
+		// header cell + resize handle
 		const $head = listview.$result.find(".list-row-head .level-left").first();
 		if ($head.length && !$head.find(".alt-emp-actions-head").length) {
 			$head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
 		}
+		const $h = listview.$result.find(".alt-emp-actions-head").first();
+		if ($h.length && !$h.find(".alt-emp-resize").length) {
+			$h.append('<span class="alt-emp-resize"></span>');
+			$h.find(".alt-emp-resize").on("mousedown", function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+				const startX = e.pageX;
+				const startW = $h.outerWidth();
+				$(document)
+					.on("mousemove.altres", (ev) =>
+						alt_set_actions_width(listview, startW + ev.pageX - startX)
+					)
+					.on("mouseup.altres", () => $(document).off(".altres"));
+			});
+		}
 
+		// one popup menu per row
 		listview.$result.find(".list-row").not(".list-row-head").each(function () {
 			const $row = $(this);
 			if ($row.find(".alt-emp-actions").length) return;
@@ -56,38 +82,28 @@
 			if (!name) return;
 
 			const $cell = $(`
-        <div class="alt-emp-actions">
-            <button type="button" class="btn btn-xs btn-default alt-emp-dots">&#8942;</button>
-             <ul class="dropdown-menu dropdown-menu-right alt-emp-menu">
-                  <li><a class="dropdown-item" data-act="view">${__("View Details")}</a></li>
-                  <li><a class="dropdown-item" data-act="salary">${__("Create Salary Structure")}</a></li>
-                  <li><a class="dropdown-item" data-act="shift">${__("Change Shift")}</a></li>
-                  <li><a class="dropdown-item" data-act="upload">${__("Upload Document")}</a></li>
-              </ul>
-        </div>`);
+				<div class="list-row-col alt-emp-actions">
+					<button type="button" class="btn btn-xs btn-default alt-emp-dots">&#8942;</button>
+				</div>`);
 
-			// toggle this row's menu, close any other open one
 			$cell.on("click", ".alt-emp-dots", function (e) {
 				e.preventDefault();
 				e.stopPropagation();
-				const $menu = $cell.find(".alt-emp-menu");
-				const open = $menu.hasClass("show");
-				$(".alt-emp-menu.show").removeClass("show");
-				if (!open) $menu.addClass("show");
+				window.alt_actions_popup($(this), [
+					{ label: __("View Details"), action: () => alt_row_action("view", name, listview) },
+					{ label: __("Create Salary Structure"), action: () => alt_row_action("salary", name, listview) },
+					{ label: __("Change Shift"), action: () => alt_row_action("shift", name, listview) },
+					{ label: __("Employee Uniform Issue"), action: () => alt_row_action("uniform", name, listview) },
+					{ label: __("Upload Document"), action: () => alt_row_action("upload", name, listview) },
+				]);
 			});
 
-			$cell.on("click", ".dropdown-item", function (e) {
-				e.preventDefault();
-				e.stopPropagation();
-				$(".alt-emp-menu.show").removeClass("show");
-				alt_row_action($(this).data("act"), name, listview);
-			});
-
-			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
 
 			$row.find(".level-left").first().append($cell);
 		});
+
+		alt_set_actions_width(listview, alt_actions_width);
 	}
 
 	function alt_row_action(act, name, listview) {
@@ -102,6 +118,12 @@
 			});
 		} else if (act === "shift") {
 			frappe.new_doc("Shift Assignment", {
+				employee: name,
+				employee_name: row.employee_name,
+				company: row.company,
+			});
+		} else if (act === "uniform") {
+			frappe.new_doc("Employee Uniform Issue", {
 				employee: name,
 				employee_name: row.employee_name,
 				company: row.company,
@@ -181,5 +203,4 @@
 		dialog.show();
 		show_name();
 	}
-	$(document).on("click.alt_emp_menu", () => $(".alt-emp-menu.show").removeClass("show"));
 })();
