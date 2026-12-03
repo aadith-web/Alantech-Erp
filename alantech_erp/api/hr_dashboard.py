@@ -393,7 +393,7 @@ def _holidays(ctx):
 		"Holiday",
 		parent_doctype="Holiday List",
 		filters=filters,
-		fields=["holiday_date", "description", "weekly_off"],
+		fields=["holiday_date", "description", "weekly_off", "custom_holiday_type"],
 		order_by="holiday_date asc",
 		limit_page_length=0,
 	)
@@ -409,7 +409,7 @@ def _holidays(ctx):
 			{
 				"date": str(r.holiday_date),
 				"name": name,
-				"type": "Weekly Off" if r.weekly_off else "Public",
+				"type": r.custom_holiday_type or ("Weekly off" if r.weekly_off else "Public"),
 			}
 		)
 		if len(out) == HOLIDAY_LIMIT:

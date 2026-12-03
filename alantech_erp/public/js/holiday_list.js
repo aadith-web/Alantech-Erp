@@ -54,3 +54,15 @@ function alt_holiday_grid_view_only(grid, view_only) {
 		true
 	);
 }
+// Holiday row: picking a Sunday sets Holiday Type = Weekly off (and ticks the Weekly Off check,
+// which HRMS uses to tell weekly offs from other holidays); any other date sets Public.
+// 2nd / 4th Saturday stay Public. Runs only when the date changes, so HR can still change it after.
+frappe.ui.form.on("Holiday", {
+	holiday_date(frm, cdt, cdn) {
+		const row = locals[cdt][cdn];
+		if (!row.holiday_date) return;
+		const is_sunday = frappe.datetime.str_to_obj(row.holiday_date).getDay() === 0;
+		frappe.model.set_value(cdt, cdn, "custom_holiday_type", is_sunday ? "Weekly off" : "Public");
+		frappe.model.set_value(cdt, cdn, "weekly_off", is_sunday ? 1 : 0);
+	},
+});
