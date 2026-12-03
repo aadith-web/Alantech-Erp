@@ -44,9 +44,9 @@
 	};
 
 	function alt_add_actions_column(listview) {
-		const $head = listview.$result.find(".list-row-head");
+		const $head = listview.$result.find(".list-row-head .level-left").first();
 		if ($head.length && !$head.find(".alt-emp-actions-head").length) {
-			$head.append(`<div class="alt-emp-actions-head">${__("Actions")}</div>`);
+			$head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
 		}
 
 		listview.$result.find(".list-row").not(".list-row-head").each(function () {
@@ -86,7 +86,7 @@
 			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
 
-			$row.append($cell);
+			$row.find(".level-left").first().append($cell);
 		});
 	}
 
