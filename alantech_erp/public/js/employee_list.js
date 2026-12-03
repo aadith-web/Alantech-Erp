@@ -203,3 +203,29 @@
 		}, 300);
 	});
 })();
+
+
+// Employee list: row click -> Employee Hub (old form stays available)
+(function () {
+	frappe.listview_settings['Employee'] = frappe.listview_settings['Employee'] || {};
+	const prev = frappe.listview_settings['Employee'].onload;
+
+	frappe.listview_settings['Employee'].onload = function (listview) {
+		if (prev) prev.apply(this, arguments);
+		if (listview._ehub_bound) return;
+		listview._ehub_bound = true;
+
+		listview.$result[0].addEventListener('click', function (ev) {
+			if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+			if (ev.target.closest('.list-row-checkbox, input, button, .btn, .dropdown-menu')) return;
+			const row = ev.target.closest('.list-row');
+			if (!row) return;
+			const link = row.querySelector('a[href*="/employee/"]');
+			const name = link && decodeURIComponent(link.getAttribute('href').split('/employee/').pop().split(/[?#]/)[0]);
+			if (!name) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			frappe.set_route('alantech-branding', 'employee-hub', name);
+		}, true);
+	};
+})();
