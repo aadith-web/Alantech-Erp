@@ -21,7 +21,33 @@ const ALT_PREVIEW_TRIGGERS = [
 	"loan_amount", // Annual Salary Loan Eligibility (%) compares it with the salary limit
 ];
 
+// Applicant Type is always Employee and hidden (setup/loan_application_fields.py, ClickUp
+// 14yr2e58x07). Lending's own toggle_applicant_type (run on every refresh) shows the field again
+// once Employee Loans is on or the type is Employee, so its handlers are replaced, not added to.
+frappe.ui.form.handlers["Loan Application"] = frappe.ui.form.handlers["Loan Application"] || {};
+frappe.ui.form.handlers["Loan Application"].toggle_applicant_type = [
+	(frm) => frm.set_df_property("applicant_type", "hidden", 1),
+];
+
+// Amend copies even no_copy fields (frappe.model.copy_doc with from_amend): an amendment starts
+// with a blank Loan Eligibility and a fresh check, like Duplicate (LR-03, ClickUp 14yr2e58xak);
+// otherwise the old override is stamped again and a second override comment is added.
+const ALT_ELIGIBILITY_FIELDS = [
+	"loan_rule",
+	"eligibility_status",
+	"eligibility_result",
+	"rule_override",
+	"override_reason",
+	"overridden_by",
+	"overridden_on",
+];
+
 frappe.ui.form.on("Loan Application", {
+	onload(frm) {
+		if (frm.is_new() && frm.doc.amended_from) {
+			ALT_ELIGIBILITY_FIELDS.forEach((f) => (frm.doc[f] = f === "rule_override" ? 0 : null));
+		}
+	},
 	refresh(frm) {
 		// Loans are made by the HR Head (HR Manager) only (setup/loan_permissions.py); Lending adds
 		// Create > Loan after a server call, so it is removed once that call has returned

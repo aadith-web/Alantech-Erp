@@ -54,7 +54,8 @@ class TestLoanRuleEligibility(IntegrationTestCase):
 		self.today = getdate(today())
 		self.company = self.emp.company
 		frappe.db.set_value("Loan Rule", {"enabled": 1}, "enabled", 0)
-		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
+		# Loan Rules apply only while Require Loan Rule is ticked (14yr2e58wyn)
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)
 		# a clean employee: 2 years of service, confirmed, 30 years old, no separation
 		self.set_employee(
 			status="Active",
@@ -233,13 +234,29 @@ class TestLoanRuleEligibility(IntegrationTestCase):
 		self.assertEqual(app.loan_rule, f"{PREFIX} Specific")
 
 	def test_09_no_rule_setting_off(self):
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
 		app = self.application().insert()
 		self.assertFalse(app.loan_rule)
 		self.assertFalse(app.eligibility_status)
 		self.assertFalse(app.eligibility_result)
 
+	def test_09b_setting_off_skips_a_matching_rule(self):
+		"""Off = Loan Rules not applied, even one that covers the employee and would block (14yr2e58wyn)."""
+		self.make_rule(min_service_months=36, require_confirmation=1)
+		self.set_employee(final_confirmation_date=None)
+		self.assert_blocked(self.application(), "You need 36 months of service; you have 24.")
+
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
+		app = self.application().insert()
+		self.assertFalse(app.loan_rule)
+		self.assertFalse(app.eligibility_status)
+		app.submit()
+		self.assertEqual(app.docstatus, 1)
+		app.status = "Approved"  # no re-check on approval either
+		app.save()
+		self.assertEqual(frappe.db.get_value("Loan Application", app.name, "status"), "Approved")
+
 	def test_10_no_rule_setting_on(self):
-		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)
 		self.assert_blocked(
 			self.application(), "No loan policy covers you for this loan product. Contact HR.", exc=NoLoanRuleError
 		)
@@ -275,6 +292,36 @@ class TestLoanRuleEligibility(IntegrationTestCase):
 		self.assertEqual(
 			frappe.db.count("Comment", {"reference_name": app.name, "comment_type": "Comment"}), 1
 		)
+
+	def test_12a_one_override_comment_through_form_saves_submit_and_approval(self):
+		"""The form sends Overridden On back as text: saving, submitting and approving the overridden
+		application must not add the comment again (14yr2e58xak)."""
+		self.make_rule(min_service_months=36, allow_override=1, override_role="HR Manager")
+		app = self.application(rule_override=1, override_reason="Medical emergency").insert()
+
+		def count():
+			return frappe.db.count(
+				"Comment",
+				{"reference_doctype": "Loan Application", "reference_name": app.name, "comment_type": "Comment"},
+			)
+
+		def as_from_form(doc):
+			doc.overridden_on = str(doc.overridden_on)  # what the browser sends
+			return doc
+
+		stamped = frappe.db.get_value("Loan Application", app.name, "overridden_on")
+		as_from_form(frappe.get_doc("Loan Application", app.name)).save()
+		as_from_form(frappe.get_doc("Loan Application", app.name)).submit()
+		approved = as_from_form(frappe.get_doc("Loan Application", app.name))
+		approved.status = "Approved"
+		approved.save()
+		self.assertEqual(count(), 1)
+		self.assertEqual(frappe.db.get_value("Loan Application", app.name, "overridden_on"), stamped)
+
+		# Duplicate starts with a blank override (no_copy, as the Desk copy does)
+		copy = frappe.copy_doc(frappe.get_doc("Loan Application", app.name), ignore_no_copy=False)
+		for field in ("rule_override", "override_reason", "overridden_by", "overridden_on"):
+			self.assertFalse(copy.get(field))
 
 	def test_12b_override_not_allowed_by_rule(self):
 		self.make_rule(min_service_months=36, allow_override=0)
@@ -337,9 +384,20 @@ class TestLoanRuleEligibility(IntegrationTestCase):
 		doc = self.application(applicant_type="Customer", applicant=None)
 		self.assertRaisesRegex(EmployeeApplicantOnlyError, "Loans are given to employees only", doc.insert)
 
-	def test_17_no_rule_draft_saves_but_cannot_submit(self):
-		app = self.application().insert()  # Require Loan Rule off: draft allowed
+	def test_17_no_rule_and_setting_off_saves_and_submits(self):
+		"""Require Loan Rule off = standard Lending behaviour: no checks, submit works (14yr2e58wyn)."""
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
+		app = self.application().insert()
 		self.assertFalse(app.loan_rule)
+		app.submit()
+		self.assertEqual(app.docstatus, 1)
+		self.assertFalse(app.loan_rule)
+		self.assertFalse(app.eligibility_status)
+
+	def test_17b_draft_saved_while_off_cannot_submit_once_setting_is_on(self):
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
+		app = self.application().insert()  # setting off: draft saved without checks
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)
 		with self.assertRaises(NoLoanRuleError) as ctx:
 			app.submit()
 		self.assertIn("No loan policy covers you", str(ctx.exception))
@@ -408,8 +466,8 @@ class TestLoanRuleEligibility(IntegrationTestCase):
 
 	def test_rule_outside_validity_window_ignored(self):
 		self.make_rule(valid_upto=add_days(self.today, -1), min_service_months=999)
-		app = self.application().insert()
-		self.assertFalse(app.loan_rule)
+		# the expired rule does not match: no rule, so the application is refused as having no policy
+		self.assert_blocked(self.application(), "No loan policy covers you", exc=NoLoanRuleError)
 
 	def test_eligible_result_and_override_cleared(self):
 		self.make_rule(allow_override=1, override_role="HR Manager", description="Staff loan policy")

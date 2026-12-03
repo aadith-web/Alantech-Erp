@@ -5,12 +5,13 @@
 ClickUp: https://app.clickup.com/t/14yr2e57ghd (parent 14yr2e57ghb)
 
 A Check field on Frappe Lending's Lending Settings (this Lending version has no "Loan Settings";
-never edit its JSON). It decides what happens to a Loan Application with Applicant Type =
-Employee when no enabled, valid Loan Rule matches it:
+never edit its JSON). It is the master switch for Loan Rules on Loan Applications with
+Applicant Type = Employee (ClickUp 14yr2e58wyn):
 
-    Off (default)  the draft is saved without any checks, but it cannot be submitted
-                   (loan_rules/loan_application.before_submit).
-    On             the draft save is blocked too, with NO_RULE_MESSAGE.
+    Off (default)  standard Lending behaviour: no Loan Rule is matched or checked; the application
+                   is saved, submitted and approved without any checks.
+    On             the matching Loan Rule's checks run on save, submit and approval; with no
+                   matching rule, save and submit are blocked with NO_RULE_MESSAGE.
 
     execute()                after_migrate (hooks.py): creates / updates the field. Skipped when
                              Lending is not installed. Never touches the saved value.
@@ -42,9 +43,10 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Check",
 			"default": "0",
 			"insert_after": "employee_loan_rules_section",
-			"description": "Applies when no enabled Loan Rule covers the employee and loan product. "
-			"When ticked, the Loan Application cannot even be saved. When not ticked, it can be "
-			"saved as a draft without checks, but it can never be submitted.",
+			"description": "When ticked, every employee Loan Application is checked against the "
+			"matching Loan Rule (on save, submit and approval), and an application no enabled Loan "
+			"Rule covers cannot be saved or submitted. When not ticked, Loan Rules are not applied: "
+			"applications are saved and submitted without any Loan Rule checks.",
 		},
 	]
 }
@@ -57,7 +59,7 @@ def execute():
 
 
 def is_loan_rule_required() -> bool:
-	"""True when employee loan applications without a matching Loan Rule must be blocked."""
+	"""True when Loan Rules are applied to employee loan applications (and a missing rule blocks)."""
 	if not frappe.get_meta(SETTINGS_DOCTYPE).has_field(FIELDNAME):
 		return False
 	return bool(cint(frappe.db.get_single_value(SETTINGS_DOCTYPE, FIELDNAME)))

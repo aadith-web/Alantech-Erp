@@ -1,0 +1,172 @@
+{
+ "actions": [],
+ "autoname": "format:DLL-{YYYY}-{#####}",
+ "creation": "2026-12-03 10:00:00.000000",
+ "modified": "2026-12-03 21:00:00.000000",
+ "doctype": "DocType",
+ "document_type": "Document",
+ "engine": "InnoDB",
+ "module": "AlanTech",
+ "name": "Disciplinary Letter Log",
+ "owner": "Administrator",
+ "modified_by": "Administrator",
+ "naming_rule": "Expression",
+ "links": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "in_create": 1,
+ "track_changes": 1,
+ "title_field": "employee_name",
+ "description": "Letters issued on Disciplinary Cases. A letter is added here by Generate Letter on an approved case.",
+ "field_order": [
+  "case",
+  "employee",
+  "employee_name",
+  "decision",
+  "column_break_log",
+  "template",
+  "letter_type",
+  "language",
+  "date_issued",
+  "issued_by",
+  "issued_by_name",
+  "letter_section",
+  "file",
+  "letter_html"
+ ],
+ "fields": [
+  {
+   "fieldname": "case",
+   "fieldtype": "Link",
+   "label": "Disciplinary Case",
+   "options": "Disciplinary Case",
+   "reqd": 1,
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1,
+   "fetch_from": "case.employee",
+   "in_standard_filter": 1,
+   "ignore_user_permissions": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "label": "Employee Name",
+   "read_only": 1,
+   "fetch_from": "case.employee_name",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "decision",
+   "fieldtype": "Data",
+   "label": "Decision",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_log",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "template",
+   "fieldtype": "Link",
+   "label": "Template",
+   "options": "Disciplinary Letter Template",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "letter_type",
+   "fieldtype": "Data",
+   "label": "Letter Type",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "language",
+   "fieldtype": "Select",
+   "label": "Language",
+   "options": "English\nArabic",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "date_issued",
+   "fieldtype": "Date",
+   "label": "Date Issued",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "issued_by",
+   "fieldtype": "Link",
+   "label": "Issued By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "issued_by_name",
+   "fieldtype": "Data",
+   "label": "Issued By Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "letter_section",
+   "fieldtype": "Section Break",
+   "label": "Letter"
+  },
+  {
+   "fieldname": "file",
+   "fieldtype": "Attach",
+   "label": "Letter PDF",
+   "read_only": 1
+  },
+  {
+   "fieldname": "letter_html",
+   "fieldtype": "Text Editor",
+   "label": "Letter Text",
+   "read_only": 1,
+   "description": "The letter as issued (the template filled in on the date issued)."
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "delete": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1,
+   "email": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "Employee",
+   "read": 1,
+   "print": 1
+  }
+ ]
+}

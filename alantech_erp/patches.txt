@@ -40,3 +40,7 @@ alantech_erp.patches.v16.asset_warranty_years_months
 alantech_erp.patches.v16.asset_return_notification_title
 alantech_erp.patches.v16.asset_request_damaged_repairs
 alantech_erp.patches.v16.receive_approved_returns
+alantech_erp.patches.v16.disciplinary_case_investigator
+alantech_erp.patches.v16.disciplinary_case_committee_decision
+alantech_erp.patches.v16.disciplinary_case_reports_to_approval
+alantech_erp.patches.v16.disciplinary_case_clear_and_close

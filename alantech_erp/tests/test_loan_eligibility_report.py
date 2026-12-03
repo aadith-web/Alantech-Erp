@@ -166,6 +166,15 @@ class TestLoanEligibilityReport(IntegrationTestCase):
 		self.assertFalse(self.row().get("loan_rule"))
 		self.assertEqual(self.row(as_on_date=str(tomorrow))["loan_rule"], rule.name)
 
+	def test_note_when_loan_rule_checks_are_off(self):
+		"""Require Loan Rule off: applications are not checked; the report says so (14yr2e58wyn)."""
+		from alantech_erp.alantech.report.loan_eligibility.loan_eligibility import checks_off_message
+
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 0)
+		self.assertIn("Require Loan Rule is off", checks_off_message())
+		frappe.db.set_single_value("Lending Settings", "require_loan_rule", 1)
+		self.assertIsNone(checks_off_message())
+
 	def test_summary_counts(self):
 		self.make_rule()
 		_columns, data, summary = self.run_report()
