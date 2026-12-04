@@ -145,15 +145,6 @@
 				employee_name: row.employee_name,
 				company: row.company,
 			});
-<<<<<<< HEAD
-=======
-		} else if (act === "upload") {
-			if (!frappe.model.can_create(DOC)) {
-				frappe.msgprint(__("You are not permitted to upload documents."));
-				return;
-			}
-			alt_upload_document(name);
->>>>>>> e8182f17d41ee327d3892206c997e12d6d2b62e8
 		} else if (ALT_STATUS_ACTIONS[act]) {
 			alt_change_status(act, row, listview);
 		}
