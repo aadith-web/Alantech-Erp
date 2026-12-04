@@ -82,11 +82,7 @@
 			if (!name) return;
 
 			const $cell = $(`
-<<<<<<< HEAD
-				<div class="alt-emp-actions">
-=======
 				<div class="list-row-col alt-emp-actions">
->>>>>>> e8182f17d41ee327d3892206c997e12d6d2b62e8
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots"
 						aria-label="${__("Actions")}">&#8942;</button>
 				</div>`);
@@ -103,6 +99,7 @@
 					}))
 				);
 			});
+
 			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
 			$row.find(".level-left").first().append($cell);
@@ -111,9 +108,13 @@
 		alt_set_actions_width(listview, alt_actions_width);
 	}
 
-	// Row menu items, in order. Each shows only when it applies to the row and the user may do it.
+	// Row menu items, in order (shown by window.alt_actions_popup, list_actions.js). Each shows
+	// only when it applies to the row and the user may do it.
 	const ALT_ROW_ITEMS = [
+		// View Details opens the employee's details page (Employee form)
 		{ act: "view", label: __("View Details"), show: () => true },
+		// Employee Hub opens the hub page (only when the page is available to this user)
+		{ act: "hub", label: __("Employee Hub"), show: () => !!(frappe.boot.page_info || {})["employee-hub"] },
 		{ act: "suspend", label: __("Suspend User"), show: (r) => alt_is_hr() && !["Suspended", "Left"].includes(r.status) },
 		{ act: "deactivate", label: __("Deactivate User"), show: (r) => alt_is_hr() && !["Inactive", "Left"].includes(r.status) },
 		{ act: "activate", label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
@@ -127,6 +128,8 @@
 		const row = (listview.data || []).find((d) => d.name === name) || { name };
 		if (act === "view") {
 			frappe.set_route("Form", "Employee", name);
+		} else if (act === "hub") {
+			frappe.set_route("alantech-branding", "employee-hub", name);
 		} else if (act === "salary") {
 			frappe.new_doc("Salary Structure Assignment", {
 				employee: name,
@@ -145,6 +148,12 @@
 				employee_name: row.employee_name,
 				company: row.company,
 			});
+		} else if (act === "upload") {
+			if (!frappe.model.can_create(DOC)) {
+				frappe.msgprint(__("You are not permitted to upload documents."));
+				return;
+			}
+			alt_upload_document(name);
 		} else if (ALT_STATUS_ACTIONS[act]) {
 			alt_change_status(act, row, listview);
 		}
@@ -257,4 +266,35 @@
 	$(document).on("click.alt_emp_menu", () => $(".alt-emp-menu").remove());
 	window.addEventListener("scroll", () => $(".alt-emp-menu").remove(), true);
 	frappe.router?.on?.("change", () => $(".alt-emp-menu").remove());
+})();
+
+
+// Employee list: row click -> Employee Hub (old form stays available). Only when the Employee Hub
+// page is available to this user; otherwise the row opens the Employee form.
+(function () {
+	frappe.listview_settings['Employee'] = frappe.listview_settings['Employee'] || {};
+	const prev = frappe.listview_settings['Employee'].onload;
+
+	frappe.listview_settings['Employee'].onload = function (listview) {
+		if (prev) prev.apply(this, arguments);
+		if (listview._ehub_bound) return;
+		listview._ehub_bound = true;
+
+		listview.$result[0].addEventListener('click', function (ev) {
+			if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+			// Employee Hub is a Page in alantech_branding (HR roles only). Without it (app branch
+			// without the page, or a non-HR user) the click opens the Employee form as usual,
+			// instead of a "Page alantech-branding not found" error.
+			if (!frappe.boot.page_info?.['employee-hub']) return;
+			if (ev.target.closest('.list-row-checkbox, input, button, .btn, .dropdown-menu')) return;
+			const row = ev.target.closest('.list-row');
+			if (!row) return;
+			const link = row.querySelector('a[href*="/employee/"]');
+			const name = link && decodeURIComponent(link.getAttribute('href').split('/employee/').pop().split(/[?#]/)[0]);
+			if (!name) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			frappe.set_route('alantech-branding', 'employee-hub', name);
+		}, true);
+	};
 })();

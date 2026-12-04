@@ -15,6 +15,7 @@ FILES=(
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
+  employee_hub_fallback.js
 )
 OUT=alantech_desk_bundle.js
 {
