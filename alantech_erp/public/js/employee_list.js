@@ -54,46 +54,77 @@
 			if ($row.find(".alt-emp-actions").length) return;
 			const name = $row.find(".list-row-checkbox").data("name");
 			if (!name) return;
-			const status = ((listview.data || []).find((d) => d.name === name) || {}).status;
 
 			const $cell = $(`
-        <div class="alt-emp-actions">
-            <button type="button" class="btn btn-xs btn-default alt-emp-dots">&#8942;</button>
-             <ul class="dropdown-menu dropdown-menu-right alt-emp-menu">
-                  <li><a class="dropdown-item" data-act="view">${__("View Details")}</a></li>
-                  <li><a class="dropdown-item" data-act="salary">${__("Create Salary Structure")}</a></li>
-                  <li><a class="dropdown-item" data-act="shift">${__("Change Shift")}</a></li>
-                  <li><a class="dropdown-item" data-act="upload">${__("Upload Document")}</a></li>
-                  ${alt_status_items(status)}
-              </ul>
-        </div>`);
-
-			// toggle this row's menu, close any other open one
+				<div class="alt-emp-actions">
+					<button type="button" class="btn btn-xs btn-default alt-emp-dots"
+						aria-label="${__("Actions")}">&#8942;</button>
+				</div>`);
 			$cell.on("click", ".alt-emp-dots", function (e) {
 				e.preventDefault();
 				e.stopPropagation();
-				const $menu = $cell.find(".alt-emp-menu");
-				const open = $menu.hasClass("show");
-				$(".alt-emp-menu.show").removeClass("show");
-				if (!open) $menu.addClass("show");
+				alt_toggle_menu(this, name, listview);
 			});
-
-			$cell.on("click", ".dropdown-item", function (e) {
-				e.preventDefault();
-				e.stopPropagation();
-				$(".alt-emp-menu.show").removeClass("show");
-				alt_row_action($(this).data("act"), name, listview);
-			});
-
 			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
-
 			$row.find(".level-left").first().append($cell);
 		});
 	}
 
+	// Row menu items, in order. Each shows only when it applies to the row and the user may do it.
+	const ALT_ROW_ITEMS = [
+		{ act: "view", label: __("View Details"), show: () => true },
+		{ act: "suspend", label: __("Suspend User"), show: (r) => alt_is_hr() && !["Suspended", "Left"].includes(r.status) },
+		{ act: "deactivate", label: __("Deactivate User"), show: (r) => alt_is_hr() && !["Inactive", "Left"].includes(r.status) },
+		{ act: "activate", label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
+		{ act: "salary", label: __("Create Salary Structure"), show: () => frappe.model.can_create("Salary Structure Assignment") },
+		{ act: "shift", label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
+		{ act: "uniform", label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
+	];
+
+	// The menu is placed on <body>, under the clicked button: inside the list row it was cut off.
+	function alt_toggle_menu(button, name, listview) {
+		const $open = $(".alt-emp-menu");
+		const same = $open.length && $open.data("name") === name;
+		$open.remove();
+		if (same) return;
+
+		const row = (listview.data || []).find((d) => d.name === name) || { name };
+		const items = ALT_ROW_ITEMS.filter((item) => item.show(row));
+		const $menu = $(`<ul class="dropdown-menu alt-emp-menu show" role="menu"></ul>`)
+			.data("name", name)
+			.append(
+				items.map((item) =>
+					$(`<li><a class="dropdown-item" role="menuitem" href="#"></a></li>`)
+						.find("a")
+						.text(item.label)
+						.attr("data-act", item.act)
+						.end()
+				)
+			)
+			.appendTo(document.body);
+
+		const rect = button.getBoundingClientRect();
+		const width = $menu.outerWidth();
+		const height = $menu.outerHeight();
+		const below = rect.bottom + 4 + height <= window.innerHeight;
+		$menu.css({
+			position: "fixed",
+			zIndex: 1050,
+			top: below ? rect.bottom + 4 : Math.max(8, rect.top - 4 - height),
+			left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+		});
+
+		$menu.on("click", ".dropdown-item", function (e) {
+			e.preventDefault();
+			e.stopPropagation();
+			$menu.remove();
+			alt_row_action($(this).data("act"), name, listview);
+		});
+	}
+
 	function alt_row_action(act, name, listview) {
-		const row = (listview.data || []).find((d) => d.name === name) || {};
+		const row = (listview.data || []).find((d) => d.name === name) || { name };
 		if (act === "view") {
 			frappe.set_route("Form", "Employee", name);
 		} else if (act === "salary") {
@@ -108,19 +139,19 @@
 				employee_name: row.employee_name,
 				company: row.company,
 			});
+		} else if (act === "uniform") {
+			frappe.new_doc("Employee Uniform Issue", {
+				employee: name,
+				employee_name: row.employee_name,
+				company: row.company,
+			});
 		} else if (ALT_STATUS_ACTIONS[act]) {
 			alt_change_status(act, row, listview);
-		} else if (act === "upload") {
-			if (!frappe.model.can_create(DOC)) {
-				frappe.msgprint(__("You are not permitted to upload documents."));
-				return;
-			}
-			alt_upload_document(name);
 		}
 	}
 
-	// Status actions (HR only; the Status field is read-only on the form): Suspend -> Suspended,
-	// Deactivate -> Inactive, Activate -> Active (setup/employee_exit.set_employee_status).
+	// Status actions (HR only; the Status field is read-only on the form): Suspend User -> Suspended,
+	// Deactivate User -> Inactive, Activate User -> Active (setup/employee_exit.set_employee_status).
 	// A Left employee (Exit) has none.
 	const ALT_STATUS_ACTIONS = {
 		suspend: { label: __("Suspend"), status: "Suspended" },
@@ -130,14 +161,6 @@
 
 	function alt_is_hr() {
 		return ["HR Manager", "HR User", "System Manager"].some((r) => frappe.user.has_role(r));
-	}
-
-	function alt_status_items(status) {
-		if (!alt_is_hr() || !status || status === "Left") return "";
-		return Object.entries(ALT_STATUS_ACTIONS)
-			.filter(([, a]) => a.status !== status)
-			.map(([act, a]) => `<li><a class="dropdown-item" data-act="${act}">${a.label}</a></li>`)
-			.join("");
 	}
 
 	function alt_change_status(act, row, listview) {
@@ -226,5 +249,8 @@
 		dialog.show();
 		show_name();
 	}
-	$(document).on("click.alt_emp_menu", () => $(".alt-emp-menu.show").removeClass("show"));
+	// close the row menu on any other click, on scroll and when leaving the page
+	$(document).on("click.alt_emp_menu", () => $(".alt-emp-menu").remove());
+	window.addEventListener("scroll", () => $(".alt-emp-menu").remove(), true);
+	frappe.router?.on?.("change", () => $(".alt-emp-menu").remove());
 })();
