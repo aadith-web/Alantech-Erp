@@ -82,14 +82,26 @@
 			if (!name) return;
 
 			const $cell = $(`
+<<<<<<< HEAD
 				<div class="alt-emp-actions">
+=======
+				<div class="list-row-col alt-emp-actions">
+>>>>>>> e8182f17d41ee327d3892206c997e12d6d2b62e8
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots"
 						aria-label="${__("Actions")}">&#8942;</button>
 				</div>`);
+
 			$cell.on("click", ".alt-emp-dots", function (e) {
 				e.preventDefault();
 				e.stopPropagation();
-				alt_toggle_menu(this, name, listview);
+				const row = (listview.data || []).find((d) => d.name === name) || { name };
+				window.alt_actions_popup(
+					$(this),
+					ALT_ROW_ITEMS.filter((item) => item.show(row)).map((item) => ({
+						label: item.label,
+						action: () => alt_row_action(item.act, name, listview),
+					}))
+				);
 			});
 			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
@@ -108,48 +120,8 @@
 		{ act: "salary", label: __("Create Salary Structure"), show: () => frappe.model.can_create("Salary Structure Assignment") },
 		{ act: "shift", label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
 		{ act: "uniform", label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
+		{ act: "upload", label: __("Upload Document"), show: () => frappe.model.can_create(DOC) },
 	];
-
-	// The menu is placed on <body>, under the clicked button: inside the list row it was cut off.
-	function alt_toggle_menu(button, name, listview) {
-		const $open = $(".alt-emp-menu");
-		const same = $open.length && $open.data("name") === name;
-		$open.remove();
-		if (same) return;
-
-		const row = (listview.data || []).find((d) => d.name === name) || { name };
-		const items = ALT_ROW_ITEMS.filter((item) => item.show(row));
-		const $menu = $(`<ul class="dropdown-menu alt-emp-menu show" role="menu"></ul>`)
-			.data("name", name)
-			.append(
-				items.map((item) =>
-					$(`<li><a class="dropdown-item" role="menuitem" href="#"></a></li>`)
-						.find("a")
-						.text(item.label)
-						.attr("data-act", item.act)
-						.end()
-				)
-			)
-			.appendTo(document.body);
-
-		const rect = button.getBoundingClientRect();
-		const width = $menu.outerWidth();
-		const height = $menu.outerHeight();
-		const below = rect.bottom + 4 + height <= window.innerHeight;
-		$menu.css({
-			position: "fixed",
-			zIndex: 1050,
-			top: below ? rect.bottom + 4 : Math.max(8, rect.top - 4 - height),
-			left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
-		});
-
-		$menu.on("click", ".dropdown-item", function (e) {
-			e.preventDefault();
-			e.stopPropagation();
-			$menu.remove();
-			alt_row_action($(this).data("act"), name, listview);
-		});
-	}
 
 	function alt_row_action(act, name, listview) {
 		const row = (listview.data || []).find((d) => d.name === name) || { name };
@@ -173,6 +145,15 @@
 				employee_name: row.employee_name,
 				company: row.company,
 			});
+<<<<<<< HEAD
+=======
+		} else if (act === "upload") {
+			if (!frappe.model.can_create(DOC)) {
+				frappe.msgprint(__("You are not permitted to upload documents."));
+				return;
+			}
+			alt_upload_document(name);
+>>>>>>> e8182f17d41ee327d3892206c997e12d6d2b62e8
 		} else if (ALT_STATUS_ACTIONS[act]) {
 			alt_change_status(act, row, listview);
 		}
