@@ -270,7 +270,29 @@ const alt_employee_docs = {
 		$toolbar.find(".alt-doc-upload").on("click", () => alt_employee_docs.upload(frm));
 		$toolbar.find(".alt-doc-refresh").on("click", () => alt_employee_docs.load(frm, $list, $toolbar));
 
-		alt_employee_docs.load(frm, $list, $toolbar);
+		// Load the documents only when this panel is actually shown (its accordion/tab is open and
+		// scrolled into view). Opening an employee no longer makes the 4 document calls up front.
+		let loaded = false;
+		const start = () => {
+			if (loaded) return;
+			loaded = true;
+			alt_employee_docs.load(frm, $list, $toolbar);
+		};
+		if ("IntersectionObserver" in window) {
+			$list.html(`<p class="text-muted">${__("Documents load when this section is opened.")}</p>`);
+			// a form refresh re-renders this panel: drop the observer of the previous render
+			if (frm._alt_docs_observer) frm._alt_docs_observer.disconnect();
+			const io = new IntersectionObserver((entries) => {
+				if (entries.some((e) => e.isIntersecting)) {
+					io.disconnect();
+					start();
+				}
+			});
+			frm._alt_docs_observer = io;
+			io.observe($wrapper[0]);
+		} else {
+			start();
+		}
 	},
 
 	upload(frm, document_type) {
