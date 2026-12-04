@@ -9,6 +9,7 @@ frappe.ui.form.on("Employee", {
 		alt_salutation_in_first_name(frm);
 		alt_auto_grow.setup(frm);
 		alt_help_tooltips.apply(frm);
+		alt_uniform_deduction(frm);
 		if (frm.is_new()) {
 			frm.meta.fields.forEach(df => {
 				if (df.reqd) {
@@ -1700,3 +1701,28 @@ const alt_employment_dates = {
 		}
 	},
 };
+
+
+// Uniform deduction on resignation (ClickUp 14yr2e58xa2): HR sees the employee's Uniform Deduction
+// here, so the confirmation can be reopened from the employee's record.
+function alt_uniform_deduction(frm) {
+	if (frm.is_new() || !frappe.model.can_read("Uniform Deduction")) return;
+	frappe
+		.xcall("alantech_erp.alantech.doctype.uniform_deduction.uniform_deduction.get_for_employee", {
+			employee: frm.doc.name,
+		})
+		.then((d) => {
+			if (!d || frm.doc.name !== cur_frm?.doc?.name) return;
+			const open = () => frappe.set_route("Form", "Uniform Deduction", d.name);
+			frm.add_custom_button(__("Uniform Deduction"), open, __("View"));
+			if (d.status === "Pending Confirmation") {
+				frm.dashboard.set_headline_alert(
+					`${__("Uniform deduction of {0} is waiting for HR confirmation.", [
+						format_currency(d.deduction_amount, d.currency),
+					])} <a class="alt-open-uniform-deduction">${__("Confirm or Skip")}</a>`,
+					"orange"
+				);
+				frm.dashboard.wrapper.find(".alt-open-uniform-deduction").on("click", open);
+			}
+		});
+}

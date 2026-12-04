@@ -1,0 +1,58 @@
+{
+  "actions": [],
+  "creation": "2026-12-04 10:00:00.000000",
+  "doctype": "DocType",
+  "editable_grid": 0,
+  "engine": "InnoDB",
+  "istable": 1,
+  "field_order": [
+    "employee_uniform_issue",
+    "issue_date",
+    "total_qty",
+    "amount"
+  ],
+  "fields": [
+    {
+      "fieldname": "employee_uniform_issue",
+      "fieldtype": "Link",
+      "label": "Employee Uniform Issue",
+      "options": "Employee Uniform Issue",
+      "in_list_view": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "issue_date",
+      "fieldtype": "Date",
+      "label": "Issue Date",
+      "in_list_view": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "total_qty",
+      "fieldtype": "Float",
+      "label": "Quantity",
+      "in_list_view": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "amount",
+      "fieldtype": "Currency",
+      "label": "Amount",
+      "options": "currency",
+      "in_list_view": 1,
+      "read_only": 1
+    }
+  ],
+  "index_web_pages_for_search": 0,
+  "links": [],
+  "modified": "2026-12-04 10:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "AlanTech",
+  "name": "Uniform Deduction Item",
+  "owner": "Administrator",
+  "permissions": [],
+  "row_format": "Dynamic",
+  "sort_field": "creation",
+  "sort_order": "DESC",
+  "states": []
+}

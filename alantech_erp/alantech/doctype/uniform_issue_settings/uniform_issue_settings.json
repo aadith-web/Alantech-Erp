@@ -12,7 +12,12 @@
     "uniform_expense_account",
     "default_cost_center",
     "reissue_section",
-    "reissue_warning_days"
+    "reissue_warning_days",
+    "uniform_reissue_months",
+    "deduction_section",
+    "uniform_deduction_period",
+    "uniform_deduction_rule",
+    "uniform_deduction_fixed_amount"
   ],
   "fields": [
     {
@@ -64,12 +69,50 @@
       "fieldname": "reissue_warning_days",
       "fieldtype": "Int",
       "label": "Re-issue Warning Days"
+    },
+    {
+      "default": "0",
+      "description": "An employee's uniform is shown as Due for Reissue on the Employee list this many months after their latest uniform issue. 0 = never due.",
+      "fieldname": "uniform_reissue_months",
+      "fieldtype": "Int",
+      "label": "Reissue After (Months)",
+      "non_negative": 1
+    },
+    {
+      "fieldname": "deduction_section",
+      "fieldtype": "Section Break",
+      "label": "Uniform Deduction on Resignation"
+    },
+    {
+      "default": "0",
+      "description": "When an employee resigns within this many years of a uniform issue, HR Managers are asked to confirm a uniform deduction from the final salary. 0 turns this off.",
+      "fieldname": "uniform_deduction_period",
+      "fieldtype": "Int",
+      "label": "Uniform Deduction Period (Years)",
+      "non_negative": 1
+    },
+    {
+      "default": "Full Uniform Value",
+      "depends_on": "eval:doc.uniform_deduction_period > 0",
+      "description": "Full Uniform Value: the total amount of the uniforms issued in the period. Fixed Amount: the amount below, once per resignation.",
+      "fieldname": "uniform_deduction_rule",
+      "fieldtype": "Select",
+      "label": "Deduction Rule",
+      "options": "Full Uniform Value\nFixed Amount"
+    },
+    {
+      "depends_on": "eval:doc.uniform_deduction_period > 0 && doc.uniform_deduction_rule == 'Fixed Amount'",
+      "mandatory_depends_on": "eval:doc.uniform_deduction_period > 0 && doc.uniform_deduction_rule == 'Fixed Amount'",
+      "fieldname": "uniform_deduction_fixed_amount",
+      "fieldtype": "Currency",
+      "label": "Fixed Deduction Amount",
+      "non_negative": 1
     }
   ],
   "index_web_pages_for_search": 1,
   "issingle": 1,
   "links": [],
-  "modified": "2026-11-04 10:00:00.000000",
+  "modified": "2026-12-04 10:00:00.000000",
   "modified_by": "Administrator",
   "module": "AlanTech",
   "name": "Uniform Issue Settings",

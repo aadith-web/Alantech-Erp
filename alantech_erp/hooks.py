@@ -362,6 +362,14 @@ fixtures = [
 ]
 
 doc_events = {
+    # Employee list Uniform Status & Kit (setup/employee_uniform_status.py)
+    "Employee Uniform Issue": {
+        "on_submit": "alantech_erp.setup.employee_uniform_status.uniform_issue_on_change",
+        "on_cancel": "alantech_erp.setup.employee_uniform_status.uniform_issue_on_change",
+    },
+    "Uniform Issue Settings": {
+        "on_update": "alantech_erp.setup.employee_uniform_status.settings_on_update",
+    },
     # Appraisal: self appraisal by the appraisee only; KRAs / feedback by HR or reporting manager
     "Appraisal": {"before_validate": "alantech_erp.setup.appraisal_access.validate"},
     "Employee Performance Feedback": {"validate": "alantech_erp.setup.appraisal_access.validate_feedback"},
@@ -455,6 +463,8 @@ doc_events = {
             # Offer Date <= Date of Joining < Confirmation Date = Joining + Probation Period
             # (setup/employee_dates.py; also fills a blank Confirmation Date, ClickUp 14yr2e57mhp)
             "alantech_erp.setup.employee_dates.validate_employment_dates",
+            # withdrawn resignation: refused when the confirmed uniform deduction is in a salary slip
+            "alantech_erp.alantech.doctype.uniform_deduction.uniform_deduction.employee_validate",
         ],
         "on_update": [
             "alantech_erp.org_structure.sync_user_role_profile",
@@ -465,6 +475,9 @@ doc_events = {
             "alantech_erp.org_structure.fill_vacant_post",
             # alert HR when a resigning / leaving employee still holds assets
             "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.employee_on_update",
+            # resignation within the Uniform Deduction Period of a uniform issue -> HR confirms a
+            # uniform deduction (ClickUp 14yr2e58xa2)
+            "alantech_erp.alantech.doctype.uniform_deduction.uniform_deduction.employee_on_update",
             # Sales department employees get a linked Sales Person (alantech_erp.sales.sales_person)
             "alantech_erp.sales.sales_person.employee_on_update",
             "alantech_erp.setup.employee_fields.sync_user_employee_number",
@@ -677,6 +690,8 @@ scheduler_events = {
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
         # Relieving Date reached -> employee Left (setup/employee_exit.py)
         "alantech_erp.setup.employee_exit.mark_exited_employees",
+        # Employee Uniform Status: Issued -> Due for Reissue
+        "alantech_erp.setup.employee_uniform_status.mark_due_for_reissue",
         # sales follow-ups due today / overdue, one notification per owner (CRM C10)
         "alantech_erp.sales.activity.send_follow_up_reminders",
         # probation ending within 30 days: email HR Manager + department head, ToDo (ClickUp 14yr2e58rwp)
@@ -869,6 +884,8 @@ after_migrate = [
     "alantech_erp.setup.asset_list_view.execute",
     # Employee / Employee Uniform Issue on the Stock Entry made by a uniform issue
     "alantech_erp.setup.uniform_issue.execute",
+    # Employee Uniform Status fields, filled for every employee
+    "alantech_erp.setup.employee_uniform_status.execute",
     # Quotation approval workflow (Sales Manager, Level 2 above the Selling Settings limit)
     "alantech_erp.setup.sales_flow.execute",
     # Sales Person for every active employee in the Sales department

@@ -1,0 +1,267 @@
+{
+  "actions": [],
+  "autoname": "naming_series:",
+  "creation": "2026-12-04 10:00:00.000000",
+  "description": "Uniform deduction raised when an employee resigns within the Uniform Deduction Period of a uniform issue; taken from salary only when an HR Manager confirms.",
+  "doctype": "DocType",
+  "engine": "InnoDB",
+  "field_order": [
+    "naming_series",
+    "employee",
+    "employee_name",
+    "department",
+    "company",
+    "column_break_1",
+    "status",
+    "resignation_date",
+    "relieving_date",
+    "period_years",
+    "uniforms_section",
+    "items",
+    "deduction_section",
+    "deduction_rule",
+    "uniform_value",
+    "deduction_amount",
+    "currency",
+    "column_break_2",
+    "payroll_date",
+    "salary_component",
+    "additional_salary",
+    "decision_section",
+    "decided_by",
+    "decided_on",
+    "column_break_3",
+    "remarks"
+  ],
+  "fields": [
+    {
+      "fieldname": "naming_series",
+      "fieldtype": "Select",
+      "label": "Series",
+      "options": "UDN-.YYYY.-.#####",
+      "default": "UDN-.YYYY.-.#####",
+      "hidden": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "employee",
+      "fieldtype": "Link",
+      "label": "Employee",
+      "options": "Employee",
+      "reqd": 1,
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "search_index": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "employee_name",
+      "fieldtype": "Data",
+      "label": "Employee Name",
+      "fetch_from": "employee.employee_name",
+      "in_list_view": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "department",
+      "fieldtype": "Link",
+      "label": "Department",
+      "options": "Department",
+      "fetch_from": "employee.department",
+      "read_only": 1
+    },
+    {
+      "fieldname": "company",
+      "fieldtype": "Link",
+      "label": "Company",
+      "options": "Company",
+      "fetch_from": "employee.company",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "column_break_1",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Select",
+      "label": "Status",
+      "options": "Pending Confirmation\nConfirmed\nSkipped\nCancelled",
+      "default": "Pending Confirmation",
+      "in_list_view": 1,
+      "in_standard_filter": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "resignation_date",
+      "fieldtype": "Date",
+      "label": "Resignation Date",
+      "description": "Resignation Letter Date, or the Relieving Date when there is none.",
+      "in_list_view": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "relieving_date",
+      "fieldtype": "Date",
+      "label": "Relieving Date",
+      "read_only": 1
+    },
+    {
+      "fieldname": "period_years",
+      "fieldtype": "Int",
+      "label": "Deduction Period (Years)",
+      "description": "From Uniform Issue Settings when this was raised.",
+      "read_only": 1
+    },
+    {
+      "fieldname": "uniforms_section",
+      "fieldtype": "Section Break",
+      "label": "Uniforms Issued in the Period"
+    },
+    {
+      "fieldname": "items",
+      "fieldtype": "Table",
+      "label": "Uniforms",
+      "options": "Uniform Deduction Item",
+      "read_only": 1
+    },
+    {
+      "fieldname": "deduction_section",
+      "fieldtype": "Section Break",
+      "label": "Deduction"
+    },
+    {
+      "fieldname": "deduction_rule",
+      "fieldtype": "Data",
+      "label": "Deduction Rule",
+      "read_only": 1
+    },
+    {
+      "fieldname": "uniform_value",
+      "fieldtype": "Currency",
+      "label": "Uniform Value",
+      "options": "currency",
+      "read_only": 1
+    },
+    {
+      "fieldname": "deduction_amount",
+      "fieldtype": "Currency",
+      "label": "Deduction Amount",
+      "options": "currency",
+      "in_list_view": 1,
+      "non_negative": 1,
+      "description": "From the Deduction Rule; HR can change it before confirming.",
+      "read_only_depends_on": "eval:!['Pending Confirmation','Skipped'].includes(doc.status)"
+    },
+    {
+      "fieldname": "currency",
+      "fieldtype": "Link",
+      "label": "Currency",
+      "options": "Currency",
+      "hidden": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "column_break_2",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "payroll_date",
+      "fieldtype": "Date",
+      "label": "Payroll Date",
+      "no_copy": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "salary_component",
+      "fieldtype": "Link",
+      "label": "Salary Component",
+      "options": "Salary Component",
+      "no_copy": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "additional_salary",
+      "fieldtype": "Link",
+      "label": "Additional Salary",
+      "options": "Additional Salary",
+      "no_copy": 1,
+      "description": "Created and submitted when HR confirms.",
+      "read_only": 1
+    },
+    {
+      "fieldname": "decision_section",
+      "fieldtype": "Section Break",
+      "label": "HR Decision"
+    },
+    {
+      "fieldname": "decided_by",
+      "fieldtype": "Link",
+      "label": "Decided By",
+      "options": "User",
+      "no_copy": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "decided_on",
+      "fieldtype": "Datetime",
+      "label": "Decided On",
+      "no_copy": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "column_break_3",
+      "fieldtype": "Column Break"
+    },
+    {
+      "fieldname": "remarks",
+      "fieldtype": "Small Text",
+      "label": "Remarks"
+    }
+  ],
+  "links": [],
+  "modified": "2026-12-04 10:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "AlanTech",
+  "name": "Uniform Deduction",
+  "naming_rule": "By \"Naming Series\" field",
+  "owner": "Administrator",
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1,
+      "write": 1,
+      "create": 1,
+      "delete": 1,
+      "share": 1,
+      "email": 1
+    },
+    {
+      "role": "HR Manager",
+      "read": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1,
+      "write": 1,
+      "email": 1,
+      "share": 1
+    },
+    {
+      "role": "HR User",
+      "read": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1
+    }
+  ],
+  "row_format": "Dynamic",
+  "sort_field": "creation",
+  "sort_order": "DESC",
+  "states": [],
+  "title_field": "employee_name",
+  "track_changes": 1
+}

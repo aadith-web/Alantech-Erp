@@ -55,6 +55,8 @@ SIDEBAR_ITEMS = (
      "link_to": "Employee Uniform Issue", "child": 1},
     {"type": "Link", "label": "Employee Uniform Issue Register", "link_type": "Report",
      "link_to": "Employee Uniform Issue Register", "child": 1},
+    {"type": "Link", "label": "Uniform Deduction", "link_type": "DocType",
+     "link_to": "Uniform Deduction", "child": 1},
     {"type": "Link", "label": "Uniform Issue Settings", "link_type": "DocType",
      "link_to": "Uniform Issue Settings", "child": 1},
 )

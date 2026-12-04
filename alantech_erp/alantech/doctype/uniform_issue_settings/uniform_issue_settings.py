@@ -17,7 +17,7 @@ future Employee Uniform Issue:
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 SETTINGS = "Uniform Issue Settings"
 LINK_FIELDS = (
@@ -37,6 +37,7 @@ COMPANY_FIELDS = {
 class UniformIssueSettings(Document):
 	def validate(self):
 		self.validate_reissue_warning_days()
+		self.validate_uniform_deduction()
 		self.validate_warehouse()
 		self.validate_item_group()
 		self.validate_account()
@@ -47,6 +48,16 @@ class UniformIssueSettings(Document):
 		self.reissue_warning_days = cint(self.reissue_warning_days)
 		if self.reissue_warning_days < 0:
 			frappe.throw(_("Re-issue Warning Days cannot be negative. Use 0 to disable the warning."))
+
+	def validate_uniform_deduction(self):
+		"""Uniform deduction on resignation (ClickUp 14yr2e58xa2, uniform_deduction.py)."""
+		self.uniform_deduction_period = cint(self.uniform_deduction_period)
+		if self.uniform_deduction_period < 0:
+			frappe.throw(_("Uniform Deduction Period cannot be negative. Use 0 to turn the deduction off."))
+		self.uniform_deduction_rule = self.uniform_deduction_rule or "Full Uniform Value"
+		if self.uniform_deduction_period and self.uniform_deduction_rule == "Fixed Amount" \
+				and flt(self.uniform_deduction_fixed_amount) <= 0:
+			frappe.throw(_("Enter a Fixed Deduction Amount above zero, or use the Full Uniform Value rule."))
 
 	def validate_warehouse(self):
 		if not self.default_source_warehouse:
