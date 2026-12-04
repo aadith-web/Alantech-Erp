@@ -114,8 +114,8 @@
 	// Row menu items, in order (shown by window.alt_actions_popup, list_actions.js). Each shows
 	// only when it applies to the row and the user may do it.
 	const ALT_ROW_ITEMS = [
-		// View Details opens the Employee Hub
-		{ act: "hub", label: __("View Details"), show: () => true },
+		// View Details opens the employee's details page (Employee form)
+		{ act: "view", label: __("View Details"), show: () => true },
 		{ act: "suspend", label: __("Suspend User"), show: (r) => alt_is_hr() && !["Suspended", "Left"].includes(r.status) },
 		{ act: "deactivate", label: __("Deactivate User"), show: (r) => alt_is_hr() && !["Inactive", "Left"].includes(r.status) },
 		{ act: "activate", label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
@@ -278,7 +278,8 @@
 })();
 
 
-// Employee list: row click -> Employee Hub (old form stays available)
+// Employee list: row click -> Employee Hub (old form stays available). Only when the Employee Hub
+// page is available to this user; otherwise the row opens the Employee form.
 (function () {
 	frappe.listview_settings['Employee'] = frappe.listview_settings['Employee'] || {};
 	const prev = frappe.listview_settings['Employee'].onload;
@@ -290,6 +291,10 @@
 
 		listview.$result[0].addEventListener('click', function (ev) {
 			if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+			// Employee Hub is a Page in alantech_branding (HR roles only). Without it (app branch
+			// without the page, or a non-HR user) the click opens the Employee form as usual,
+			// instead of a "Page alantech-branding not found" error.
+			if (!frappe.boot.page_info?.['employee-hub']) return;
 			if (ev.target.closest('.list-row-checkbox, input, button, .btn, .dropdown-menu')) return;
 			const row = ev.target.closest('.list-row');
 			if (!row) return;

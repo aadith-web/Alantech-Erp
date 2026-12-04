@@ -59,7 +59,8 @@ app_include_css = [
 # Order inside the bundle matches the original list:
 #   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, customer_quick_entry,
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
-#   asset_assign_override, sales_activity (CRM C10), loan_applicant_name
+#   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
+#   employee_hub_fallback
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]
