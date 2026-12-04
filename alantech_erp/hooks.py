@@ -31,10 +31,26 @@ website_context = {
 # Includes in <head>
 # ------------------
 
+# Desk assets are served with Cache-Control max-age=12h and no version in the URL, so after an
+# update browsers kept running the old files. ?v=<file modified time> changes the URL whenever a
+# file changes (picked up on bench build / clear-cache / restart, which reload hooks).
+import os as _os
+
+_PUBLIC = _os.path.join(_os.path.dirname(__file__), "public")
+
+
+def _versioned(path):
+	try:
+		mtime = int(_os.path.getmtime(_os.path.join(_PUBLIC, path.split("/assets/alantech_erp/", 1)[1])))
+	except (OSError, IndexError):
+		return path
+	return f"{path}?v={mtime}"
+
+
 # include js, css files in header of desk.html
 app_include_css = [
-	"/assets/alantech_erp/css/alantech_tokens.css",
-	"/assets/alantech_erp/css/alantech_desk.css",
+	_versioned("/assets/alantech_erp/css/alantech_tokens.css"),
+	_versioned("/assets/alantech_erp/css/alantech_desk.css"),
         "/assets/alantech_erp/js/alantech_documents.js",
 ]
 # app_include_js = "/assets/alantech_erp/js/alantech_erp.js"
@@ -45,7 +61,7 @@ app_include_css = [
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name
 app_include_js = [
-    "/assets/alantech_erp/js/alantech_desk_bundle.js",
+    _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]
 
 # include js, css files in header of web template

@@ -114,15 +114,14 @@
 	// Row menu items, in order (shown by window.alt_actions_popup, list_actions.js). Each shows
 	// only when it applies to the row and the user may do it.
 	const ALT_ROW_ITEMS = [
-		{ act: "view", label: __("Edit Employee"), show: () => true },
-		{ act: "hub", label: __("Employee Hub"), show: () => true },
+		// View Details opens the Employee Hub
+		{ act: "hub", label: __("View Details"), show: () => true },
 		{ act: "suspend", label: __("Suspend User"), show: (r) => alt_is_hr() && !["Suspended", "Left"].includes(r.status) },
 		{ act: "deactivate", label: __("Deactivate User"), show: (r) => alt_is_hr() && !["Inactive", "Left"].includes(r.status) },
 		{ act: "activate", label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
 		{ act: "salary", label: __("Create Salary Structure"), show: () => frappe.model.can_create("Salary Structure Assignment") },
 		{ act: "shift", label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
 		{ act: "uniform", label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
-		{ act: "upload", label: __("Upload Document"), show: () => frappe.model.can_create(DOC) },
 	];
 
 	function alt_row_action(act, name, listview) {
