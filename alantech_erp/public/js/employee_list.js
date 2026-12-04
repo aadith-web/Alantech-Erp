@@ -90,8 +90,11 @@
 				e.preventDefault();
 				e.stopPropagation();
 				window.alt_actions_popup($(this), [
-					{ label: __("View Details"), action: () => alt_row_action("view", name, listview) },
-					{ label: __("Employee Hub"), action: () => alt_row_action("hub", name, listview) },
+					{ label: __("Edit Employee"), action: () => alt_row_action("view", name, listview) },
+					{ label: __("Employee Hub"), action: () => frappe.set_route("alantech-branding", "employee-hub", name) },
+					{ label: __("Create Salary Structure"), action: () => alt_row_action("salary", name, listview) },
+					{ label: __("Change Shift"), action: () => alt_row_action("shift", name, listview) },
+					{ label: __("Employee Uniform Issue"), action: () => alt_row_action("uniform", name, listview) },
 					{ label: __("Upload Document"), action: () => alt_row_action("upload", name, listview) },
 				]);
 			});
@@ -111,6 +114,24 @@
 		} else if (act === "hub") {
 			window.alt_open_hub = name;
 			frappe.set_route("Form", "Employee", name);
+		} else if (act === "salary") {
+			frappe.new_doc("Salary Structure Assignment", {
+				employee: name,
+				employee_name: row.employee_name,
+				company: row.company,
+			});
+		} else if (act === "shift") {
+			frappe.new_doc("Shift Assignment", {
+				employee: name,
+				employee_name: row.employee_name,
+				company: row.company,
+			});
+		} else if (act === "uniform") {
+			frappe.new_doc("Employee Uniform Issue", {
+				employee: name,
+				employee_name: row.employee_name,
+				company: row.company,
+			});
 		} else if (act === "upload") {
 			if (!frappe.model.can_create(DOC)) {
 				frappe.msgprint(__("You are not permitted to upload documents."));
