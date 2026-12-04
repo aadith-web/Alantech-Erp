@@ -95,10 +95,7 @@
 					$(this),
 					ALT_ROW_ITEMS.filter((item) => item.show(row)).map((item) => ({
 						label: item.label,
-						action: () =>
-							item.act === "hub"
-								? frappe.set_route("alantech-branding", "employee-hub", name)
-								: alt_row_action(item.act, name, listview),
+						action: () => alt_row_action(item.act, name, listview),
 					}))
 				);
 			});
@@ -127,9 +124,6 @@
 	function alt_row_action(act, name, listview) {
 		const row = (listview.data || []).find((d) => d.name === name) || { name };
 		if (act === "view") {
-			frappe.set_route("Form", "Employee", name);
-		} else if (act === "hub") {
-			window.alt_open_hub = name;
 			frappe.set_route("Form", "Employee", name);
 		} else if (act === "salary") {
 			frappe.new_doc("Salary Structure Assignment", {
@@ -259,51 +253,4 @@
 		dialog.show();
 		show_name();
 	}
-	// Employee Hub: after the Employee form refreshes, switch to its Connections tab
-	$(document).on("form-refresh", (e, frm) => {
-		if (!frm || frm.doctype !== "Employee" || window.alt_open_hub !== frm.docname) return;
-		let n = 0;
-		const iv = setInterval(() => {
-			const tab = (frm.layout.tabs || []).find((t) => t.df.fieldname === "connections_tab");
-			if (tab) {
-				tab.show();
-				tab.tab_link.find(".nav-link").trigger("click");
-			}
-			if (++n >= 10) {
-				clearInterval(iv);
-				window.alt_open_hub = null;
-			}
-		}, 300);
-	});
-})();
-
-
-// Employee list: row click -> Employee Hub (old form stays available). Only when the Employee Hub
-// page is available to this user; otherwise the row opens the Employee form.
-(function () {
-	frappe.listview_settings['Employee'] = frappe.listview_settings['Employee'] || {};
-	const prev = frappe.listview_settings['Employee'].onload;
-
-	frappe.listview_settings['Employee'].onload = function (listview) {
-		if (prev) prev.apply(this, arguments);
-		if (listview._ehub_bound) return;
-		listview._ehub_bound = true;
-
-		listview.$result[0].addEventListener('click', function (ev) {
-			if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-			// Employee Hub is a Page in alantech_branding (HR roles only). Without it (app branch
-			// without the page, or a non-HR user) the click opens the Employee form as usual,
-			// instead of a "Page alantech-branding not found" error.
-			if (!frappe.boot.page_info?.['employee-hub']) return;
-			if (ev.target.closest('.list-row-checkbox, input, button, .btn, .dropdown-menu')) return;
-			const row = ev.target.closest('.list-row');
-			if (!row) return;
-			const link = row.querySelector('a[href*="/employee/"]');
-			const name = link && decodeURIComponent(link.getAttribute('href').split('/employee/').pop().split(/[?#]/)[0]);
-			if (!name) return;
-			ev.preventDefault();
-			ev.stopPropagation();
-			frappe.set_route('alantech-branding', 'employee-hub', name);
-		}, true);
-	};
 })();
