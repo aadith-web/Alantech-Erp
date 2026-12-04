@@ -1,6 +1,28 @@
 // Actions column (three-dot menu with "View Details") on all List Views.
 // Employee has its own, richer menu in employee_list.js, so it is skipped here.
 // Floating actions popup, attached to <body> so the list never clips it.
+// Its styles are added here (not in a .css file): without position: fixed the popup lands at
+// the bottom of the page, out of sight.
+(function alt_actions_popup_style() {
+  if (document.getElementById("alt-actions-popup-style")) return;
+  const style = document.createElement("style");
+  style.id = "alt-actions-popup-style";
+  style.textContent = `
+.alt-actions-popup {
+  position: fixed; z-index: 1060; margin: 0; padding: 4px; list-style: none; min-width: 180px;
+  background: var(--fg-color, #fff); border: 1px solid var(--border-color, #e2e2e2);
+  border-radius: var(--border-radius-md, 8px); box-shadow: var(--shadow-lg, 0 8px 24px rgba(0,0,0,.12));
+}
+.alt-actions-popup .alt-actions-item {
+  display: block; padding: 6px 10px; border-radius: var(--border-radius-sm, 6px);
+  color: var(--text-color, #1f272e); font-size: var(--text-sm, 13px); white-space: nowrap;
+  cursor: pointer; text-decoration: none;
+}
+.alt-actions-popup .alt-actions-item:hover { background: var(--fg-hover-color, #f3f3f3); text-decoration: none; }
+`;
+  document.head.appendChild(style);
+})();
+
 window.alt_actions_popup = function ($btn, items) {
   const same = $btn.data("alt-open");
   $(".alt-actions-popup").remove();

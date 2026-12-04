@@ -35,7 +35,7 @@
 	// 2. Actions column (three-dot menu) on every row. The old per-row "Upload" button is removed;
 	//    upload stays in the toolbar / Actions menu above and in this menu.
 	settings.add_fields = Array.from(
-		new Set([...(settings.add_fields || []), "employee_name", "company"])
+		new Set([...(settings.add_fields || []), "employee_name", "company", "status"])
 	);
 	const erpnext_refresh = settings.refresh;
 	settings.refresh = function (listview) {
@@ -83,32 +83,50 @@
 
 			const $cell = $(`
 				<div class="list-row-col alt-emp-actions">
-					<button type="button" class="btn btn-xs btn-default alt-emp-dots">&#8942;</button>
+					<button type="button" class="btn btn-xs btn-default alt-emp-dots"
+						aria-label="${__("Actions")}">&#8942;</button>
 				</div>`);
 
 			$cell.on("click", ".alt-emp-dots", function (e) {
 				e.preventDefault();
 				e.stopPropagation();
-				window.alt_actions_popup($(this), [
-					{ label: __("Edit Employee"), action: () => alt_row_action("view", name, listview) },
-					{ label: __("Employee Hub"), action: () => frappe.set_route("alantech-branding", "employee-hub", name) },
-					{ label: __("Create Salary Structure"), action: () => alt_row_action("salary", name, listview) },
-					{ label: __("Change Shift"), action: () => alt_row_action("shift", name, listview) },
-					{ label: __("Employee Uniform Issue"), action: () => alt_row_action("uniform", name, listview) },
-					{ label: __("Upload Document"), action: () => alt_row_action("upload", name, listview) },
-				]);
+				const row = (listview.data || []).find((d) => d.name === name) || { name };
+				window.alt_actions_popup(
+					$(this),
+					ALT_ROW_ITEMS.filter((item) => item.show(row)).map((item) => ({
+						label: item.label,
+						action: () =>
+							item.act === "hub"
+								? frappe.set_route("alantech-branding", "employee-hub", name)
+								: alt_row_action(item.act, name, listview),
+					}))
+				);
 			});
 
+			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
-
 			$row.find(".level-left").first().append($cell);
 		});
 
 		alt_set_actions_width(listview, alt_actions_width);
 	}
 
+	// Row menu items, in order (shown by window.alt_actions_popup, list_actions.js). Each shows
+	// only when it applies to the row and the user may do it.
+	const ALT_ROW_ITEMS = [
+		{ act: "view", label: __("Edit Employee"), show: () => true },
+		{ act: "hub", label: __("Employee Hub"), show: () => true },
+		{ act: "suspend", label: __("Suspend User"), show: (r) => alt_is_hr() && !["Suspended", "Left"].includes(r.status) },
+		{ act: "deactivate", label: __("Deactivate User"), show: (r) => alt_is_hr() && !["Inactive", "Left"].includes(r.status) },
+		{ act: "activate", label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
+		{ act: "salary", label: __("Create Salary Structure"), show: () => frappe.model.can_create("Salary Structure Assignment") },
+		{ act: "shift", label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
+		{ act: "uniform", label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
+		{ act: "upload", label: __("Upload Document"), show: () => frappe.model.can_create(DOC) },
+	];
+
 	function alt_row_action(act, name, listview) {
-		const row = (listview.data || []).find((d) => d.name === name) || {};
+		const row = (listview.data || []).find((d) => d.name === name) || { name };
 		if (act === "view") {
 			frappe.set_route("Form", "Employee", name);
 		} else if (act === "hub") {
@@ -138,7 +156,42 @@
 				return;
 			}
 			alt_upload_document(name);
+		} else if (ALT_STATUS_ACTIONS[act]) {
+			alt_change_status(act, row, listview);
 		}
+	}
+
+	// Status actions (HR only; the Status field is read-only on the form): Suspend User -> Suspended,
+	// Deactivate User -> Inactive, Activate User -> Active (setup/employee_exit.set_employee_status).
+	// A Left employee (Exit) has none.
+	const ALT_STATUS_ACTIONS = {
+		suspend: { label: __("Suspend"), status: "Suspended" },
+		deactivate: { label: __("Deactivate"), status: "Inactive" },
+		activate: { label: __("Activate"), status: "Active" },
+	};
+
+	function alt_is_hr() {
+		return ["HR Manager", "HR User", "System Manager"].some((r) => frappe.user.has_role(r));
+	}
+
+	function alt_change_status(act, row, listview) {
+		const action = ALT_STATUS_ACTIONS[act];
+		const who = frappe.utils.escape_html(row.employee_name || row.name);
+		frappe.confirm(
+			__("{0} {1}? The status becomes {2}.", [action.label, who.bold(), __(action.status)]) +
+				(action.status !== "Active" ? "<br>" + __("Their user account is disabled.") : ""),
+			() =>
+				frappe
+					.call({
+						method: "alantech_erp.setup.employee_exit.set_employee_status",
+						args: { employee: row.name, action: act },
+						freeze: true,
+					})
+					.then(({ message }) => {
+						frappe.show_alert({ message: __("{0}: {1}", [who, __(message)]), indicator: "green" });
+						listview.refresh();
+					})
+		);
 	}
 
 	// Department filter must always include sub-departments ("All Departments" = everyone).
