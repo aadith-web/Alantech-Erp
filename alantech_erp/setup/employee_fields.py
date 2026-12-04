@@ -11,12 +11,19 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 
 EMPLOYEE_FIELDS = {
     "Employee": [
-        # Overview tab, below Company Details: list of this employee's documents
+        # Documents tab, after Personal (Details + Address & Contacts, see merge_details_and_personal_tabs):
+        # list of this employee's documents
+        {
+            "fieldname": "alt_documents_tab",
+            "label": "Documents",
+            "fieldtype": "Tab Break",
+            "insert_after": "place_of_issue",
+        },
         {
             "fieldname": "alt_documents_section",
-            "label": "Documents",
+            "label": "",
             "fieldtype": "Section Break",
-            "insert_after": "grade",
+            "insert_after": "alt_documents_tab",
         },
         {
             "fieldname": "alt_documents_html",
@@ -80,6 +87,17 @@ EMPLOYEE_FIELDS = {
 
 def execute():
     create_custom_fields(EMPLOYEE_FIELDS, update=True)
+    # Job Description back in the third column under Ref No (it had its own section for a while)
+    if frappe.db.exists("Custom Field", "Employee-alt_job_description_section"):
+        frappe.delete_doc("Custom Field", "Employee-alt_job_description_section", ignore_permissions=True)
+    if frappe.db.get_value("Custom Field", "Employee-custom_job_description", "insert_after") != "custom_ref_no":
+        frappe.db.set_value("Custom Field", "Employee-custom_job_description", "insert_after", "custom_ref_no")
+        frappe.clear_cache(doctype="Employee")
+    # Company Details, third row: Employee Number | Employment Type | Grade (Employment Type is a
+    # custom field another app inserts after Department; moved to the middle column, under Reports to)
+    if frappe.db.get_value("Custom Field", "Employee-employment_type", "insert_after") not in (None, "reports_to"):
+        frappe.db.set_value("Custom Field", "Employee-employment_type", "insert_after", "reports_to")
+        frappe.clear_cache(doctype="Employee")
     show_employee_number_in_list()
     # untick to add the employee without a user (employee_user.employee_before_insert)
     make_property_setter(
@@ -88,6 +106,44 @@ def execute():
     # Mobile with a country code picker; numbers checked per country (employee_validation.validate_mobile_number)
     make_property_setter("Employee", "cell_number", "fieldtype", "Phone", "Select", validate_fields_for_doctype=False)
     make_property_setter("Employee", "cell_number", "options", "", "Text", validate_fields_for_doctype=False)
+    merge_details_and_personal_tabs()
+    # Status is not edited on the form: Active on create, then the list row actions and the Exit
+    # rule set it (setup/employee_exit.py)
+    make_property_setter("Employee", "status", "read_only", "1", "Check", validate_fields_for_doctype=False)
+
+
+def merge_details_and_personal_tabs():
+    """Details and Personal (ERPNext's "Address & Contacts", relabelled by hrms.setup) shown as one
+    tab named Personal: the Personal tab break becomes a Contact Details section of the Details tab.
+    hrms sets these only on install / its v16 patch, so re-applying here on every migrate wins."""
+    for fieldname, prop, value, prop_type in (
+        ("basic_details_tab", "label", "Personal", "Data"),
+        ("contact_details", "fieldtype", "Section Break", "Select"),
+        ("contact_details", "label", "Contact Details", "Data"),
+        ("contact_details", "collapsible", "0", "Check"),
+        # hrms's Documents table; documents are kept on the Documents tab (alt_documents_html)
+        ("documents_section", "hidden", "1", "Check"),
+        ("documents", "hidden", "1", "Check"),
+    ):
+        make_property_setter("Employee", fieldname, prop, value, prop_type, validate_fields_for_doctype=False)
+    move_date_of_joining_to_joining_section()
+
+
+def move_date_of_joining_to_joining_section():
+    """Date of Joining shown on the Employment tab, first in the Joining section, not on Personal.
+    Standard fields are ordered by the field_order property setter (made by hrms.setup)."""
+    name = frappe.db.get_value("Property Setter", {"doc_type": "Employee", "property": "field_order"})
+    if not name:
+        return
+    order = frappe.parse_json(frappe.db.get_value("Property Setter", name, "value"))
+    if "date_of_joining" not in order or "employment_details" not in order:
+        return
+    if order.index("date_of_joining") == order.index("employment_details") + 1:
+        return
+    order.remove("date_of_joining")
+    order.insert(order.index("employment_details") + 1, "date_of_joining")
+    frappe.db.set_value("Property Setter", name, "value", frappe.as_json(order))
+    frappe.clear_cache(doctype="Employee")
     # fill_user_employee_numbers() is not run here: Role Profile jobs started by this migrate
     # update the same users in parallel. Employee.on_update keeps the numbers in step.
 
