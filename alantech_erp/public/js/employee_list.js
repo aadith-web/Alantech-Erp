@@ -91,7 +91,7 @@
 				e.stopPropagation();
 				window.alt_actions_popup($(this), [
 					{ label: __("Edit Employee"), action: () => alt_row_action("view", name, listview) },
-					{ label: __("Employee Hub"), action: () => frappe.set_route("alantech-branding", "employee-hub", name) },
+					{ label: __("Employee Hub"), action: () => frappe.set_route("employee-hub", name) },
 					{ label: __("Create Salary Structure"), action: () => alt_row_action("salary", name, listview) },
 					{ label: __("Change Shift"), action: () => alt_row_action("shift", name, listview) },
 					{ label: __("Employee Uniform Issue"), action: () => alt_row_action("uniform", name, listview) },
@@ -246,7 +246,7 @@
 			if (!name) return;
 			ev.preventDefault();
 			ev.stopPropagation();
-			frappe.set_route('alantech-branding', 'employee-hub', name);
+			frappe.set_route('employee-hub', name);
 		}, true);
 	};
 })();
