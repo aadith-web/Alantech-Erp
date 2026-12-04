@@ -402,7 +402,11 @@ doc_events = {
         "before_cancel": "alantech_erp.alantech.doctype.employee_uniform_issue.employee_uniform_issue.stock_entry_before_cancel",
     },
     "Employee": {
-        "before_validate": "alantech_erp.setup.employee_validation.ignore_mandatory_on_create",
+        "before_validate": [
+            "alantech_erp.setup.employee_validation.ignore_mandatory_on_create",
+            # status: Active on create, Left once the Relieving Date has come (setup/employee_exit.py)
+            "alantech_erp.setup.employee_exit.before_validate",
+        ],
         "before_insert": [
             # blank Employee Number (form or Data Import) -> next E### number
             "alantech_erp.setup.employee_validation.set_employee_number",
@@ -653,6 +657,8 @@ scheduler_events = {
         "alantech_erp.alantech.doctype.document.document.send_expiry_alerts",
         "alantech_erp.alantech.doctype.session_log.builder.build_yesterday_logs",  # "Daily Scheduler"
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
+        # Relieving Date reached -> employee Left (setup/employee_exit.py)
+        "alantech_erp.setup.employee_exit.mark_exited_employees",
         # sales follow-ups due today / overdue, one notification per owner (CRM C10)
         "alantech_erp.sales.activity.send_follow_up_reminders",
         # probation ending within 30 days: email HR Manager + department head, ToDo (ClickUp 14yr2e58rwp)

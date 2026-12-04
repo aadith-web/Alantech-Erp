@@ -35,7 +35,7 @@
 	// 2. Actions column (three-dot menu) on every row. The old per-row "Upload" button is removed;
 	//    upload stays in the toolbar / Actions menu above and in this menu.
 	settings.add_fields = Array.from(
-		new Set([...(settings.add_fields || []), "employee_name", "company"])
+		new Set([...(settings.add_fields || []), "employee_name", "company", "status"])
 	);
 	const erpnext_refresh = settings.refresh;
 	settings.refresh = function (listview) {
@@ -54,6 +54,7 @@
 			if ($row.find(".alt-emp-actions").length) return;
 			const name = $row.find(".list-row-checkbox").data("name");
 			if (!name) return;
+			const status = ((listview.data || []).find((d) => d.name === name) || {}).status;
 
 			const $cell = $(`
         <div class="alt-emp-actions">
@@ -63,6 +64,7 @@
                   <li><a class="dropdown-item" data-act="salary">${__("Create Salary Structure")}</a></li>
                   <li><a class="dropdown-item" data-act="shift">${__("Change Shift")}</a></li>
                   <li><a class="dropdown-item" data-act="upload">${__("Upload Document")}</a></li>
+                  ${alt_status_items(status)}
               </ul>
         </div>`);
 
@@ -106,6 +108,8 @@
 				employee_name: row.employee_name,
 				company: row.company,
 			});
+		} else if (ALT_STATUS_ACTIONS[act]) {
+			alt_change_status(act, row, listview);
 		} else if (act === "upload") {
 			if (!frappe.model.can_create(DOC)) {
 				frappe.msgprint(__("You are not permitted to upload documents."));
@@ -113,6 +117,47 @@
 			}
 			alt_upload_document(name);
 		}
+	}
+
+	// Status actions (HR only; the Status field is read-only on the form): Suspend -> Suspended,
+	// Deactivate -> Inactive, Activate -> Active (setup/employee_exit.set_employee_status).
+	// A Left employee (Exit) has none.
+	const ALT_STATUS_ACTIONS = {
+		suspend: { label: __("Suspend"), status: "Suspended" },
+		deactivate: { label: __("Deactivate"), status: "Inactive" },
+		activate: { label: __("Activate"), status: "Active" },
+	};
+
+	function alt_is_hr() {
+		return ["HR Manager", "HR User", "System Manager"].some((r) => frappe.user.has_role(r));
+	}
+
+	function alt_status_items(status) {
+		if (!alt_is_hr() || !status || status === "Left") return "";
+		return Object.entries(ALT_STATUS_ACTIONS)
+			.filter(([, a]) => a.status !== status)
+			.map(([act, a]) => `<li><a class="dropdown-item" data-act="${act}">${a.label}</a></li>`)
+			.join("");
+	}
+
+	function alt_change_status(act, row, listview) {
+		const action = ALT_STATUS_ACTIONS[act];
+		const who = frappe.utils.escape_html(row.employee_name || row.name);
+		frappe.confirm(
+			__("{0} {1}? The status becomes {2}.", [action.label, who.bold(), __(action.status)]) +
+				(action.status !== "Active" ? "<br>" + __("Their user account is disabled.") : ""),
+			() =>
+				frappe
+					.call({
+						method: "alantech_erp.setup.employee_exit.set_employee_status",
+						args: { employee: row.name, action: act },
+						freeze: true,
+					})
+					.then(({ message }) => {
+						frappe.show_alert({ message: __("{0}: {1}", [who, __(message)]), indicator: "green" });
+						listview.refresh();
+					})
+		);
 	}
 
 	// Department filter must always include sub-departments ("All Departments" = everyone).
