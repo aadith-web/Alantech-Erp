@@ -172,7 +172,7 @@
 		const who = frappe.utils.escape_html(row.employee_name || row.name);
 		frappe.confirm(
 			__("{0} {1}? The status becomes {2}.", [action.label, who.bold(), __(action.status)]) +
-				(action.status !== "Active" ? "<br>" + __("Their user account is disabled.") : ""),
+			(action.status !== "Active" ? "<br>" + __("Their user account is disabled.") : ""),
 			() =>
 				frappe
 					.call({
@@ -253,6 +253,14 @@
 		dialog.show();
 		show_name();
 	}
+})();
+
+
+// Row menu: close it on any other click, on scroll and when leaving the page
+(function () {
+	$(document).on("click.alt_emp_menu", () => $(".alt-emp-menu").remove());
+	window.addEventListener("scroll", () => $(".alt-emp-menu").remove(), true);
+	frappe.router?.on?.("change", () => $(".alt-emp-menu").remove());
 })();
 
 // Employee list layout: ID and Emp Number first, Reports To, Uniform Status & Kit, status count cards
