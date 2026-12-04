@@ -5,6 +5,10 @@ frappe.ui.form.on("Employee", {
 	refresh(frm) {
 		alt_employee_docs.render(frm);
 		alt_notice_period.render(frm);
+		alt_hr_only_sections(frm);
+		alt_salutation_in_first_name(frm);
+		alt_auto_grow.setup(frm);
+		alt_help_tooltips.apply(frm);
 		if (frm.is_new()) {
 			frm.meta.fields.forEach(df => {
 				if (df.reqd) {
@@ -38,6 +42,11 @@ frappe.ui.form.on("Employee", {
 			}
 			frm.add_custom_button(__("Handover History"), () =>
 				frappe.set_route("List", handover, { employee: frm.doc.name }), __("Assets"));
+			// an asset the employee lost: recover its value from salary (ClickUp 14yr2e58x82)
+			if (frappe.model.can_create("Asset Salary Deduction")) {
+				frm.add_custom_button(__("Deduct Missing Asset"), () =>
+					frappe.new_doc("Asset Salary Deduction", { reason: "Missing", employee: frm.doc.name }), __("Assets"));
+			}
 
 			const leaving = frm.doc.status === "Left" || frm.doc.relieving_date || frm.doc.resignation_letter_date;
 			if (!leaving) return;
@@ -84,6 +93,153 @@ frappe.ui.form.on("Employee", {
 			.then((error) => frm.doc.cell_number === mobile && show(error));
 	},
 });
+
+// For the HR department only. Others who can open an Employee (an employee viewing their own
+// record) do not see these sections and fields of the Personal tab, nor these tabs.
+const ALT_HR_ONLY_SECTIONS = [
+	"erpnext_user", // User Details
+	"company_details_section",
+	"health_insurance_section",
+	"passport_details_section",
+	// fields in Contact Details
+	"company_email",
+	"prefered_contact_email",
+	// tabs
+	"attendance_and_leave_details", // Employment
+	"salary_information", // Payroll
+	"exit",
+	"alt_notice_period_tab",
+];
+
+// Salutation picked inside the First Name box (a dropdown before the name), not as its own field.
+// The value is still saved in the standard salutation field, which stays hidden.
+const ALT_SALUTATION_ORDER = ["Mr", "Mrs", "Ms", "Miss", "Dr", "Prof", "Mx", "Master", "Madam"];
+let alt_salutations = null;
+
+function alt_salutation_in_first_name(frm) {
+	frm.toggle_display("salutation", false);
+	const field = frm.fields_dict.first_name;
+	if (!field || !field.$input) return;
+
+	if (!alt_salutations) {
+		frappe.db.get_list("Salutation", { pluck: "name", limit: 0 }).then((names) => {
+			const rank = (n) => {
+				const i = ALT_SALUTATION_ORDER.indexOf(n);
+				return i === -1 ? ALT_SALUTATION_ORDER.length : i;
+			};
+			alt_salutations = (names || []).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+			alt_salutation_in_first_name(frm);
+		});
+		return;
+	}
+
+	const $container = field.$input.parent();
+	let $select = $container.find("select.alt-salutation");
+	if (!$select.length) {
+		$container.css({ display: "flex", gap: "var(--margin-xs, 4px)" });
+		$select = $(`<select class="form-control alt-salutation" aria-label="${__("Salutation")}"
+			style="width: auto; min-width: 84px; flex: 0 0 auto;"></select>`).prependTo($container);
+		field.$input.css("flex", "1 1 auto");
+		$select.on("change", () => frm.set_value("salutation", $select.val() || ""));
+	}
+
+	const current = frm.doc.salutation || "";
+	const options = [...alt_salutations];
+	if (current && !options.includes(current)) options.push(current);
+	$select.empty().append(`<option value="">${__("-None-")}</option>`);
+	options.forEach((name) => $select.append($("<option>").val(name).text(__(name))));
+	$select.val(current);
+
+	$select.prop("disabled", !frm.get_perm(0, "write") || !!field.df.read_only);
+}
+
+// Job Description (Text Editor), Family Background and Health Details (Small Text) grow with
+// their text. Job Description: taller and wider, up to the column width. Family Background and
+// Health Details: full column width, taller as lines are added.
+// The CSS is added here, not in alantech_desk.css: that file is loaded without a version tag,
+// so browsers keep an old copy after a rebuild.
+// Field help texts (descriptions) shown as a tooltip on hover over the field, not under it.
+// The red "... is required." lines (alt_inline_mandatory) still show under the field.
+const alt_help_tooltips = {
+	apply(frm) {
+		this.add_style();
+		const $form = $(frm.wrapper);
+		if ($form.hasClass("alt-help-as-tooltip")) return;
+		// read at hover time: some help texts change while the form is open (Date of Birth, Mobile)
+		$form.addClass("alt-help-as-tooltip").on("mouseenter", ".frappe-control", function () {
+			const $group = $(this).children(".form-group").first();
+			const $el = $group.length ? $group : $(this);
+			const text = ($(this).find(".help-box").first().text() || "").replace(/\s+/g, " ").trim();
+			if (text) $el.attr("title", text);
+			else $el.removeAttr("title");
+		});
+	},
+
+	add_style() {
+		if (document.getElementById("alt-help-tooltip-style")) return;
+		$("<style id='alt-help-tooltip-style'>")
+			.text(".alt-help-as-tooltip .form-layout .frappe-control .help-box { display: none !important; }")
+			.appendTo(document.head);
+	},
+};
+
+const alt_auto_grow = {
+	EDITORS: ["custom_job_description"],
+	TEXTAREAS: ["family_background", "health_details"],
+
+	setup(frm) {
+		this.add_style();
+		// browsers without field-sizing (Firefox): grow the height from the script
+		if (CSS.supports("field-sizing", "content")) return;
+		this.TEXTAREAS.forEach((fieldname) => {
+			const $input = frm.fields_dict[fieldname]?.$input;
+			if (!$input || $input.data("alt-auto-grow")) return;
+			const fit = () => {
+				const el = $input.get(0);
+				el.style.height = "auto";
+				el.style.height = `${el.scrollHeight + 2}px`;
+			};
+			$input.data("alt-auto-grow", true).on("input", fit);
+			setTimeout(fit, 0);
+		});
+	},
+
+	add_style() {
+		if (document.getElementById("alt-auto-grow-style")) return;
+		const scoped = (names, inner) =>
+			names.map((n) => `.frappe-control[data-fieldname="${n}"] ${inner}`).join(", ");
+		const editors = this.EDITORS;
+		const textareas = this.TEXTAREAS;
+		$("<style id='alt-auto-grow-style'>")
+			.text(
+				`
+${scoped(editors, ".control-input-wrapper")} {
+	width: fit-content; min-width: min(100%, 480px); max-width: 100%;
+}
+${scoped(editors, ".ql-toolbar.ql-snow")} { width: 0; min-width: 100%; }
+${scoped(editors, ".ql-editor")} {
+	height: auto !important; min-height: 4.5em; resize: none; overflow-wrap: anywhere;
+}
+${scoped(textareas, "textarea")} {
+	field-sizing: content;
+	height: auto !important; min-height: 4.5em; max-height: none;
+	width: 100%;
+	resize: none; overflow: hidden; overflow-wrap: anywhere;
+}
+`
+			)
+			.appendTo(document.head);
+	},
+};
+
+function alt_hr_only_sections(frm) {
+	const is_hr = ["HR User", "HR Manager", "System Manager"].some((role) =>
+		frappe.user.has_role(role)
+	);
+	ALT_HR_ONLY_SECTIONS.forEach((fieldname) => frm.toggle_display(fieldname, is_hr));
+	// tabs are re-checked with the sections
+	frm.layout.refresh_sections();
+}
 
 const alt_employee_docs = {
 	STATUS_COLOURS: { "Pending Approval": "orange", Approved: "green", Rejected: "red" },
@@ -419,9 +575,11 @@ const ALT_TOP_DESIGNATION = "Managing Director"; // reports to no one (org_struc
 frappe.ui.form.on("Employee", {
 	setup() {
 		alt_employee_required.merge_email_in_missing_fields();
+		alt_inline_mandatory.install();
 	},
 	refresh(frm) {
 		alt_employee_required.toggle(frm);
+		alt_inline_mandatory.on_load(frm);
 	},
 	designation(frm) {
 		alt_employee_required.toggle(frm);
@@ -433,10 +591,192 @@ frappe.ui.form.on("Employee", {
 	company_email(frm) {
 		alt_employee_required.toggle_email(frm);
 	},
+	salutation(frm) {
+		alt_salutation_in_first_name(frm);
+	},
+	// Exit: Relieving Date today or earlier -> Left on save (setup/employee_exit.py; also daily
+	// for a future date). Status is read-only on the form, so only a notice here.
+	relieving_date(frm) {
+		const date = frm.doc.relieving_date;
+		if (!date || frm.doc.status === "Left") return;
+		const reached = frappe.datetime.get_diff(date, frappe.datetime.get_today()) <= 0;
+		frappe.show_alert({
+			message: reached
+				? __("Status becomes Left when you save.")
+				: __("Status becomes Left on {0}.", [frappe.datetime.str_to_user(date)]),
+			indicator: reached ? "orange" : "blue",
+		});
+	},
 	personal_email(frm) {
 		alt_employee_required.toggle_email(frm);
 	},
 });
+
+// On save, missing mandatory fields are shown under each field ("Department is required.") instead
+// of Frappe's "Missing Fields" dialog. Frappe still blocks the save and moves to the first one.
+// The dialog is still shown when a missing field cannot be seen on the form (a hidden tab, a
+// child-table row), so nothing is silently blocked.
+const ALT_EMAILS = ["company_email", "personal_email"];
+
+const alt_inline_mandatory = {
+	install() {
+		const inner = frappe.ui.form.check_mandatory;
+		if (inner.__alt_inline_mandatory) return;
+		const wrapped = function (frm) {
+			if (!frm || frm.doctype !== "Employee") return inner.apply(this, arguments);
+			alt_inline_mandatory.clear(frm);
+			const missing = alt_inline_mandatory.missing(frm);
+
+			const msgprint = frappe.msgprint;
+			let dialog = null;
+			frappe.msgprint = function (opts) {
+				if (opts && opts.title === __("Missing Fields")) {
+					dialog = opts;
+					return;
+				}
+				return msgprint.apply(this, arguments);
+			};
+			let ok;
+			try {
+				ok = inner.apply(this, arguments);
+			} finally {
+				frappe.msgprint = msgprint;
+			}
+			if (ok || !dialog) return ok;
+
+			const lines = (dialog.message.match(/<li>/g) || []).length;
+			const shown = alt_inline_mandatory.show(frm, missing);
+			if (!missing.length || shown < missing.length || lines > alt_inline_mandatory.lines(missing)) {
+				msgprint(dialog);
+			} else {
+				// the fields can be on more than one tab
+				frappe.show_alert({ message: __("Please fill in the fields marked in red."), indicator: "red" });
+			}
+			return ok;
+		};
+		// the email merge (alt_employee_required) checks this flag before wrapping again
+		wrapped.__alt_employee_email = true;
+		wrapped.__alt_inline_mandatory = true;
+		frappe.ui.form.check_mandatory = wrapped;
+
+		frappe.model.on("Employee", "*", (fieldname, value, doc) => {
+			const frm = cur_frm;
+			if (!frm || frm.doc !== doc || !value) return;
+			(ALT_EMAILS.includes(fieldname) ? ALT_EMAILS : [fieldname]).forEach((f) =>
+				alt_inline_mandatory.clear(frm, f)
+			);
+		});
+		this.add_style();
+	},
+
+	// Opening or reloading a saved employee marks its empty mandatory fields right away (a new
+	// one is not marked until Save: nothing is mandatory while it is being created).
+	on_load(frm) {
+		if (frm.is_new()) return;
+		// after the other refresh scripts have set which fields are mandatory
+		setTimeout(() => {
+			if (frm.is_new() || frm.doc.name !== cur_frm?.doc?.name) return;
+			this.clear(frm);
+			this.show(frm, this.missing(frm));
+		}, 0);
+	},
+
+	// mandatory fields of the employee that are empty, in form order
+	missing(frm) {
+		return frm.meta.fields
+			.filter((meta_df) => !frappe.model.no_value_type.includes(meta_df.fieldtype))
+			.filter((meta_df) => {
+				const df = frappe.meta.get_docfield("Employee", meta_df.fieldname, frm.docname) || meta_df;
+				return this.is_mandatory(frm, df) && !frappe.model.has_value("Employee", frm.docname, df.fieldname);
+			})
+			.map((df) => df.fieldname);
+	},
+
+	is_mandatory(frm, df) {
+		const expr = df.mandatory_depends_on;
+		if (!expr) return !!df.reqd;
+		if (typeof expr === "string" && expr.startsWith("eval:")) {
+			try {
+				return !!frappe.utils.eval(expr.substr(5), { doc: frm.doc, parent: frm.doc });
+			} catch (e) {
+				return false;
+			}
+		}
+		return !!frm.doc[expr];
+	},
+
+	// the dialog has one line for both emails
+	lines(missing) {
+		const emails = missing.filter((f) => ALT_EMAILS.includes(f)).length;
+		return missing.length - (emails > 1 ? emails - 1 : 0);
+	},
+
+	// returns how many of the fields could be marked on the form
+	show(frm, fieldnames) {
+		let shown = 0;
+		const both_emails = ALT_EMAILS.every((f) => fieldnames.includes(f));
+		fieldnames.forEach((fieldname) => {
+			const control = frm.fields_dict[fieldname];
+			if (!control || !this.visible(control)) {
+				// the other email is enough when this one is hidden
+				if (both_emails && ALT_EMAILS.includes(fieldname)) shown++;
+				return;
+			}
+			const message =
+				both_emails && ALT_EMAILS.includes(fieldname)
+					? __("Enter a Company Email or a Personal Email.")
+					: __("{0} is required.", [__(control.df.label, null, "Employee")]);
+			control.$wrapper.addClass("has-error alt-has-error");
+			// every field of this section keeps room for an error line, so rows stay aligned
+			control.$wrapper.closest(".form-section").addClass("alt-reserve-errors");
+			const $error = $('<div class="alt-inline-error"></div>').text(message);
+			const $input = control.$wrapper.find(".control-input").first();
+			$input.length ? $input.after($error) : control.$wrapper.append($error);
+			shown++;
+		});
+		return shown;
+	},
+
+	visible(control) {
+		const df = control.df || {};
+		if (df.hidden || df.hidden_due_to_dependency) return false;
+		return !control.$wrapper.closest(".hide-control, .tab-pane.hide, .hide").length;
+	},
+
+	clear(frm, fieldname) {
+		const $scope = fieldname
+			? frm.fields_dict[fieldname]?.$wrapper || $()
+			: $(frm.wrapper).find(".alt-has-error");
+		$scope.removeClass("has-error alt-has-error").find(".alt-inline-error").remove();
+		$(frm.wrapper)
+			.find(".alt-reserve-errors")
+			.filter((i, section) => !$(section).find(".alt-has-error").length)
+			.removeClass("alt-reserve-errors");
+	},
+
+	add_style() {
+		if (document.getElementById("alt-inline-mandatory-style")) return;
+		$("<style id='alt-inline-mandatory-style'>")
+			.text(
+				`
+.alt-inline-error {
+	color: var(--red-600, #e03636); font-size: var(--text-sm, 12px);
+	height: 18px; line-height: 18px; margin-top: 4px;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* a section showing errors: fields without one get the same empty line, rows stay aligned */
+.alt-reserve-errors .frappe-control:not(.alt-has-error) .control-input-wrapper::after {
+	content: ""; display: block; height: 22px;
+}
+.frappe-control.alt-has-error select,
+.frappe-control.alt-has-error textarea,
+.frappe-control.alt-has-error .ql-container,
+.frappe-control.alt-has-error .control-input > .form-control { border: 1px solid var(--error-border); }
+`
+			)
+			.appendTo(document.head);
+	},
+};
 
 const alt_employee_required = {
 	toggle(frm) {
