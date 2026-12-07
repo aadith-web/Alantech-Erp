@@ -1417,6 +1417,18 @@ $(document).on("app_ready", () => {
         e.stopPropagation();
         window.alt_actions_popup($(this), [
           { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
+          ...(frappe.model.can_write(lv.doctype)
+            ? [{
+              label: __("Edit"),
+              action: () => {
+                if (frappe.get_meta(lv.doctype)?.allow_rename) {
+                  frappe.model.rename_doc(lv.doctype, name, () => lv.refresh());
+                } else {
+                  frappe.set_route("Form", lv.doctype, name);
+                }
+              },
+            }]
+            : []),
         ]);
       });
 
