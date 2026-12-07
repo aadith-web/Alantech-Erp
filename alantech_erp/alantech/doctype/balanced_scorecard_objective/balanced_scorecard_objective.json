@@ -1,0 +1,57 @@
+{
+ "actions": [],
+ "creation": "2026-12-07 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "perspective",
+  "objective",
+  "description",
+  "scorecard_objective"
+ ],
+ "fields": [
+  {
+   "description": "One of the perspectives in the table above",
+   "fieldname": "perspective",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Perspective",
+   "options": "Scorecard Perspective",
+   "reqd": 1
+  },
+  {
+   "fieldname": "objective",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Objective",
+   "reqd": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Description"
+  },
+  {
+   "description": "Set on save: the record that Goals and KRAs link to",
+   "fieldname": "scorecard_objective",
+   "fieldtype": "Link",
+   "label": "Scorecard Objective",
+   "no_copy": 1,
+   "options": "Scorecard Objective",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-07 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Balanced Scorecard Objective",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,0 +1,107 @@
+{
+ "actions": [],
+ "creation": "2026-12-07 17:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "skill",
+  "current_level",
+  "activity_type",
+  "action",
+  "column_break_a",
+  "training_event",
+  "due_date",
+  "status",
+  "training_result"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "skill",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Skill",
+   "options": "Skill",
+   "reqd": 1
+  },
+  {
+   "columns": 1,
+   "description": "Stars in the Employee Skill Map (0 = not assessed)",
+   "fieldname": "current_level",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Current Level",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "default": "Training",
+   "fieldname": "activity_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Type",
+   "options": "Training\nOn-the-Job\nCoaching\nMentoring\nSelf-Study\nOther",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "action",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Action",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_a",
+   "fieldtype": "Column Break"
+  },
+  {
+   "columns": 2,
+   "depends_on": "eval:doc.activity_type=='Training'",
+   "description": "Leave empty to request a new training event on approval",
+   "fieldname": "training_event",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Training Event",
+   "options": "Training Event"
+  },
+  {
+   "columns": 1,
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Due Date",
+   "reqd": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "columns": 1,
+   "default": "Planned",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Planned\nIn Progress\nCompleted\nCancelled"
+  },
+  {
+   "description": "Set on approval",
+   "fieldname": "training_result",
+   "fieldtype": "Select",
+   "label": "Training Record",
+   "no_copy": 1,
+   "options": "\nAdded to Training Event\nTraining Event Requested",
+   "read_only": 1
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-07 17:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Development Plan Activity",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

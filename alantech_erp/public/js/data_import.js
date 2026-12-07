@@ -2,9 +2,9 @@
 // in, instead of a message per row. Notes are collected by setup/employee_user.py.
 // Loaded through doctype_js in hooks.py; the import dialog of the Employee list uses this form too.
 
-// Employee import template (https://app.clickup.com/t/14yr2e57mja): Series stays ticked (it is
-// mandatory) and its description says the blank template comes with it pre-filled (HR-EMP-,
-// setup/employee_import.py). Employee Number is ticked through in_import_template
+// Import / export column picker: Series (naming_series) is never offered, for any DocType: IDs are
+// generated from the default series (setup/naming_series.py; the server drops it from templates
+// too, setup/employee_import.py). Employee Number is ticked through in_import_template
 // (setup/employee_fields.py). Frappe defines the exporter class when data_import_tools.bundle.js
 // loads, so it is patched as soon as it is set.
 // Fields needed to create an employee (ClickUp 14yr2e57mhp) are ticked by "Select Mandatory"
@@ -26,7 +26,7 @@ const ALT_INDIA_REQUIRED = ["alt_aadhaar_number", "pan_number"];
 		if (!DataExporter || DataExporter.alt_employee_series) return DataExporter;
 		const get_options = DataExporter.prototype.get_multicheck_options;
 		DataExporter.prototype.get_multicheck_options = function (group) {
-			const options = get_options.call(this, group);
+			const options = get_options.call(this, group).filter((o) => o.value !== "naming_series");
 			if (
 				this.doctype !== "Employee" ||
 				group.fieldname !== "Employee" ||
@@ -34,13 +34,8 @@ const ALT_INDIA_REQUIRED = ["alt_aadhaar_number", "pan_number"];
 			) {
 				return options;
 			}
-			const series = (frappe.meta.get_docfield("Employee", "naming_series")?.options || "")
-				.split("\n")
-				.find((s) => s.trim());
 			for (const option of options) {
-				if (option.value === "naming_series" && series) {
-					option.description = __("naming_series (Mandatory, pre-filled: {0})", [series]);
-				} else if (ALT_REQUIRED_TO_CREATE.includes(option.value)) {
+				if (ALT_REQUIRED_TO_CREATE.includes(option.value)) {
 					// not reqd in the DocType, but the employee is refused without it
 					option.danger = true;
 					option.description = __("{0} (Mandatory)", [option.value]);

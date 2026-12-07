@@ -30,5 +30,7 @@ def make_promotion(source_name, target_doc=None):
 		"employee_name": appraisal.employee_name,
 		"company": appraisal.company,
 		"department": appraisal.department or frappe.db.get_value("Employee", appraisal.employee, "department"),
+		# the promotion criteria are checked against this appraisal (setup/promotion_criteria.py)
+		"alt_appraisal": appraisal.name,
 	})
 	return promotion

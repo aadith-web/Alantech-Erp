@@ -1,15 +1,17 @@
 # Copyright (c) 2026, JincyTricta and contributors
 # For license information, please see license.txt
-"""Employee import template: Series pre-filled with HR-EMP-, Employee Number ticked.
+"""Employee import template: no Series column (IDs automatic), Employee Number ticked.
 
-ClickUp: https://app.clickup.com/t/14yr2e57mja (parent: https://app.clickup.com/t/14yr2e56b2e)
+ClickUp: https://app.clickup.com/t/14yr2e57mja (parent: https://app.clickup.com/t/14yr2e56b2e);
+Series hidden on every DocType: setup/naming_series.py.
 
 Covered:
-- Series (naming_series) stays mandatory on the Employee form.
-- Download Template (blank, Employee, Series chosen) comes with Series pre-filled HR-EMP-
-  (setup/employee_import.download_template); other doctypes / exports are unchanged.
-- Import skips pre-filled rows the user left unused (Series the only filled cell), so they do not
-  fail as employees without a name (setup/employee_import.AlantechDataImport).
+- Series (naming_series) is hidden and optional on the Employee form, defaulting to HR-EMP-, also
+  after an HR Settings save with "Naming Series".
+- Download Template drops the Series column even when it is asked for
+  (setup/employee_import.download_template); other columns / doctypes are unchanged.
+- Files from the earlier pre-filled template still import: rows where Series is the only filled
+  cell are skipped (setup/employee_import.AlantechDataImport).
 - Employee Number is ticked by "Select Mandatory" (in_import_template) but stays optional, also
   after an HR Settings save.
 - Data Import with a blank Series cell, or no Series column, and a blank Employee Number creates
@@ -29,7 +31,7 @@ from unittest.mock import patch
 
 import frappe
 
-from alantech_erp.setup.employee_import import PREFILLED_ROWS, download_template
+from alantech_erp.setup.employee_import import download_template
 
 try:  # v16
 	from frappe.tests import IntegrationTestCase as TestCase
@@ -51,8 +53,9 @@ class TestEmployeeImportTemplate(TestCase):
 		self.addCleanup(frappe.clear_cache, doctype="Employee")
 		self.addCleanup(frappe.db.rollback, save_point=name)
 
-	def test_01_series_mandatory_on_form(self):
-		self.assertTrue(employee_df("naming_series").reqd)
+	def test_01_series_hidden_with_default(self):
+		df = employee_df("naming_series")
+		self.assertEqual((df.hidden, df.reqd, df.default), (1, 0, "HR-EMP-"))
 
 	def test_02_employee_number_in_template_but_optional(self):
 		df = employee_df("employee_number")
@@ -66,7 +69,8 @@ class TestEmployeeImportTemplate(TestCase):
 		settings.emp_created_by = "Naming Series"
 		settings.save(ignore_permissions=True)
 
-		self.assertTrue(employee_df("naming_series").reqd)
+		series = employee_df("naming_series")  # HRMS shows it again; hidden again on save
+		self.assertEqual((series.hidden, series.reqd), (1, 0))
 		df = employee_df("employee_number")
 		self.assertTrue(df.in_import_template)
 		self.assertFalse(df.reqd)
@@ -129,15 +133,11 @@ class TestEmployeeImportTemplate(TestCase):
 		)
 		return list(csv.reader(io.StringIO(frappe.response.pop("result"))))
 
-	def test_06_blank_template_has_series_prefilled(self):
+	def test_06_template_has_no_series_column(self):
 		rows = self.download_csv("Employee", ["naming_series", "first_name", "employee_number"])
-		header = rows[0]
-		series_col = header.index("Series")
-		data = [r for r in rows[1:] if any(r)]
-		self.assertEqual(len(data), PREFILLED_ROWS)
-		for row in data:
-			self.assertEqual(row[series_col], "HR-EMP-")
-			self.assertEqual([v for i, v in enumerate(row) if i != series_col], ["", ""])
+		self.assertNotIn("Series", rows[0])
+		self.assertIn("First Name", rows[0])
+		self.assertFalse([r for r in rows[1:] if any(r)])  # no pre-filled rows any more
 
 	def test_07_template_without_series_or_other_doctype_unchanged(self):
 		rows = self.download_csv("Employee", ["first_name", "employee_number"])

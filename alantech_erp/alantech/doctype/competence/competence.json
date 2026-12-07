@@ -1,0 +1,101 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "autoname": "field:competence_name",
+ "creation": "2026-12-07 15:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "competence_name",
+  "enabled",
+  "description",
+  "grade_levels_section",
+  "grade_levels"
+ ],
+ "fields": [
+  {
+   "fieldname": "competence_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Competence",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Description"
+  },
+  {
+   "description": "Employees of a grade listed here can pick this competence on their Appraisal. Levels: 1 Basic, 2 Developing, 3 Proficient, 4 Advanced, 5 Expert",
+   "fieldname": "grade_levels_section",
+   "fieldtype": "Section Break",
+   "label": "Expected Level per Grade"
+  },
+  {
+   "fieldname": "grade_levels",
+   "fieldtype": "Table",
+   "label": "Grade Levels",
+   "options": "Competence Grade Level"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-07 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Competence",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User"
+  },
+  {
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Employee"
+  }
+ ],
+ "sort_field": "competence_name",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "competence_name",
+ "track_changes": 1
+}
