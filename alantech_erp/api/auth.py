@@ -3,7 +3,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils.password import check_password
 
-BLOCKED_STATUSES = ("Inactive", "Left")
+BLOCKED_STATUSES = ("Inactive", "Left", "Suspended")
 
 
 @frappe.whitelist(allow_guest=True)
@@ -18,11 +18,16 @@ def get_login_error_message(usr: str | None = None, pwd: str | None = None) -> s
 	if not user:
 		return _("Employee not found.")
 
-	if frappe.db.exists("Employee", {"user_id": user, "status": ["in", BLOCKED_STATUSES]}):
+	status = frappe.db.get_value(
+		"Employee", {"user_id": user, "status": ["in", BLOCKED_STATUSES]}, "status"
+	)
+	if status:
 		try:
 			check_password(user, pwd, delete_tracker_cache=False)
 		except Exception:
 			return _("Incorrect password. Please try again.")
+		if status == "Suspended":
+			return _("Your account is suspended. Please contact Administrator.")
 		return _("Your account is inactive. Please contact Administrator.")
 
 	return _("Incorrect password. Please try again.")
