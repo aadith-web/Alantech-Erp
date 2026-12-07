@@ -578,6 +578,10 @@ doc_events = {
         "validate": "alantech_erp.sales.customer_unique.contact_validate",
         "on_update": "alantech_erp.sales.customer_unique.contact_on_update",
     },
+    # Email ID / Mobile No / Phone edited on a Lead go to its Contact (ERPNext only sets them on insert)
+    "Lead": {
+        "on_update": "alantech_erp.sales.lead.on_update",
+    },
     # Local customer: billing address in India; Overseas: outside India
     "Address": {
         "validate": "alantech_erp.sales.customer.address_validate",

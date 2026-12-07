@@ -572,15 +572,23 @@ _NOT_INDIVIDUAL = "eval:doc.customer_type!='Individual'"
 _NEW = "eval:doc.__islocal"
 # (field, property, value, property type): rules also checked server side (sales/customer*.py)
 CUSTOMER_PROPERTIES = [
+	# Loan Details tab (added by the lending app, with Is NPA under it): not used on this site
+	("loan_details_tab", "hidden", "1", "Check"),
+	# ERPNext hides the whole "Primary Address and Contact" section, and with it Mobile No / Email ID
+	("primary_address_and_contact_detail", "hidden", "0", "Check"),
 	# Mobile No / Email ID: entered on a new customer (the Primary Contact is made from them),
 	# then shown from the Primary Contact as before
-	("mobile_no", "fieldtype", "Data", "Select"),
-	# plain Data: Frappe's Phone / Email checks would block saving customers whose old contact
-	# values are irregular; new and changed values are checked in sales/customer_unique.py
+	# ERPNext hides both (read-only, fetched from the Primary Contact): unhidden here so a customer
+	# made from a Lead, or a new one, shows and takes them
+	("mobile_no", "hidden", "0", "Check"),
+	# Phone: Frappe checks the number format and the phone keypad; sales/customer_unique.py
+	# also checks new and changed values (country code, one customer per number)
+	("mobile_no", "fieldtype", "Phone", "Select"),
 	("mobile_no", "options", "", "Text"),
 	("mobile_no", "read_only_depends_on", "eval:!doc.__islocal", "Code"),
 	("mobile_no", "mandatory_depends_on", _NEW, "Code"),
 	("mobile_no", "description", "With country code, e.g. +91 98470 12345. Unique: one customer per mobile number.", "Small Text"),
+	("email_id", "hidden", "0", "Check"),
 	("email_id", "fieldtype", "Data", "Select"),
 	("email_id", "options", "", "Text"),
 	("email_id", "read_only_depends_on", "eval:!doc.__islocal", "Code"),
