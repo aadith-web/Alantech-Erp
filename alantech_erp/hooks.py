@@ -60,7 +60,8 @@ app_include_css = [
 #   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, customer_quick_entry,
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
-#   employee_hub_fallback
+#   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
+#   form_drawer (new records open in a right-side drawer), name_field_edit (rename via the name field)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]

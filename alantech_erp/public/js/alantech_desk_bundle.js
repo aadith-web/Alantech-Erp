@@ -1452,3 +1452,189 @@ $(document).on("app_ready", () => {
 	pageview.__alt_hub_fallback = true;
 })();
 
+;/* ---- naming_series_hidden.js ---- */
+// Series (naming_series) never shown on a form: IDs come from the default series (setup/naming_series.py).
+// The Property Setters hide the field, but ERPNext / HRMS form scripts show it again on new records
+// (erpnext.toggle_naming_series: Employee, Customer, Supplier, Item, Lead, Stock Entry, every
+// transaction...; HRMS Employee when HR Settings "Employee created by" is Naming Series; Serial and
+// Batch Bundle). Those calls are neutralised here, for every form.
+(() => {
+	const FIELD = "naming_series";
+	const Form = frappe.ui?.form?.Form;
+	if (!Form || Form.prototype.__alt_series_hidden) return;
+	Form.prototype.__alt_series_hidden = true;
+
+	const names = (fnames) => (Array.isArray(fnames) ? fnames : [fnames]);
+	const without = (fnames) => names(fnames).filter((f) => f !== FIELD);
+
+	const { toggle_display, toggle_reqd, set_df_property } = Form.prototype;
+
+	Form.prototype.toggle_display = function (fnames, show) {
+		if (show && names(fnames).includes(FIELD)) {
+			toggle_display.call(this, FIELD, false);
+			fnames = without(fnames);
+			if (!fnames.length) return;
+		}
+		return toggle_display.call(this, fnames, show);
+	};
+
+	Form.prototype.toggle_reqd = function (fnames, mandatory) {
+		if (mandatory && names(fnames).includes(FIELD)) {
+			toggle_reqd.call(this, FIELD, false);
+			fnames = without(fnames);
+			if (!fnames.length) return;
+		}
+		return toggle_reqd.call(this, fnames, mandatory);
+	};
+
+	Form.prototype.set_df_property = function (fieldname, property, value, ...rest) {
+		if (fieldname === FIELD && !rest.length) {
+			if (property === "hidden" && !cint(value)) value = 1;
+			if (property === "reqd" && cint(value)) value = 0;
+		}
+		return set_df_property.call(this, fieldname, property, value, ...rest);
+	};
+})();
+
+;/* ---- form_drawer.js ---- */
+// New records open in a right-side drawer (3 fields per row) over the page they were opened from
+// (usually the list), which stays visible, dimmed and frozen behind. Existing records open as the
+// normal full page. Styles: public/css/alantech_desk.css ("Form drawer").
+// * The drawer is the real Frappe form page (all form scripts, child tables, workflows work); only its
+//   position changes. It is its own scroll container (the desk's html/body do not scroll), so
+//   frappe.utils.scroll_to (jump to a missing mandatory field...) scrolls the drawer.
+// * "Add <DocType>" from a list opens the drawer instead of Frappe's generic Quick Entry dialog.
+//   DocTypes with their own quick entry controller (e.g. Customer: GSTIN / address,
+//   customer_quick_entry.js) keep their dialog; quick entry from inside a form (Link "Create a new
+//   ...") is unchanged.
+// * Close: click the dimmed area or press Esc, back to the page behind (or the DocType's list when the
+//   form was opened directly). After Save the record is no longer new: it shows as the full page.
+(() => {
+	const OPEN = "alt-drawer-open";
+	let base = null; // last page that was not a drawer
+	let behind = null; // page shown behind the open drawer
+	let overlay = null;
+
+	const drawer = () => (document.body.classList.contains(OPEN) ? document.querySelector(".page-container.alt-drawer") : null);
+
+	const is_new_form = () => {
+		const [view, doctype, name] = frappe.get_route() || [];
+		if (view !== "Form" || !doctype || !name) return false;
+		const doc = locals[doctype]?.[name];
+		return doc ? !!doc.__islocal : String(name).startsWith("new-");
+	};
+
+	const close = () => {
+		if (!drawer()) return;
+		if (behind?._route) frappe.set_route(behind._route);
+		else frappe.set_route("List", frappe.get_route()[1]);
+	};
+
+	const teardown = () => {
+		document.body.classList.remove(OPEN);
+		document.querySelectorAll(".alt-drawer").forEach((p) => p.classList.remove("alt-drawer"));
+		if (behind) {
+			behind.classList.remove("alt-drawer-behind");
+			behind.style.removeProperty("top");
+			behind.style.removeProperty("left");
+			if (behind !== frappe.container?.page) $(behind).hide();
+			behind = null;
+		}
+		overlay?.remove();
+		overlay = null;
+	};
+
+	$(document).on("page-change", () => {
+		const page = frappe.container?.page;
+		const scroller = document.querySelector(".main-section");
+		const scroll = scroller ? scroller.scrollTop : 0; // still the previous page's scroll
+		teardown();
+		if (!page) return;
+		if (!is_new_form()) {
+			base = page;
+			return;
+		}
+		document.body.classList.add(OPEN);
+		page.classList.add("alt-drawer");
+		page.scrollTop = 0;
+		if (base && base !== page && document.body.contains(base)) {
+			behind = base;
+			const rect = document.getElementById("body")?.getBoundingClientRect();
+			behind.style.top = `${(rect ? rect.top : 0) - scroll}px`;
+			behind.style.left = `${rect ? rect.left : 0}px`;
+			behind.classList.add("alt-drawer-behind");
+			$(behind).show();
+		}
+		overlay = $('<div class="alt-drawer-overlay" title="Close"></div>').on("click", close).appendTo(document.body);
+	});
+
+	$(document).on("keydown", (e) => {
+		if (e.key !== "Escape" || !drawer()) return;
+		if ($(".modal:visible").length || $(".awesomplete > ul:not([hidden])").length) return;
+		close();
+	});
+
+	// scroll inside the drawer
+	const scroll_to = frappe.utils.scroll_to;
+	frappe.utils.scroll_to = function (element, animate, additional_offset, element_to_be_scrolled, ...rest) {
+		const panel = drawer();
+		if (panel && !element_to_be_scrolled) {
+			const el = element instanceof HTMLElement ? element : element?.[0];
+			if (typeof element === "number" || (el && panel.contains(el))) element_to_be_scrolled = $(panel);
+		}
+		return scroll_to.call(this, element, animate, additional_offset, element_to_be_scrolled, ...rest);
+	};
+
+	// "Add <DocType>" from a list: drawer instead of the generic quick entry dialog
+	const QuickEntry = frappe.ui.form?.QuickEntryForm;
+	if (!QuickEntry) return;
+	const is_quick_entry = QuickEntry.prototype.is_quick_entry;
+	QuickEntry.prototype.is_quick_entry = function () {
+		const custom = frappe.ui.form[`${this.doctype.replace(/ /g, "")}QuickEntryForm`];
+		if (!this.force && !custom && (frappe.get_route() || [])[0] !== "Form") return false;
+		return is_quick_entry.call(this);
+	};
+})();
+
+;/* ---- name_field_edit.js ---- */
+// Records named by one of their fields (autoname "field:<x>", e.g. Branch, Department, Designation):
+// Frappe hides that field once the record is saved, so the form shows nothing to edit and the only way
+// to change it is the Rename dialog. Here the field stays visible and editable (when the DocType allows
+// renaming and the user can write), and Save renames the record: the other changes are saved first,
+// then the record is renamed with the same server call as the Rename dialog
+// (frappe.model.rename_doc.update_document_title), which updates every link to it.
+(() => {
+	const name_field = (frm) => {
+		const autoname = frm.meta?.autoname || "";
+		if (!autoname.startsWith("field:") || frm.is_new() || !frm.toolbar?.can_rename?.()) return null;
+		const fieldname = autoname.slice(6);
+		return frm.fields_dict[fieldname] ? fieldname : null;
+	};
+
+	frappe.ui.form.on("*", {
+		refresh(frm) {
+			const fieldname = name_field(frm);
+			if (fieldname) frm.toggle_display(fieldname, true);
+		},
+		validate(frm) {
+			const fieldname = name_field(frm);
+			frm.__alt_rename_to = null;
+			if (!fieldname) return;
+			const value = (frm.doc[fieldname] || "").trim();
+			if (value && value !== frm.doc.name) {
+				frm.__alt_rename_to = value;
+				frm.doc[fieldname] = frm.doc.name; // saved as is; renamed after the save
+			}
+		},
+		after_save(frm) {
+			const new_name = frm.__alt_rename_to;
+			frm.__alt_rename_to = null;
+			if (!new_name) return;
+			const title_field = frm.meta.title_field;
+			const fieldname = name_field(frm);
+			const title = !title_field ? null : title_field === fieldname ? new_name : frm.doc[title_field];
+			return frm.toolbar.rename_document_title(new_name, title);
+		},
+	});
+})();
+

@@ -16,6 +16,9 @@ FILES=(
   loan_applicant_name.js
   list_actions.js
   employee_hub_fallback.js
+  naming_series_hidden.js
+  form_drawer.js
+  name_field_edit.js
 )
 OUT=alantech_desk_bundle.js
 {
