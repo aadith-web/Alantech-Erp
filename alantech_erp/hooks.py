@@ -330,10 +330,11 @@ fixtures = [
           "Holiday-custom_holiday_type",
         ]],
     ]},
-   {"dt": "Property Setter", "or_filters": [
+      {"dt": "Property Setter", "or_filters": [
     ["name", "like", "%alt\\_%"],
     ["name", "=", "Event-main-field_order"],
     ["name", "=", "Gender-main-allow_rename"],
+    ["name", "=", "Customer-main-quick_entry"],
     ["name", "=", "Opportunity-main-field_order"],
     ["name", "in", [
         "Employee-employment_type-label",
