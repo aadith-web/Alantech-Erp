@@ -1536,6 +1536,7 @@ $(document).on("app_ready", () => {
 	const is_new_form = () => {
 		const [view, doctype, name] = frappe.get_route() || [];
 		if (view !== "Form" || !doctype || !name) return false;
+		if (doctype === "Customer") return false; // Customer opens as a full page
 		const doc = locals[doctype]?.[name];
 		return doc ? !!doc.__islocal : String(name).startsWith("new-");
 	};
