@@ -293,6 +293,8 @@ override_doctype_class = {
     # year-end KPI / competence ratings in the Goal and Final Score, Overall Rating (ClickUp 14yr2e58rx6,
     # setup/year_end_appraisal.py)
     "Appraisal": "alantech_erp.setup.year_end_appraisal.AlantechAppraisal",
+    # no Contact for a Lead without Mobile No or Email ID (sales/lead.py)
+    "Lead": "alantech_erp.sales.lead.AlantechLead",
 }
 
 # Employee import: every error of the file listed together before importing (ClickUp 14yr2e587b3,
