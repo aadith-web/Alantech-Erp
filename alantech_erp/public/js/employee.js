@@ -20,6 +20,8 @@ frappe.ui.form.on("Employee", {
 		// Company Policy card on Connections: open the policy list
 		if (!frm.is_new()) {
 			setTimeout(() => {
+				// the form may be gone by now (e.g. the Assets not returned alert opened a handover)
+				if (!frm.dashboard || !frm.dashboard.wrapper) return;
 				frm.dashboard.wrapper
 					.find('.document-link[data-doctype="Company Policy"]')
 					.off("click")
@@ -62,10 +64,21 @@ frappe.ui.form.on("Employee", {
 					const names = assets
 						.map((a) => frappe.utils.escape_html(a.asset_name || a.asset) + ((a.qty || 1) > 1 ? ` × ${a.qty}` : ""))
 						.join(", ");
-					frm.dashboard.set_headline_alert(
-						__("Assets not returned ({0}): {1}", [assets.length, names]),
+					// the alert opens a new Asset Handover (Return) for this employee, their assets
+					// filled in (Get Assets Held runs on load)
+					const can_return = frappe.model.can_create(handover);
+					const $alert = frm.dashboard.set_headline_alert(
+						__("Assets not returned ({0}): {1}", [assets.length, names]) +
+						(can_return ? ` <a class="alt-return-assets" href="#">${__("Return Assets")} &rarr;</a>` : ""),
 						"orange"
 					);
+					if (can_return && $alert) {
+						$alert.addClass("alt-return-alert").css("cursor", "pointer").on("click", (e) => {
+							if ($(e.target).closest(".close-message").length) return; // × only closes it
+							e.preventDefault();
+							frappe.new_doc(handover, { transaction_type: "Receipt", employee: frm.doc.name });
+						});
+					}
 			});
 	},
 	onload(frm) {

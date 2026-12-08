@@ -747,14 +747,14 @@ scheduler_events = {
         # hourly (incl. 12:00 AM): add missing check-outs once the shift has ended, night shifts too (setting-gated)
         "0 * * * *": [
             "alantech_erp.setup.auto_checkout.auto_create_missing_checkout",
+            # Relieving Date reached -> employee Left; if refused, login disabled + HR told (setup/employee_exit.py)
+            "alantech_erp.setup.employee_exit.mark_exited_employees",
         ],
     },
     "daily": [
         "alantech_erp.alantech.doctype.document.document.send_expiry_alerts",
         "alantech_erp.alantech.doctype.session_log.builder.build_yesterday_logs",  # "Daily Scheduler"
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
-        # Relieving Date reached -> employee Left (setup/employee_exit.py)
-        "alantech_erp.setup.employee_exit.mark_exited_employees",
         # Employee Uniform Status: Issued -> Due for Reissue
         "alantech_erp.setup.employee_uniform_status.mark_due_for_reissue",
         # sales follow-ups due today / overdue, one notification per owner (CRM C10)
@@ -1014,3 +1014,5 @@ after_migrate = [
     "alantech_erp.demo.data.after_migrate",
 
 ]
+# Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
+on_login = ["alantech_erp.setup.employee_exit.block_exited_login"]

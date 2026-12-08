@@ -261,6 +261,16 @@ def open_payroll_date(employee, date=None):
 	return date
 
 
+def handover_payroll_date(handover):
+	"""The first unpaid payroll date from the Receipt's date; for a relieved employee no later than
+	the Relieving Date, so their last (final) salary slip takes the deduction (ClickUp 14yr2e595dm)."""
+	date = open_payroll_date(handover.employee, handover.transaction_date)
+	relieving = frappe.db.get_value("Employee", handover.employee, "relieving_date")
+	if relieving and date > getdate(relieving):
+		date = open_payroll_date(handover.employee, relieving)
+	return date
+
+
 def make_from_handover(handover, row, submit=True):
 	"""Receipt: the deduction of a Damaged row with Recover From Salary ticked."""
 	doc = frappe.get_doc({
@@ -268,7 +278,7 @@ def make_from_handover(handover, row, submit=True):
 		"employee": handover.employee,
 		"company": handover.company,
 		"reason": DAMAGED,
-		"payroll_date": open_payroll_date(handover.employee, handover.transaction_date),
+		"payroll_date": handover_payroll_date(handover),
 		"asset": row.asset,
 		"qty": cint(row.qty) or 1,
 		"deduction_amount": flt(row.deduction_amount),

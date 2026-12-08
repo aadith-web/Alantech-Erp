@@ -3,8 +3,6 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils.password import check_password
 
-BLOCKED_STATUSES = ("Inactive", "Left", "Suspended")
-
 
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=10, seconds=60)
@@ -18,9 +16,10 @@ def get_login_error_message(usr: str | None = None, pwd: str | None = None) -> s
 	if not user:
 		return _("Employee not found.")
 
-	status = frappe.db.get_value(
-		"Employee", {"user_id": user, "status": ["in", BLOCKED_STATUSES]}, "status"
-	)
+	# Inactive / Left / Suspended, or a Relieving Date that has come (setup/employee_exit.py)
+	from alantech_erp.setup.employee_exit import login_block_reason
+
+	status = login_block_reason(user)
 	if status:
 		try:
 			check_password(user, pwd, delete_tracker_cache=False)

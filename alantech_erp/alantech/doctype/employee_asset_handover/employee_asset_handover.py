@@ -49,6 +49,12 @@ above zero). On submit, after the Asset Repair, each ticked row gets an Asset Sa
 (Damaged), created and submitted (agreed: automatic, not a draft), which creates the Additional Salary.
 Cancelling the Receipt cancels them, refused once a submitted Salary Slip has deducted one. Other rows
 keep neither field. See asset_salary_deduction.py (also for Missing assets).
+
+Left / relieved employees (ClickUp 14yr2e595dm, https://app.clickup.com/t/1300450000005275/14yr2e595dm):
+an Issue is refused once the Relieving Date has come, even before the status is Left. A Receipt always
+goes through: a relieved employee's deduction is dated on the Relieving Date (their last payroll); when
+payroll cannot take it at all, the return and its Asset Repair still happen, the deduction is left out
+and HR is told to recover the amount in the Full and Final Statement.
 """
 
 import frappe
@@ -115,10 +121,18 @@ class EmployeeAssetHandover(Document):
 
 	# --- validation ------------------------------------------------------
 	def validate_employee(self):
-		status = frappe.db.get_value("Employee", self.employee, "status")
-		if self.transaction_type == ISSUE and status != "Active":
-			frappe.throw(_("Assets can only be issued to an Active employee. {0} is {1}.").format(
-				self.employee_name or self.employee, _(status)))
+		if self.transaction_type != ISSUE:
+			return
+		emp = frappe.db.get_value("Employee", self.employee, ["status", "relieving_date"], as_dict=True) or {}
+		who = frappe.bold(self.employee_name or self.employee)
+		# ClickUp 14yr2e595dm: a Relieving Date that has come (or is before this Issue) counts as
+		# Left even while the status is still Active (the hourly exit job has not run yet)
+		if emp.get("relieving_date") and getdate(emp.relieving_date) <= max(getdate(nowdate()), getdate(self.transaction_date or nowdate())):
+			frappe.throw(_("Cannot assign asset to a Left / Relieved employee: {0} was relieved on {1}.").format(
+				who, formatdate(emp.relieving_date)), title=_("Employee Relieved"))
+		if emp.get("status") != "Active":
+			frappe.throw(_("Cannot assign asset to a {0} employee: {1} is {0}.").format(_(emp.get("status")), who),
+				title=_("Employee Not Active"))
 
 	def clear_fields_for_type(self):
 		if self.transaction_type == ISSUE:
@@ -323,13 +337,29 @@ class EmployeeAssetHandover(Document):
 
 	def make_salary_deductions(self):
 		"""Damaged rows with Recover From Salary: Asset Salary Deduction, submitted (ClickUp 14yr2e58x82)."""
-		created = []
+		created, skipped = [], []
 		for row in self.items:
 			if row.condition != DAMAGED or not cint(row.recover_from_salary) or row.asset_salary_deduction:
 				continue
-			doc = make_from_handover(self, row)
+			# ClickUp 14yr2e595dm: payroll must never block the return itself. When payroll cannot
+			# take the amount (relieved employee whose last payroll is done, no Salary Structure...),
+			# the asset is still received and sent to repair; only the deduction is left out.
+			frappe.db.savepoint("alt_handover_deduction")
+			try:
+				doc = make_from_handover(self, row)
+			except frappe.ValidationError as e:
+				frappe.db.rollback(save_point="alt_handover_deduction")
+				frappe.clear_last_message()
+				skipped.append((row.asset_name or row.asset, frappe.utils.strip_html(str(e))))
+				continue
 			row.db_set("asset_salary_deduction", doc.name)
 			created.append(doc.name)
+		if skipped:
+			frappe.msgprint(
+				_("The assets are received and sent to Asset Repair, but no salary deduction was made for: {0}. "
+				  "Recover the amount in the employee's Full and Final Statement.").format(
+					"".join(f"<br>&bull; {frappe.bold(a)}: {r}" for a, r in skipped)),
+				title=_("Salary Deduction Not Made"), indicator="orange")
 		if created:
 			frappe.msgprint(
 				_("Salary deduction created for the damaged assets: {0}").format(
@@ -537,13 +567,10 @@ def get_employee_assets(employee):
 	return get_assets_held(employee)
 
 
-@frappe.whitelist()
-@frappe.validate_and_sanitize_search_inputs
-def asset_query(doctype, txt, searchfield, start, page_len, filters):
-	"""Asset picker: free assets for Issue, the employee's assets for Receipt, each shown with its
-	Asset ID, Asset Name and Available Qty (ClickUp 14yr2e58hbm); grouped assets while any quantity
-	is available / held. Works for HR users who have no read access on Asset."""
-	check_handover_access()
+def pickable_assets(filters, txt=""):
+	"""Assets that can go on a handover row: free assets for Issue, the employee's assets for Receipt,
+	with the quantity available / held (ClickUp 14yr2e58hbm); grouped assets while any quantity is
+	available / held. Used by the Asset picker of a row and by Add Multiple Assets."""
 	filters = frappe._dict(filters or {})
 	receipt = filters.transaction_type == RECEIPT
 	conditions = {"docstatus": 1, "status": ["not in", CLOSED_ASSET_STATUSES]}
@@ -551,13 +578,16 @@ def asset_query(doctype, txt, searchfield, start, page_len, filters):
 		conditions["status"] = ["not in", (*CLOSED_ASSET_STATUSES, "Out of Order")]
 	if filters.company:
 		conditions["company"] = filters.company
-	# escape LIKE wildcards so a literal % or _ typed by the user matches itself
-	txt = (txt or "").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-	txt = f"%{txt}%"
+	or_filters = None
+	if txt:
+		# escape LIKE wildcards so a literal % or _ typed by the user matches itself
+		txt = txt.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+		txt = f"%{txt}%"
+		or_filters = [["name", "like", txt], ["asset_name", "like", txt], ["item_code", "like", txt]]
 	assets = frappe.get_all(
-		"Asset", filters=conditions,
-		or_filters=[["name", "like", txt], ["asset_name", "like", txt], ["item_code", "like", txt]],
-		fields=["name", "asset_name", "location", "asset_quantity", "custodian", "status"],
+		"Asset", filters=conditions, or_filters=or_filters,
+		fields=["name", "asset_name", "asset_category", "item_code", "item_name", "location", "asset_quantity",
+		        "custodian", "status", "alt_warranty as warranty", "alt_warranty_expiry_date as warranty_expiry_date"],
 		order_by="asset_name asc, name asc",
 	)
 	grouped = [a.name for a in assets if is_grouped(a)]
@@ -577,10 +607,39 @@ def asset_query(doctype, txt, searchfield, start, page_len, filters):
 			qty = 0 if a.custodian else 1
 		if qty <= 0:
 			continue
-		label = _("Held: {0}") if receipt else _("Available: {0}")
-		result.append([a.name, a.asset_name, label.format(qty), a.location])
+		a.qty = qty
+		a.warranty_expired = warranty_expired(a.warranty_expiry_date)
+		result.append(a)
+	return result
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def asset_query(doctype, txt, searchfield, start, page_len, filters):
+	"""Asset picker of a row: each asset with its Asset ID, Asset Name and Available Qty. Works for HR
+	users who have no read access on Asset."""
+	check_handover_access()
+	receipt = frappe._dict(filters or {}).transaction_type == RECEIPT
+	label = _("Held: {0}") if receipt else _("Available: {0}")
+	result = [[a.name, a.asset_name, label.format(a.qty), a.location] for a in pickable_assets(filters, txt or "")]
 	start, page_len = cint(start), cint(page_len) or 20
 	return result[start:start + page_len]
+
+
+@frappe.whitelist()
+def get_pickable_assets(transaction_type=ISSUE, employee=None, company=None):
+	"""Add Multiple Assets (the stacked cards of the drawer): every asset that can be picked, with its
+	category, location, item and quantity, for the dialog to filter in the browser."""
+	check_handover_access()
+	return [
+		{
+			"asset": a.name, "asset_name": a.asset_name, "asset_category": a.asset_category,
+			"item_name": a.item_name if a.item_name and a.item_name != a.asset_name else None,
+			"location": a.location, "qty": a.qty, "warranty": a.warranty,
+			"warranty_expiry_date": a.warranty_expiry_date, "warranty_expired": a.warranty_expired,
+		}
+		for a in pickable_assets({"transaction_type": transaction_type, "employee": employee, "company": company})
+	]
 
 
 @frappe.whitelist()
