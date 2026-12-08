@@ -344,6 +344,7 @@ def execute():
 	_set_customer_stages()
 	_set_customer_tax_types()
 	_customer_form_rules()
+	_lead_form_rules()
 	_create_sales_stages()
 	_deal_stage_follows_quotation()
 	_retire_prospect()
@@ -616,6 +617,24 @@ CUSTOMER_PROPERTIES = [
 	("default_currency", "depends_on", "eval:doc.alt_tax_type=='Overseas' || doc.default_currency", "Code"),
 	("default_currency", "allow_in_quick_entry", "1", "Check"),
 ]
+
+
+# Lead: Mobile No and Email ID are mandatory
+LEAD_PROPERTIES = [
+	("mobile_no", "reqd", "1", "Check"),
+	("email_id", "reqd", "1", "Check"),
+]
+
+
+def _lead_form_rules():
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	meta = frappe.get_meta("Lead")
+	for field, prop, value, prop_type in LEAD_PROPERTIES:
+		df = meta.get_field(field)
+		if df and cstr(df.get(prop)) != value:
+			make_property_setter("Lead", field, prop, value, prop_type, validate_fields_for_doctype=False)
+	frappe.clear_cache(doctype="Lead")
 
 
 def _customer_form_rules():
