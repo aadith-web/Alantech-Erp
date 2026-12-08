@@ -33,6 +33,8 @@ from frappe.utils import (
 	strip_html,
 )
 
+from alantech_erp.sales import outlook_calendar
+
 DOCTYPE = "Sales Activity"
 REFERENCE_DOCTYPES = ("Lead", "Customer", "Opportunity")
 
@@ -128,9 +130,11 @@ def _check_contact(doc):
 def on_update(doc):
 	sync_event(doc)
 	sync_todo(doc)
+	outlook_calendar.queue_sync(doc)
 
 
 def on_trash(doc):
+	outlook_calendar.queue_delete(doc)
 	for doctype, field in (("Event", "event"), ("ToDo", "todo")):
 		name = doc.get(field)
 		if name and frappe.db.exists(doctype, name):
@@ -470,7 +474,7 @@ def timeline_content(doctype, docname):
 	rows = frappe.get_all(
 		DOCTYPE,
 		filters={"reference_doctype": doctype, "reference_name": docname, "activity_type": ["in", list(TIMELINE_ICONS)]},
-		fields=["name", "activity_type", "subject", "status", "activity_owner", "activity_date", "summary", "follow_up_date", "creation"],
+		fields=["name", "activity_type", "subject", "status", "activity_owner", "activity_date", "summary", "follow_up_date", "location", "creation"],
 		order_by="activity_date desc",
 		limit_page_length=100,
 	)
@@ -478,6 +482,14 @@ def timeline_content(doctype, docname):
 		status = "" if r.activity_type == NOTE else f" · {_(r.status)}"
 		follow = f" · {_('Follow-up')} {frappe.format(r.follow_up_date, {'fieldtype': 'Date'})}" if r.follow_up_date else ""
 		summary = f"<div class='text-muted small'>{frappe.utils.escape_html(r.summary)}</div>" if r.summary else ""
+		location = ""
+		if r.location:
+			# Location / Link: a web link opens in a new tab; anything else is shown as plain text
+			text = frappe.utils.escape_html(r.location)
+			if cstr(r.location).lower().startswith(("https://", "http://")):
+				location = f"<div class='small'><a href='{text}' target='_blank' rel='noopener noreferrer'>{_('Meeting link')}</a></div>"
+			else:
+				location = f"<div class='small text-muted'>{text}</div>"
 		items.append(
 			{
 				"icon": TIMELINE_ICONS[r.activity_type],
@@ -485,7 +497,7 @@ def timeline_content(doctype, docname):
 				"content": (
 					f"<div><b>{_(r.activity_type)}</b> {get_link_to_form(DOCTYPE, r.name, frappe.utils.escape_html(r.subject))}"
 					f"<span class='text-muted'> · {frappe.utils.escape_html(frappe.utils.get_fullname(r.activity_owner))}{status}{follow}</span>"
-					f"{summary}</div>"
+					f"{summary}{location}</div>"
 				),
 			}
 		)

@@ -1,0 +1,334 @@
+{# ---------- header / footer ----------
+   Same header and footer HTML feed all three outputs:
+   - Preview (screen): .pg-head and .pg-foot are drawn on every page block.
+   - PDF (wkhtmltopdf): #header-html and #footer-html are taken out of their
+     .al-pdf-source wrapper and repeated on every page.
+   - Browser Print: .at-print-header and .at-print-footer are fixed to every printed page.
+   Print Format settings must reserve room for both:
+   top margin ~40 mm (PDF), bottom margin >= 25 mm (PDF).
+   Keep .lh height (38 mm), .al-top-space (42 mm) and the PDF top margin in step.
+   wkhtmltopdf ignores CSS @page / .print-format margins.
+#}
+
+{% if letter_head and not no_letterhead %}<div class="al-pdf-source"><header id="header-html" class="visible-pdf"><div class="lh">{{ letter_head }}</div></header></div>{% endif %}
+
+{# ---------- data (all blank-safe) ---------- #}
+
+{# Set show_annexure to 0 to drop the Salary Break-up page #}
+
+{% set show_annexure = 1 %}
+
+{% set co = (frappe.db.get_value("Company", doc.company, ["company_name", "custom_hr_signatory_name"], as_dict=True) if doc.company else None) or {} %}
+
+{% set company_name = (co.company_name or "Alantech Industries India Private Limited")|replace("Pvt. Ltd.", "Private Limited")|replace("Pvt Ltd", "Private Limited") %}
+
+{% set sign_name = co.custom_hr_signatory_name or "" %}
+
+{% set address = doc.current_address or doc.permanent_address or "" %}
+
+{% set doj = frappe.utils.formatdate(doc.date_of_joining, "dd MMMM yyyy") if doc.date_of_joining else "" %}
+
+{% set dob = frappe.utils.formatdate(doc.date_of_birth, "dd MMMM yyyy") if doc.date_of_birth else "" %}
+
+{% set today = frappe.utils.formatdate(frappe.utils.today(), "dd MMMM yyyy") %}
+
+{% set ctc_m = (doc.ctc / 12) if doc.ctc else 0 %}
+
+{% macro fill(v) %}{% if v %}<b>{{ v }}</b>{% else %}<span class="blank">&nbsp;</span>{% endif %}{% endmacro %}
+
+{% macro page_header() %}{% if letter_head and not no_letterhead %}<div class="pg-head hidden-pdf"><div class="lh">{{ letter_head }}</div></div>{% endif %}{% endmacro %}
+
+{% macro page_footer() %}{% if footer and not no_letterhead %}<div class="pg-foot hidden-pdf">{{ footer }}</div>{% endif %}{% endmacro %}
+
+<style>
+
+  /* >>> PASTE YOUR TWO @font-face { font-family:'AlanSerif'; ... } LINES HERE <<< */
+
+  .al { font-family: 'AlanSerif', "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.3; color: #000; }
+
+  .al p { margin: 0 0 5px 0; text-align: justify; }
+
+  .al .clause { page-break-inside: avoid; margin-bottom: 8px; }
+
+  .al h4 { font-size: 12pt; font-weight: bold; margin: 9px 0 3px 0; page-break-after: avoid; }
+
+  .al .sub { margin-left: 26px; }
+
+  .al .sub p { margin-bottom: 4px; }
+
+  .al .title { text-align: center; font-weight: bold; text-decoration: underline; font-size: 15pt; margin: 6px 0 12px 0; }
+
+  .al .blank { display: inline-block; min-width: 110px; border-bottom: 1px dotted #000; }
+
+  .al table.job { border-collapse: collapse; margin-left: 26px; }
+
+  .al table.job td { padding: 2px 8px 2px 0; vertical-align: top; }
+
+  .al table.job td.k { white-space: nowrap; }
+
+  .al table.sal { width: 100%; border-collapse: collapse; margin: 8px 0 12px 0; }
+
+  .al table.sal td, .al table.sal th { border: 1px solid #000; padding: 2px 8px; font-size: 12pt; }
+
+  .al table.sal th { text-align: center; }
+
+  .al table.sal td.n { text-align: right; width: 24%; }
+
+  .al .pb { page-break-before: always; }
+
+  .al .pg { position: relative; padding-top: 0; }
+
+  .al .pg > * { position: relative; }
+
+  .al .pg > .wm { position: absolute; top: 150px; left: 50%; margin-left: -170px; width: 340px; }
+
+  .al .wm img { width: 340px; }
+
+  /* Letterhead box: same height in preview, browser print and PDF so the three outputs match.
+     The letterhead HTML positions its own logo and text, so its children are not restyled here. */
+  .lh { position: relative; width: 100%; height: 38mm; overflow: hidden; }
+  /* The desk preview applies its own image width, which stretches the letterhead logo.
+     Keep the logo at its natural width; its height is already set inline by the letterhead. */
+  .lh img { width: auto !important; max-width: none !important; }
+
+  .al-wrap, .al-wrap > tbody, .al-wrap > tbody > tr, .al-wrap > tbody > tr > td { display:block; width:100%; }
+
+  .al-wrap > thead > tr > td, .al-wrap > tbody > tr > td, .al-wrap > tfoot > tr > td { border:0 !important; padding:0 !important; }
+
+  /* Hidden on screen and in print by default; shown where noted below.
+     .pg-head is intentionally not listed: it is the on-screen header of each page. */
+  .at-print-header, .at-print-footer, .al-pdf-source, .pg-foot { display:none; }
+
+  /* Preview (screen): each page block is a sheet with its header pinned to its top edge
+     and its footer pinned to its bottom edge */
+  @media screen {
+    .al .pg { min-height: 250mm; padding-top: 42mm; padding-bottom: 26mm; box-sizing: border-box; }
+    .al .pg-head { display:block; position:absolute; left:0; right:0; top:0; height:38mm; overflow:hidden; }
+    .al .pg-foot { display:block; position:absolute; left:0; right:0; bottom:0; height:22mm; overflow:hidden; }
+    .al .pg-foot img { display:block; width:100%; max-height:22mm; }
+  }
+</style>
+
+<!-- browser Print only: Frappe removes hidden-pdf elements from the PDF -->
+<style class="hidden-pdf">
+
+  @media print {
+
+    @page { size:A4; margin:0; }
+
+    .al-wrap { display:table; width:100%; border-collapse:collapse; }
+
+    .al-wrap > thead { display:table-header-group; }
+
+    .al-wrap > tfoot { display:table-footer-group; }
+
+    .al-wrap > tbody { display:table-row-group; }
+
+    .al-wrap > tbody > tr { display:table-row; }
+
+    .al-wrap > tbody > tr > td { display:table-cell; }
+
+    .al-top-space { height:42mm; }
+
+    .al-bottom-space { height:22mm; }
+
+    .at-print-header { display:block; position:fixed; left:0; right:0; top:0; height:38mm; overflow:hidden; }
+
+    .at-print-footer { display:block; position:fixed; left:0; right:0; bottom:0; height:22mm; overflow:hidden; }
+
+    .at-print-footer img { display:block; width:100% !important; max-height:22mm; }
+
+    /* screen-only per-page header/footers must not double up with the fixed print header/footer */
+    .pg-head, .pg-foot { display:none !important; }
+
+    /* let the wrapper row split across pages */
+
+    .print-format .al-wrap > tbody > tr,
+    .print-format .al-wrap > tbody > tr > td { page-break-inside:auto !important; }
+
+  }
+</style>
+
+<table class="al-wrap">
+<thead class="hidden-pdf"><tr><td><div class="al-top-space"></div></td></tr></thead>
+<tbody><tr><td>
+
+<div class="al" style="padding:0 15mm;">
+
+  {# ===== PAGE 1 ===== #}
+<div class="pg">{{ page_header() }}<div class="wm"><img src="/assets/alantech_erp/images/alantech-watermark.png"></div>
+<table style="width:100%; border-collapse:collapse;"><tr>
+<td><b>{{ doc.custom_ref_no or "" }}</b></td>
+<td style="text-align:right;"><b>{{ today }}</b></td>
+</tr></table>
+<div class="title">LETTER OF EMPLOYMENT</div>
+
+  <p style="text-align:left;">
+
+    {{ fill(doc.employee_name) }}<br>
+
+    {% for line in address.split("\n") %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+
+    {% if not address %}<span class="blank" style="min-width:260px">&nbsp;</span>{% endif %}<br>
+
+     {{ fill(doc.cell_number) }}
+</p>
+<br/>
+<p>Dear {{ doc.first_name or doc.employee_name or ".............." }},</p>
+<p>We are pleased to appoint you on the following terms &amp; conditions.</p>
+
+  <div class="clause">
+<h4>1. &nbsp;The Job</h4>
+<table class="job">
+<tr><td>1.1</td><td class="k">Employee Code</td><td>:</td><td>{{ doc.name }}</td></tr>
+<tr><td>1.2</td><td class="k">Position</td><td>:</td><td>{{ doc.designation or "" }}</td></tr>
+<tr><td>1.3</td><td class="k">Department</td><td>:</td><td>{{ doc.department or "" }}</td></tr>
+<tr><td>1.4</td><td class="k">Location of Employment</td><td>:</td><td>{{ doc.branch or "" }}</td></tr>
+<tr><td>1.5</td><td class="k">Date of Joining</td><td>:</td><td>{{ doj }}</td></tr>
+<tr><td>1.6</td><td class="k">CTC</td><td>:</td><td>{% if doc.ctc %}INR {{ frappe.utils.fmt_money(doc.ctc) }} per annum{% endif %}</td></tr>
+<tr><td>1.7</td><td class="k">Probation</td><td>:</td><td>You will be on probation for a period of six months from the date of your joining. Your services during probation can be terminated by 30 days&rsquo; notice on either side.</td></tr>
+</table>
+</div>
+
+  <div class="clause">
+<h4>2. &nbsp;Leave</h4>
+<p>You will be entitled for leave in a financial year as per the leave policy of the company.</p>
+</div>
+
+  <div class="clause">
+<h4>3. &nbsp;Hours Of Work</h4>
+<p>{{ company_name }} operates on a 08-hour minimum working/day. However, employees are expected to work the hours reasonably required to complete the task they have been assigned and/or to suit the local business practice. The whole company works on a team approach and the employee&rsquo;s hours may vary according to the volume of work on hand and out of hours work may be required.</p>
+</div>
+
+  <div class="clause">
+<h4>4. &nbsp;Transfer</h4>
+<p>The company may utilize your services in any section/division, office or establishment and/or related companies forming a part of {{ company_name }}, in any part of India without any additional remuneration or compensation. On transfer to the new location, you will be bound by the working rules, regulations, timings, leave entitlement, weekly off days, paid holidays etc. applicable at that location.</p>
+</div>
+{{ page_footer() }}
+</div>
+
+  {# ===== PAGE 2 ===== #}
+<div class="pg pb">{{ page_header() }}<div class="wm"><img src="/assets/alantech_erp/images/alantech-watermark.png"></div>
+<h4 style="margin-top:0;">5. &nbsp;Other Matters</h4>
+<div class="sub">
+<p class="clause">a) &nbsp;You will not without prior written permission from the company carry on any business or profession or any part-time assignment or publish any article or deliver any talk on any subject related to the activities you are either directly or indirectly engaged in for the company.</p>
+<p class="clause">b) &nbsp;You will devote your entire attention to your duties to promote the interest of the company.</p>
+<p class="clause">c) &nbsp;You will be responsible for all company assets in your custody. The company reserves the right to deduct the money value of such things from your dues and take such other action as deemed proper in the event of your failure to account for such property to its satisfaction.</p>
+<p class="clause">d) &nbsp;You shall inform the company about any new or novel process, techniques or design you may make, discover or invent. All such discoveries or inventions will be the property of the company. The company may at its discretion take patents in your name for such discoveries or inventions &amp; the company will retain the rights to such address.</p>
+</div>
+
+  <div class="clause" style="margin-top:0;">
+<h4>6. &nbsp;Secrecy</h4>
+<p>You, during your employment and thereafter for period of three years from the date of separation for any reason whatsoever, shall not divulge or disclose to anyone any confidential or business information related to the company (including group companies) or its affairs, products, processes etc.</p>
+</div>
+
+  <h4>7. &nbsp;Work Ethics</h4>
+<p style="page-break-after:avoid;">In keeping with the &ldquo;Code of Conduct&rdquo; policy of the company of conducting its affairs in strict compliance in letter and spirit of the law and adherence to business ethics, you shall not:</p>
+<div class="sub">
+<p class="clause">a) &nbsp;Accept or offer substantial gifts, or indulge in entertainment, favors or payments which can be construed as excessive, influencing or improper.</p>
+<p class="clause">b) &nbsp;Borrow from or lend to or avail services of employees, customers or suppliers.</p>
+<p class="clause">c) &nbsp;Misuse or allow to be misused the property of the company.</p>
+<p class="clause">d) &nbsp;Initiate or approve any form of personal, sexual or social harassment or discrimination of anyone.</p>
+</div>
+
+  <h4>8. &nbsp;Separation</h4>
+<div class="sub">
+<p class="clause">a) &nbsp;If for any reason you wish to resign from the company&rsquo;s services, you may do so by giving 30 days&rsquo; notice in writing or pay the company 30 days basic salary in lieu thereof. Similarly, the company can at its discretion terminate your services by giving 30 days&rsquo; notice in writing or pay 30 days basic salary.</p>
+<p class="clause">b) &nbsp;This contract of employment may be terminated without notice or any compensation in lieu thereof, if any act of yours is detrimental to the interest of the company, or contravenes any conditions of this appointment or if any information provided by you during the process of appointment is found to be incorrect or false.</p>
+<p class="clause">c) &nbsp;At the time of separation your full and final will be done subject to clearances as per no dues form, handing over form as well as from all the requisite customers.</p>
+</div>
+{{ page_footer() }}
+</div>
+
+  {# ===== PAGE 3 ===== #}
+<div class="pg pb">{{ page_header() }}<div class="wm"><img src="/assets/alantech_erp/images/alantech-watermark.png"></div>
+<div class="clause">
+<h4 style="margin-top:0;">9. &nbsp;Policies, Rules and Regulations</h4>
+<p>Any change in the rules and regulations, policies, and guidelines announced by the company from time to time and applicable to you will form a part of this employment.</p>
+</div>
+
+  <div class="clause">
+<h4>10. &nbsp;Retirement:</h4>
+<p>We have recorded your date of birth <b>{{ dob or "............." }}</b> based on the data given by you. You will retire on reaching an age of 58 (fifty-eight) years.</p>
+</div>
+
+  <div class="clause">
+<h4>11. &nbsp;Training abroad:</h4>
+<p>During your service with the company, if you are sent for training at company&rsquo;s expense, you will be liable to serve the company for 3 (three) years from the date of your training. In case you decide to leave the company before period of three years, you shall be liable to repay the total cost incurred by the company for such training.</p>
+</div>
+
+  <div class="clause">
+<h4>12. &nbsp;E-mail:</h4>
+<p>E-mail facility provided by the company is to be used exclusively for company&rsquo;s business. The company will have the right to check the e-mails sent and received. Sending any information related to the company to unauthorized persons will be treated as a breach of trust and will be construed as a serious offence. You will be personally responsible for the misuse of the e-mail and all its consequences including litigation arising there from.</p>
+</div>
+
+  <div class="clause">
+<p>We welcome you as a member of {{ company_name }} and hope that our association will be mutually rewarding.</p>
+<p style="margin-top:14px; text-align:left;"><b>Regards,</b></p>
+<p style="margin-top:30px; text-align:left;">{{ sign_name }}<br>HR Manager<br>{{ company_name }}</p>
+</div>
+{{ page_footer() }}
+</div>
+
+  {% if show_annexure %}
+<div class="pg pb">{{ page_header() }}<div class="wm"><img src="/assets/alantech_erp/images/alantech-watermark.png"></div>
+<div class="title" style="margin-top:0;">Annexure</div>
+<table style="margin:10px 0 14px 0; border-collapse:collapse;">
+<tr><td style="padding:2px 0;"><b>Name</b></td><td style="padding:2px 12px;">:</td><td>{{ doc.employee_name or "" }}</td></tr>
+<tr><td style="padding:2px 0;"><b>Employee Code</b></td><td style="padding:2px 12px;">:</td><td>{{ doc.name }}</td></tr>
+<tr><td style="padding:2px 0;"><b>Designation</b></td><td style="padding:2px 12px;">:</td><td>{{ doc.designation or "" }}</td></tr>
+<tr><td style="padding:2px 0;"><b>Department</b></td><td style="padding:2px 12px;">:</td><td>{{ doc.department or "" }}</td></tr>
+</table>
+
+  <div class="title" style="font-size:12pt;">SALARY BREAK-UP</div>
+<table class="sal">
+<tr><th>Particulars</th><th>Annual Salary</th><th>Monthly Salary</th></tr>
+
+    {% for row in ["Basic Salary", "Dearness Allowance", "House Rent Allowance", "Transport Allowance", "Medical Allowance", "Special Allowance", "Fixed Allowance"] %}
+<tr><td>{{ row }}</td><td class="n">INR</td><td class="n">INR</td></tr>
+
+    {% endfor %}
+<tr><td><b>Benefits:</b></td><td></td><td></td></tr>
+<tr><td style="padding-left:22px;">Employer PF</td><td class="n">INR</td><td class="n">INR</td></tr>
+<tr><td style="padding-left:22px;">Employer ESIC</td><td class="n">INR</td><td class="n">INR</td></tr>
+<tr>
+<td><b>Total CTC</b></td>
+<td class="n"><b>INR {% if doc.ctc %}{{ frappe.utils.fmt_money(doc.ctc) }}{% endif %}</b></td>
+<td class="n"><b>INR {% if ctc_m %}{{ frappe.utils.fmt_money(ctc_m) }}{% endif %}</b></td>
+</tr>
+</table>
+
+  <ul style="margin:0 0 10px 18px; padding:0; font-size:12pt;">
+<li>Your Compensation is subject to Statutory Compliances &amp; Applicable Tax Laws.</li>
+<li>Gratuity will be paid as per The Payment of Gratuity Act 1972.</li>
+<li>If applicable, in addition to the above-mentioned CTC, the organization also contributes 3.25% of your Gross pay as per ESI Scheme.</li>
+<li>In addition to the above-mentioned CTC, the organization also contributes  <b>5000/-</b> for your medical insurance as a part of Company&rsquo;s initiative, subject to your gross monthly salary being above &#8377;42,000.</li>
+<li>You will be entitled to receive a bonus as per the Company&rsquo;s policy and applicable laws.</li>
+</ul>
+<div class="clause">
+<p style="text-align:left;">Sincerely,</p>
+<p style="text-align:left;">{{ sign_name or "Vinitha K V" }}</p>
+<p style="text-align:left;">HR Manager</p>
+<p style="text-align:left;">Alantech Industries India Private Limited</p>
+</div>
+{{ page_footer() }}
+</div>
+
+  {% endif %}
+</div>
+
+</td></tr></tbody>
+<tfoot class="hidden-pdf"><tr><td><div class="al-bottom-space"></div></td></tr></tfoot>
+</table>
+
+{% if letter_head and not no_letterhead %}
+<div class="at-print-header hidden-pdf"><div class="lh">{{ letter_head }}</div></div>
+{% endif %}
+
+{% if footer and not no_letterhead %}
+<div class="at-print-footer hidden-pdf">{{ footer }}</div>
+<div class="al-pdf-source">
+<footer id="footer-html" class="visible-pdf">{{ footer }}</footer>
+</div>
+
+{% endif %}
