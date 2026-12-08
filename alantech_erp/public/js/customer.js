@@ -63,8 +63,14 @@ frappe.ui.form.on("Customer", {
 		alt_apply_tax_type(frm);
 	},
 
-	// Local + Unregistered: no GSTIN needed
+	// keep Customer classification in step with GST Category; Local + Unregistered: no GSTIN needed
 	gst_category(frm) {
+		const overseas = frm.doc.gst_category === "Overseas";
+		if (overseas && frm.doc.alt_tax_type !== ALT_OVERSEAS) {
+			frm.set_value("alt_tax_type", ALT_OVERSEAS);
+		} else if (!overseas && frm.doc.alt_tax_type === ALT_OVERSEAS) {
+			frm.set_value("alt_tax_type", ALT_LOCAL);
+		}
 		alt_apply_tax_type(frm);
 	},
 
@@ -88,6 +94,11 @@ function alt_apply_tax_type(frm) {
 	}
 	if (frm.fields_dict.default_currency) {
 		frm.toggle_reqd("default_currency", frm.doc.alt_tax_type === ALT_OVERSEAS);
+	}
+	// Overseas: hide the Indian tax fields
+	const show = frm.doc.gst_category !== "Overseas";
+	for (const field of ["gstin", "pan", "tax_category", "tax_withholding_group", "tax_withholding_category"]) {
+		if (frm.fields_dict[field]) frm.toggle_display(field, show);
 	}
 }
 
