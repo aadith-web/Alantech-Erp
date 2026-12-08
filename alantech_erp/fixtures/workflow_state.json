@@ -2,6 +2,78 @@
  {
   "docstatus": 0,
   "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.643046",
+  "name": "Open",
+  "style": "Primary",
+  "workflow_state_name": "Open"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.644483",
+  "name": "Under Investigation",
+  "style": "Info",
+  "workflow_state_name": "Under Investigation"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.645408",
+  "name": "Suspended",
+  "style": "Warning",
+  "workflow_state_name": "Suspended"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.646286",
+  "name": "Committee Hearing",
+  "style": "Info",
+  "workflow_state_name": "Committee Hearing"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.647607",
+  "name": "Decision Pending Approval",
+  "style": "Warning",
+  "workflow_state_name": "Decision Pending Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.649420",
+  "name": "Action Applied",
+  "style": "Success",
+  "workflow_state_name": "Action Applied"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.650182",
+  "name": "Closed",
+  "style": "Inverse",
+  "workflow_state_name": "Closed"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-03 15:57:37.650926",
+  "name": "Appealed",
+  "style": "Danger",
+  "workflow_state_name": "Appealed"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
   "icon": "question-sign",
   "modified": "2026-10-12 10:12:48.013542",
   "name": "Pending",
@@ -187,5 +259,77 @@
   "name": "Converted",
   "style": "",
   "workflow_state_name": "Converted"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:44.750986",
+  "name": "Submitted",
+  "style": "Warning",
+  "workflow_state_name": "Submitted"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.702973",
+  "name": "Self Appraisal",
+  "style": "",
+  "workflow_state_name": "Self Appraisal"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.704825",
+  "name": "Manager Review",
+  "style": "Warning",
+  "workflow_state_name": "Manager Review"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.706610",
+  "name": "HR Review",
+  "style": "Primary",
+  "workflow_state_name": "HR Review"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.708373",
+  "name": "Finalised",
+  "style": "Success",
+  "workflow_state_name": "Finalised"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.930770",
+  "name": "HR Approval",
+  "style": "Warning",
+  "workflow_state_name": "HR Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:46.138230",
+  "name": "Pending Approval",
+  "style": "Warning",
+  "workflow_state_name": "Pending Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:46.585065",
+  "name": "Awarded",
+  "style": "Success",
+  "workflow_state_name": "Awarded"
  }
 ]

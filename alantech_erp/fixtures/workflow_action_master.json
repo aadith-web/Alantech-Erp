@@ -2,6 +2,69 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.659541",
+  "name": "Start Investigation",
+  "workflow_action_name": "Start Investigation"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.660559",
+  "name": "Suspend",
+  "workflow_action_name": "Suspend"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.661308",
+  "name": "Refer to Committee",
+  "workflow_action_name": "Refer to Committee"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.662825",
+  "name": "Approve Decision",
+  "workflow_action_name": "Approve Decision"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.664398",
+  "name": "Apply Action",
+  "workflow_action_name": "Apply Action"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.665067",
+  "name": "Clear and Close",
+  "workflow_action_name": "Clear and Close"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.665725",
+  "name": "Close",
+  "workflow_action_name": "Close"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.666353",
+  "name": "Appeal",
+  "workflow_action_name": "Appeal"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-03 15:57:37.666972",
+  "name": "Reopen Hearing",
+  "workflow_action_name": "Reopen Hearing"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
   "modified": "2026-10-12 10:12:48.019950",
   "name": "Approve",
   "workflow_action_name": "Approve"
@@ -110,5 +173,61 @@
   "modified": "2026-02-20 09:40:06.867583",
   "name": "Converted to Application",
   "workflow_action_name": "Converted to Application"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:44.757557",
+  "name": "Reopen",
+  "workflow_action_name": "Reopen"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:44.760173",
+  "name": "Submit",
+  "workflow_action_name": "Submit"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:45.712142",
+  "name": "Submit Self Appraisal",
+  "workflow_action_name": "Submit Self Appraisal"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:45.713881",
+  "name": "Send to HR",
+  "workflow_action_name": "Send to HR"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:45.715693",
+  "name": "Return to Employee",
+  "workflow_action_name": "Return to Employee"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:45.717861",
+  "name": "Finalise",
+  "workflow_action_name": "Finalise"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:45.719460",
+  "name": "Return to Manager",
+  "workflow_action_name": "Return to Manager"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-12-08 14:44:46.588387",
+  "name": "Mark Awarded",
+  "workflow_action_name": "Mark Awarded"
  }
 ]
