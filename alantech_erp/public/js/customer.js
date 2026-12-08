@@ -34,9 +34,9 @@ frappe.ui.form.on("Customer", {
 				__("Create")
 			);
 		}
-		if (frm.doc.alt_customer_stage === "Account") {
-			frm.set_intro(__("Account: becomes a Customer with its first confirmed Sales Order."), "blue");
-		}
+		// if (frm.doc.alt_customer_stage === "Account") {
+		// 	frm.set_intro(__("Account: becomes a Customer with its first confirmed Sales Order."), "blue");
+		// }
 		alt_show_address_prompt(frm);
 	},
 
