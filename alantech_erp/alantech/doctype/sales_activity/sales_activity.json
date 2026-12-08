@@ -41,6 +41,7 @@
   "summary",
   "links_section",
   "event",
+  "outlook_event_id",
   "todo",
   "column_break_links",
   "communication",
@@ -289,6 +290,13 @@
    "fieldtype": "Link",
    "label": "Calendar Event",
    "options": "Event",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "outlook_event_id",
+   "fieldtype": "Data",
+   "label": "Outlook Event ID",
    "read_only": 1,
    "no_copy": 1
   },
