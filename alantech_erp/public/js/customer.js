@@ -14,6 +14,10 @@ const ALT_LOCKED_FIELDS = ["customer_type", "alt_tax_type", "gstin"];
 
 frappe.ui.form.on("Customer", {
 	refresh(frm) {
+		// Billing Currency starts as the system currency; the user can change it
+		if (frm.is_new() && frm.fields_dict.default_currency && !frm.doc.default_currency) {
+			frm.set_value("default_currency", frappe.defaults.get_default("currency"));
+		}
 		alt_apply_tax_type(frm);
 		alt_apply_customer_type(frm);
 		alt_apply_lock(frm);

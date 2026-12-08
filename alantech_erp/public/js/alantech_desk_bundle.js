@@ -189,9 +189,13 @@ function rowDocumentType(button) {
 					const field = dialog.fields_dict[fieldname];
 					if (field) field.df.mandatory_depends_on = GSTIN_NEEDED;
 				}
+				// the red asterisk is the "reqd" class on the label; setting df.reqd alone does not
+				// change an already rendered label, so set the class too
 				for (const fieldname of [...EMAIL_FIELDS, ...MOBILE_FIELDS]) {
 					const field = dialog.fields_dict[fieldname];
-					if (field) field.df.reqd = 1;
+					if (!field) continue;
+					dialog.set_df_property(fieldname, "reqd", 1);
+					if (field.label_area) $(field.label_area).addClass("reqd");
 				}
 				const customer_type = dialog.fields_dict.customer_type;
 				if (customer_type) {
