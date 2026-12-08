@@ -217,7 +217,7 @@ CUSTOM_FIELDS = {
 		},
 		{
 			"fieldname": TAX_TYPE_FIELD,
-			"label": "Tax Type",
+			"label": "Customer classification",
 			"fieldtype": "Select",
 			"options": f"\n{TAX_LOCAL}\n{TAX_OVERSEAS}",
 			"insert_after": "alt_customer_stage",
