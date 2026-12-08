@@ -164,8 +164,16 @@ def sync_event(doc):
 			"event_participants",
 			{"reference_doctype": doc.reference_doctype, "reference_docname": doc.reference_name},
 		)
+	wants_meet = _wants_meet_link(doc, event)
+	if wants_meet:
+		event.update({"sync_with_google_calendar": 1, "google_calendar": wants_meet, "add_video_conferencing": 1})
 	event.flags.ignore_permissions = True
 	event.save()
+	if wants_meet and not doc.location:
+		# Frappe Google Calendar creates the Meet link on insert; copy it to the meeting
+		link = frappe.db.get_value("Event", event.name, "google_meet_link")
+		if link:
+			doc.db_set("location", link, update_modified=False)
 	# the activity owner's calendar, and the attendees can see it too
 	if event.owner != doc.activity_owner:
 		frappe.db.set_value("Event", event.name, "owner", doc.activity_owner, update_modified=False)
@@ -177,6 +185,26 @@ def sync_event(doc):
 
 
 # --------------------------------------------------------------------------- ToDo (follow-up / task)
+GMAIL_SERVICE = "GMail"
+
+
+def _wants_meet_link(doc, event):
+	"""Google Meet link for an online meeting that has no link yet, when the default outgoing Email
+	Account is a Gmail account and the activity owner has a Google Calendar that pushes events."""
+	if doc.activity_type != MEETING or doc.status != OPEN or doc.meeting_mode != "Online":
+		return None
+	if doc.location or event.get("google_meet_link"):
+		return None
+	service = frappe.db.get_value("Email Account", {"default_outgoing": 1, "enable_outgoing": 1}, "service")
+	if service != GMAIL_SERVICE:
+		return None
+	return frappe.db.get_value(
+		"Google Calendar",
+		{"user": doc.activity_owner, "enable": 1, "push_to_google_calendar": 1},
+		"name",
+	)
+
+
 def sync_todo(doc):
 	"""One ToDo per activity for its owner while the follow-up (or task) is pending."""
 	pending = bool(doc.follow_up_date) and doc.status != CANCELLED and not cint(doc.follow_up_done)
