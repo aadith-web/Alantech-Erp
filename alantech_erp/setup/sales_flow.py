@@ -231,6 +231,14 @@ CUSTOM_FIELDS = {
 				"Overseas: GST Category Overseas, no GSTIN."
 			),
 		},
+		{
+			"fieldname": "alt_udyam_id",
+			"label": "Udyam ID",
+			"fieldtype": "Data",
+			"insert_after": "gst_category",
+			"depends_on": f"eval:doc.{TAX_TYPE_FIELD}=='{TAX_LOCAL}'",
+			"description": "Udyam Registration Number (MSME), e.g. UDYAM-XX-00-0000000. Local customers only.",
+		},
 	],
 	"Sales Order": [
 		{
