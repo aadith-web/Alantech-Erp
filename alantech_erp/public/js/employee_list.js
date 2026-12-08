@@ -13,10 +13,11 @@
 		keep_department_tree_filter(listview);
 		if (!frappe.model.can_create(DOC)) return;
 
+		// in the Bulk Actions menu of the list header (see alt_employee_list_layout below)
 		listview.page.add_inner_button(__("Upload Document"), () => {
 			const selected = listview.get_checked_items(true);
 			alt_upload_document(selected.length === 1 ? selected[0] : null);
-		});
+		}, __("Bulk Actions"));
 
 		listview.page.add_actions_menu_item(
 			__("Upload Document"),
@@ -84,7 +85,7 @@
 			const $cell = $(`
 				<div class="list-row-col alt-emp-actions">
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots"
-						aria-label="${__("Actions")}">&#8942;</button>
+						aria-label="${__("Actions")}">&#8943;</button>
 				</div>`);
 
 			$cell.on("click", ".alt-emp-dots", function (e) {
@@ -263,59 +264,149 @@
 	frappe.router?.on?.("change", () => $(".alt-emp-menu").remove());
 })();
 
-// Employee list layout: ID and Emp Number first, Reports To, Uniform Status & Kit, status count cards
-// and the Uniform Ledger View menu. The uniform values are Employee fields kept in step by
-// setup/employee_uniform_status.py, so the Uniform filter and sorting work like any other field.
+// Employee list layout (design: header actions, KPI cards, one toolbar, consolidated columns).
+//   Header      Export | Import | Bulk Actions ▾ (Upload Document, uniform registers, Report View) |
+//               + Add Employee. The AlanTech toolbar (alantech_branding pageConfig.js "employee")
+//               adopts these buttons; it shows no view switcher / refresh for this list.
+//   KPI cards   Total, Active, Suspended, Inactive, Left: counts under the list's other filters;
+//               a click filters by that status; the selected card wears its own colour.
+//   Toolbar     one search box (alantech_branding listSearch.js, fields below), Department / Branch /
+//               Status pills, Advanced Filter (Frappe's Filter popup, with its count), Columns ▾,
+//               List / Grid (Image view).
+//   Columns     Employee (avatar, name, "ID (Emp Number)") | Designation & Department |
+//               Grade & Type | Branch & Shift | Reporting To | Status | Actions. Uniform Status & Kit
+//               can be switched on in Columns ▾. Empty values show a muted "—".
+//   Footer      numbered pages + "10 per page" (alantech_branding nativePager.js, alt_pager below).
+// The uniform values are Employee fields kept in step by setup/employee_uniform_status.py.
 (function alt_employee_list_layout() {
 	const DT = "Employee";
 	const UNI = "Employee Uniform Issue";
 	const STATUS_API = "alantech_erp.setup.employee_uniform_status.employee_status_counts";
+	const PREFS_KEY = "alt_employee_list_columns";
 	const settings = (frappe.listview_settings[DT] = frappe.listview_settings[DT] || {});
+
+	// columns after the Employee column; `off` = hidden until switched on in Columns ▾
 	const COLUMNS = [
-		["employee_number", __("Emp Number")],
-		["employee_name", __("Full Name")],
-		["status_indicator"],
-		["department", __("Department")],
-		["designation", __("Designation")],
-		["grade", __("Grade")],
-		["employment_type", __("Emp Type")],
-		["branch", __("Branch")],
-		["default_shift", __("Shift")],
-		["reports_to", __("Reports To")],
-		["alt_uniform_status", __("Uniform Status & Kit"), 240],
+		{ key: "designation", label: __("Designation & Department"), width: 230 },
+		{ key: "grade", label: __("Grade & Type"), width: 160 },
+		{ key: "branch", label: __("Branch & Shift"), width: 210 },
+		{ key: "reports_to", label: __("Reporting To"), width: 180 },
+		{ key: "status", label: __("Status"), fixed: true },
+		{ key: "alt_uniform_status", label: __("Uniform Status & Kit"), width: 240, off: true },
+		{ key: "creation", label: __("Created On"), width: 120 },
 	];
 	const UNI_FIELDS = ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty", "alt_uniform_size",
 		"alt_uniform_kit", "alt_uniform_due_date"];
-	settings.add_fields = Array.from(new Set([...(settings.add_fields || []), "employee_number", "reports_to",
-		"branch", "grade", "default_shift", "department", "designation", ...UNI_FIELDS]));
+	settings.add_fields = Array.from(new Set([...(settings.add_fields || []), "employee_name", "employee_number",
+		"reports_to", "branch", "grade", "employment_type", "default_shift", "department", "designation", "image",
+		...UNI_FIELDS]));
+	// alantech_branding listSearch.js / nativePager.js read these
+	settings.alt_search_fields = ["employee_name", "employee_number", "department", "designation", "branch",
+		"grade", "employment_type", "default_shift"];
+	settings.alt_search_placeholder = __("Search by name, ID, department...");
+	settings.alt_pager = { pages: true, sizes: [10, 20, 50, 100], size: 10 };
+	settings.alt_fit_columns = true; // no sideways scroll on a desktop screen (listGrid.js)
+	settings.alt_fit_reserve = 90; // the Actions column, added after render (alt_add_actions_column)
+	// cards and toolbar are this file's own: the shared list design (alantech_branding listDesign.js)
+	// only adds the Created On column formatter
+	settings.alt_own_list_layout = true;
 
-	// Columns: the first (Subject) column is the ID, with the row checkbox; then the list above
+	const prefs = () => {
+		try {
+			return JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {};
+		} catch (e) {
+			return {};
+		}
+	};
+	const shown = (col) => col.fixed || (prefs()[col.key] ?? !col.off);
+
+	// Columns: Employee (the Subject column, on the name) and the visible ones above
 	const ListView = frappe.views && frappe.views.ListView;
 	if (ListView && !ListView.prototype.__alt_employee_columns) {
 		const setup_columns = ListView.prototype.setup_columns;
 		ListView.prototype.setup_columns = async function (...args) {
 			await setup_columns.apply(this, args);
 			if (this.doctype !== DT) return;
-			const columns = [{ type: "Subject", df: { label: __("ID"), fieldname: "name", width: 140 } }, { type: "Tag" }];
-			for (const [fieldname, label, width] of COLUMNS) {
-				if (fieldname === "status_indicator") {
+			const columns = [{ type: "Subject", df: { label: __("Employee"), fieldname: "employee_name", width: 270 } }];
+			for (const col of COLUMNS.filter(shown)) {
+				if (col.key === "status") {
 					columns.push({ type: "Status" });
 					continue;
 				}
-				const df = frappe.meta.get_docfield(DT, fieldname);
-				if (!df) continue;
-				columns.push({ type: "Field", df: { ...df, label, ...(width ? { width } : {}) } });
+				if (col.key === "creation") {
+					// formatted by alantech_branding listDesign.js (date, full time in the tooltip)
+					columns.push({ type: "Field", df: { label: col.label, fieldname: "creation", fieldtype: "Datetime", width: col.width } });
+					continue;
+				}
+				const df = frappe.meta.get_docfield(DT, col.key);
+				if (df) columns.push({ type: "Field", df: { ...df, label: col.label, width: col.width } });
 			}
 			this.columns = columns;
 			await this.ensure_column_fields_fetched();
+		};
+
+		// Employee cell: initials avatar (coloured by name) and "HR-EMP-00127 (E164)" under the name.
+		// alantech_branding listGrid.js builds the avatar + ID first; this only adjusts them.
+		const get_subject_element = ListView.prototype.get_subject_element;
+		ListView.prototype.get_subject_element = function (doc) {
+			const div = get_subject_element.apply(this, arguments);
+			if (this.doctype !== DT) return div;
+			try {
+				const avatar = div.querySelector(".at-subj__avatar");
+				if (avatar && !avatar.querySelector("img")) {
+					avatar.textContent = initials(doc.employee_name || doc.name);
+					avatar.classList.add(`alt-av-${tone(doc.employee_name || doc.name)}`);
+				}
+				const id = div.querySelector(".at-subj__id");
+				if (id && doc.employee_number && doc.employee_number !== doc.name) {
+					id.textContent = `${doc.name} (${doc.employee_number})`;
+				}
+			} catch (e) {
+				/* keep the cell as drawn */
+			}
+			return div;
 		};
 		ListView.prototype.__alt_employee_columns = true;
 	}
 
 	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 	const pcs = (q) => (flt(q) === cint(q) ? cint(q) : flt(q));
+	const DASH = '<span class="alt-dash">—</span>';
+	function initials(name) {
+		const words = String(name || "").replace(/[^\p{L}\p{N} ]/gu, " ").trim().split(/\s+/).filter(Boolean);
+		if (!words.length) return "?";
+		return ((words[0][0] || "") + (words.length > 1 ? words[words.length - 1][0] : words[0][1] || "")).toUpperCase();
+	}
+	function tone(name) {
+		let h = 0;
+		for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+		return h % 6;
+	}
+	// bold first line, muted second line; "—" for a missing first line
+	const two = (main, sub) =>
+		`<div class="alt-two"><div class="alt-two__main ellipsis" title="${esc(main)}">${main ? esc(main) : DASH}</div>` +
+		(sub ? `<div class="alt-two__sub ellipsis" title="${esc(sub)}">${esc(sub)}</div>` : "") +
+		"</div>";
 
 	settings.formatters = settings.formatters || {};
+	settings.formatters.designation = (value, df, doc) =>
+		!doc.designation && !doc.department ? DASH : two(doc.designation, doc.department);
+	settings.formatters.branch = (value, df, doc) =>
+		!doc.branch && !doc.default_shift ? DASH : two(doc.branch, doc.default_shift);
+	settings.formatters.grade = (value, df, doc) => {
+		if (!doc.grade && !doc.employment_type) return DASH;
+		const text = [doc.grade || "—", doc.employment_type || "—"].map(esc).join(" • ");
+		return `<span class="alt-grade ellipsis" title="${text}">${text}</span>`;
+	};
+	// Reporting To: mini avatar + the manager's name (names filled in after render, see fill_reports_to)
+	const names = {};
+	settings.formatters.reports_to = (value) => {
+		if (!value) return DASH;
+		const name = names[value] || value;
+		return `<span class="alt-rt" data-emp="${esc(value)}" title="${esc(name)}">
+			<span class="alt-rt__av alt-av-${tone(name)}">${esc(initials(name))}</span>
+			<span class="alt-rt__name ellipsis">${esc(name)}</span></span>`;
+	};
 	settings.formatters.alt_uniform_status = (value, df, doc) => {
 		const status = doc.alt_uniform_status || "Not Issued";
 		const size = doc.alt_uniform_size ? ` (${__("Size {0}", [esc(doc.alt_uniform_size)])})` : "";
@@ -334,17 +425,16 @@
 			? `<a class="alt-uni-add" data-alt-uni="issue">+ ${__("Issue")}</a>` : "";
 		return `<div class="alt-uni-none-wrap"><span class="alt-uni-chip alt-uni-none"><span class="alt-uni-dot"></span>${__("Not Issued")}</span>${add}</div>`;
 	};
-	// Reports To: the manager's name (filled in after render, see fill_reports_to)
-	settings.formatters.reports_to = (value) =>
-		value ? `<span class="alt-rt ellipsis" data-emp="${esc(value)}" title="${esc(value)}">${esc(names[value] || value)}</span>` : "";
-	const names = {};
 
 	const prev_onload = settings.onload;
 	settings.onload = function (listview) {
-		if (prev_onload) prev_onload.apply(this, arguments);
 		add_style();
+		// header buttons in this order: Export, Import, then the Bulk Actions group (filled by the
+		// Upload Document block above, via prev_onload, and by add_bulk_actions)
+		add_header_actions(listview);
+		if (prev_onload) prev_onload.apply(this, arguments);
+		add_bulk_actions(listview);
 		add_cards(listview);
-		add_ledger_menu(listview);
 		bind_uniform_clicks(listview);
 	};
 	const prev_refresh = settings.refresh;
@@ -352,17 +442,40 @@
 		if (prev_refresh) prev_refresh.apply(this, arguments);
 		update_cards(listview);
 		fill_reports_to(listview);
+		add_toolbar(listview);
 	};
 
-	function add_ledger_menu(listview) {
-		if (!frappe.model.can_read(UNI)) return;
-		const group = __("Uniform Ledger View");
-		listview.page.add_inner_button(__("Uniform Issue Register"), () =>
-			frappe.set_route("query-report", "Employee Uniform Issue Register"), group);
-		listview.page.add_inner_button(__("Uniform Issues"), () => frappe.set_route("List", UNI), group);
-		if (frappe.model.can_read("Uniform Deduction")) {
-			listview.page.add_inner_button(__("Uniform Deductions"), () => frappe.set_route("List", "Uniform Deduction"), group);
+	// ------------------------------------------------------------------ header actions
+	function add_header_actions(listview) {
+		if (frappe.model.can_export(DT)) {
+			listview.page.add_inner_button(__("Export"), () => {
+				const filters = listview.get_filters_for_args();
+				frappe.require("data_import_tools.bundle.js", () => {
+					const exporter = new frappe.data_import.DataExporter(DT, "Insert New Records", "CSV", true);
+					if (filters.length) {
+						exporter.dialog.set_value("export_records", "by_filter");
+						exporter.filter_group.add_filters_to_filter_group(filters);
+					}
+				});
+			});
 		}
+		if (frappe.model.can_import(DT)) {
+			listview.page.add_inner_button(__("Import"), () =>
+				frappe.new_doc("Data Import", { reference_doctype: DT, import_type: "Insert New Records" }));
+		}
+	}
+
+	function add_bulk_actions(listview) {
+		const group = __("Bulk Actions");
+		if (frappe.model.can_read(UNI)) {
+			listview.page.add_inner_button(__("Uniform Issue Register"), () =>
+				frappe.set_route("query-report", "Employee Uniform Issue Register"), group);
+			listview.page.add_inner_button(__("Uniform Issues"), () => frappe.set_route("List", UNI), group);
+			if (frappe.model.can_read("Uniform Deduction")) {
+				listview.page.add_inner_button(__("Uniform Deductions"), () => frappe.set_route("List", "Uniform Deduction"), group);
+			}
+		}
+		listview.page.add_inner_button(__("Report View"), () => frappe.set_route("List", DT, "Report"), group);
 	}
 
 	// the chip opens the latest issue; "+ Issue" and a due chip start a new issue. A capture listener
@@ -389,8 +502,12 @@
 	function fill_reports_to(listview) {
 		const ids = [...new Set((listview.data || []).map((d) => d.reports_to).filter((v) => v && !names[v]))];
 		const paint = () => listview.$result.find(".alt-rt").each(function () {
-			const id = this.dataset.emp;
-			if (names[id]) $(this).text(names[id]);
+			const name = names[this.dataset.emp];
+			if (!name) return;
+			this.title = name;
+			$(this).find(".alt-rt__name").text(name);
+			$(this).find(".alt-rt__av").text(initials(name))
+				.attr("class", `alt-rt__av alt-av-${tone(name)}`);
 		});
 		if (!ids.length) return paint();
 		frappe.db.get_list(DT, { filters: { name: ["in", ids] }, fields: ["name", "employee_name"], limit: ids.length })
@@ -400,13 +517,14 @@
 			});
 	}
 
-	// Status cards: counts under the list's filters (its Status filter aside); a click filters by status
+	// ------------------------------------------------------------------ KPI cards
+	// in order of importance; the selected card (the list's Status filter) wears its colour
 	const CARDS = [
 		{ key: "total", label: __("Total Employees"), tone: "neutral", icon: "users" },
-		{ key: "Suspended", label: __("Suspended Employees"), sub: __("Access & payroll paused"), tone: "orange", icon: "pause" },
-		{ key: "Left", label: __("Left Employees"), sub: __("Exited / separated"), tone: "red", icon: "x" },
-		{ key: "Inactive", label: __("Inactive Employees"), sub: __("Account deactivated"), tone: "blue", icon: "gear" },
 		{ key: "Active", label: __("Active Employees"), sub: __("Currently working"), tone: "green", icon: "check" },
+		{ key: "Suspended", label: __("Suspended Employees"), sub: __("Access & payroll paused"), tone: "amber", icon: "pause" },
+		{ key: "Inactive", label: __("Inactive Employees"), sub: __("Account deactivated"), tone: "blue", icon: "gear" },
+		{ key: "Left", label: __("Left Employees"), sub: __("Exited / separated"), tone: "rose", icon: "x" },
 	];
 	const ICON_MARK = {
 		users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -414,9 +532,14 @@
 		x: '<circle cx="10" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h5"/><path d="m17 15 5 5M22 15l-5 5"/>',
 		gear: '<circle cx="10" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h4"/><circle cx="18" cy="18" r="3"/>',
 		check: '<circle cx="10" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h5"/><path d="m16 18 2 2 4-4"/>',
+		list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+		grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+		columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+		chevron: '<path d="m6 9 6 6 6-6"/>',
+		search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
 	};
-	const icon = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"
-		stroke-linecap="round" stroke-linejoin="round">${ICON_MARK[k]}</svg>`;
+	const icon = (k, size = 18) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor"
+		stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_MARK[k]}</svg>`;
 
 	function add_cards(listview) {
 		if (listview.$alt_cards) return;
@@ -433,17 +556,14 @@
 		if ($anchor && $anchor.length) listview.$alt_cards.insertBefore($anchor);
 		else listview.$alt_cards.prependTo(listview.$frappe_list);
 		listview.$alt_cards.on("click", ".alt-emp-card", function () {
-			const key = this.dataset.key;
-			listview.filter_area.remove("status").then(() => {
-				if (key !== "total") listview.filter_area.add(DT, "status", "=", key);
-			});
+			set_filter(listview, "status", this.dataset.key === "total" ? "" : this.dataset.key);
 		});
 	}
 
 	function update_cards(listview) {
 		if (!listview.$alt_cards) return;
 		const filters = listview.get_filters_for_args();
-		const status = (filters.find((f) => f[1] === "status" && f[2] === "=") || [])[3] || "total";
+		const status = filter_value(listview, "status") || "total";
 		const branch = (filters.find((f) => f[1] === "branch" && f[2] === "=") || [])[3];
 		listview.$alt_cards.find(".alt-emp-card").each(function () {
 			$(this).toggleClass("is-selected", this.dataset.key === status);
@@ -457,24 +577,282 @@
 		});
 	}
 
+	// ------------------------------------------------------------------ filters
+	// The list's value for a field (any condition: Department uses "descendants of (inclusive)")
+	function filter_value(listview, field) {
+		const f = listview.get_filters_for_args().find((x) => x[1] === field);
+		return f ? f[3] : "";
+	}
+	// Through the standard filter box when the field has one (Frappe's own path, keeps the
+	// Department tree condition), else as a filter
+	function set_filter(listview, field, value) {
+		const box = listview.page.fields_dict[field];
+		if (box) return box.set_value(value || "");
+		return listview.filter_area.remove(field).then(() => {
+			if (value) listview.filter_area.add(DT, field, "=", value);
+		});
+	}
+
+	const PILLS = [
+		{ field: "department", label: __("Department"), doctype: "Department", search: true },
+		{ field: "branch", label: __("Branch"), doctype: "Branch", search: true },
+		{ field: "status", label: __("Status"), options: ["Active", "Suspended", "Inactive", "Left"] },
+	];
+	const pill_options = {};
+	function load_options(pill) {
+		if (pill.options) return Promise.resolve(pill.options);
+		pill_options[pill.field] ||= frappe.db
+			.get_list(pill.doctype, { fields: ["name"], limit: 0, order_by: "name asc" })
+			.then((rows) => rows.map((r) => r.name));
+		return pill_options[pill.field];
+	}
+
+	// ------------------------------------------------------------------ table toolbar
+	function add_toolbar(listview) {
+		const form = listview.page.page_form && listview.page.page_form[0];
+		if (!form) return;
+		// pills: right after the search box (alantech_branding listSearch.js), or first
+		let $pills = $(form).children(".alt-emp-pills");
+		if (!$pills.length) {
+			$pills = $(`<div class="alt-emp-pills">${PILLS.map((p) => `
+				<button type="button" class="alt-emp-pill" data-field="${p.field}">
+					<span class="alt-emp-pill__text"></span>${icon("chevron", 14)}</button>`).join("")}</div>`);
+			$pills.on("click", ".alt-emp-pill", function (e) {
+				e.stopPropagation();
+				const pill = PILLS.find((p) => p.field === this.dataset.field);
+				open_pill(listview, pill, this);
+			});
+		}
+		const search = form.querySelector(":scope > .at-list-search");
+		if (search && search.nextElementSibling !== $pills[0]) search.after($pills[0]);
+		else if (!search && form.firstElementChild !== $pills[0]) form.prepend($pills[0]);
+		$pills.find(".alt-emp-pill").each(function () {
+			const pill = PILLS.find((p) => p.field === this.dataset.field);
+			const value = filter_value(listview, pill.field);
+			$(this).toggleClass("is-set", !!value)
+				.find(".alt-emp-pill__text").text(`${pill.label}: ${value ? __(value) : __("All")}`);
+		});
+
+		// Frappe's Filter button = the advanced filter popup; its count badge stays Frappe's
+		const $label = listview.filter_area?.filter_button?.find(".es-button__label");
+		if ($label && $label.length && $label.text() !== __("Advanced Filter")) $label.text(__("Advanced Filter"));
+
+		// Columns ▾ and List / Grid, inside the filter section, after Advanced Filter (one row at any width)
+		const section = form.querySelector(":scope > .filter-section");
+		let $tools = $(form).find(".alt-emp-tools").first();
+		if (!$tools.length) {
+			$tools = $(`<div class="alt-emp-tools">
+				<button type="button" class="alt-emp-tool alt-emp-columns">${icon("columns", 16)}
+					<span>${__("Columns")}</span>${icon("chevron", 14)}</button>
+				<div class="alt-emp-views" role="group" aria-label="${__("View")}">
+					<button type="button" class="alt-emp-view" data-view="List" title="${__("List View")}" aria-pressed="false">${icon("list", 16)}</button>
+					<button type="button" class="alt-emp-view" data-view="Image" title="${__("Grid View")}" aria-pressed="false">${icon("grid", 16)}</button>
+				</div></div>`);
+			$tools.on("click", ".alt-emp-columns", function (e) {
+				e.stopPropagation();
+				open_columns(listview, this);
+			});
+			$tools.on("click", ".alt-emp-view", function () {
+				const view = this.dataset.view;
+				if (view !== (listview.view_name || "List")) frappe.set_route("List", DT, view);
+			});
+		}
+		// highlight the view on screen (the toolbar is shared by List and Image views)
+		const current = listview.view_name === "Image" ? "Image" : "List";
+		$tools.find(".alt-emp-view").each(function () {
+			const on = this.dataset.view === current;
+			this.classList.toggle("is-active", on);
+			this.setAttribute("aria-pressed", on ? "true" : "false");
+		});
+		const host = section || form;
+		if (host.lastElementChild !== $tools[0]) host.append($tools[0]);
+	}
+
+	// small dropdown under a toolbar button: options (with a search box for long lists), or checkboxes
+	function open_menu(anchor, build) {
+		const was_open = anchor.classList.contains("is-open");
+		close_menus();
+		if (was_open) return;
+		anchor.classList.add("is-open");
+		const menu = document.createElement("div");
+		menu.className = "alt-emp-pick";
+		menu.addEventListener("click", (e) => e.stopPropagation());
+		document.body.appendChild(menu);
+		build(menu);
+		const r = anchor.getBoundingClientRect();
+		const w = menu.offsetWidth;
+		menu.style.top = `${r.bottom + 6}px`;
+		menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+		const search = menu.querySelector("input[type=search]");
+		if (search) search.focus();
+	}
+	function close_menus() {
+		document.querySelectorAll(".alt-emp-pick").forEach((m) => m.remove());
+		document.querySelectorAll(".alt-emp-pill.is-open, .alt-emp-columns.is-open").forEach((b) => b.classList.remove("is-open"));
+	}
+	$(document).on("click.alt_emp_menu_pick keydown.alt_emp_menu_pick", (e) => {
+		if (e.type === "keydown" && e.key !== "Escape") return;
+		close_menus();
+	});
+	frappe.router?.on?.("change", close_menus);
+	window.addEventListener("resize", close_menus);
+
+	function open_pill(listview, pill, anchor) {
+		open_menu(anchor, (menu) => {
+			const current = filter_value(listview, pill.field);
+			menu.innerHTML = `${pill.search ? `<div class="alt-emp-pick__search">${icon("search", 14)}
+				<input type="search" placeholder="${__("Search {0}", [__(pill.label)])}"></div>` : ""}
+				<div class="alt-emp-pick__list"><div class="alt-emp-pick__empty">${__("Loading...")}</div></div>`;
+			const list = menu.querySelector(".alt-emp-pick__list");
+			const pick = (value) => {
+				close_menus();
+				set_filter(listview, pill.field, value);
+			};
+			load_options(pill).then((options) => {
+				const render = (text) => {
+					const q = (text || "").toLowerCase();
+					const rows = [["", __("All")], ...options.filter((o) => !q || o.toLowerCase().includes(q)).map((o) => [o, __(o)])];
+					list.innerHTML = rows.map(([value, label]) => `<button type="button" class="alt-emp-pick__item${value === current ? " is-active" : ""}"
+						data-value="${esc(value)}">${esc(label)}</button>`).join("") ||
+						`<div class="alt-emp-pick__empty">${__("No match")}</div>`;
+				};
+				render("");
+				list.addEventListener("click", (e) => {
+					const item = e.target.closest(".alt-emp-pick__item");
+					if (item) pick(item.dataset.value);
+				});
+				const input = menu.querySelector("input[type=search]");
+				if (input) {
+					input.addEventListener("input", () => render(input.value));
+					input.addEventListener("keydown", (e) => {
+						if (e.key === "Enter") {
+							const first = list.querySelector(".alt-emp-pick__item:not([data-value=''])");
+							if (first) pick(first.dataset.value);
+						}
+					});
+				}
+			});
+		});
+	}
+
+	function open_columns(listview, anchor) {
+		open_menu(anchor, (menu) => {
+			menu.classList.add("alt-emp-pick--columns");
+			menu.innerHTML = `<div class="alt-emp-pick__title">${__("Show columns")}</div>` +
+				COLUMNS.filter((c) => !c.fixed).map((c) => `<label class="alt-emp-pick__check">
+					<input type="checkbox" data-key="${c.key}" ${shown(c) ? "checked" : ""}> ${esc(c.label)}</label>`).join("");
+			menu.addEventListener("change", async (e) => {
+				const key = e.target.dataset.key;
+				if (!key) return;
+				const p = prefs();
+				p[key] = e.target.checked;
+				localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+				await listview.setup_columns();
+				listview.refresh(true);
+			});
+		});
+	}
+
 	function add_style() {
 		if (document.getElementById("alt-emp-list-style")) return;
 		$(`<style id="alt-emp-list-style">
-			.alt-emp-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 12px}
+			/* KPI cards */
+			.alt-emp-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0 0 14px}
 			@media (max-width:991px){.alt-emp-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-			.alt-emp-card{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;text-align:left;
-				padding:14px 16px;border:1px solid var(--border-color);border-radius:12px;background:var(--card-bg, var(--fg-color));cursor:pointer}
-			.alt-emp-card:hover{border-color:var(--gray-400)}
-			.alt-emp-card.is-selected{border:2px solid var(--text-color);padding:13px 15px}
+			.alt-emp-card{--tone:var(--gray-600,#475569);--tone-bg:var(--gray-100,#f1f5f9);--tone-tint:var(--fg-color,#fff);
+				display:flex;justify-content:space-between;align-items:flex-start;gap:8px;text-align:left;
+				padding:14px 16px;border:1px solid var(--border-color,#e2e8f0);border-radius:12px;
+				background:var(--card-bg,var(--fg-color,#fff));cursor:pointer;box-shadow:none;
+				transition:border-color .15s,background-color .15s}
+			.alt-emp-card:hover{border-color:color-mix(in srgb,var(--tone) 45%,var(--border-color,#e2e8f0))}
+			.alt-emp-card.is-selected{border-color:var(--tone);background:var(--tone-tint);
+				box-shadow:0 0 0 1px var(--tone) inset}
+			.alt-tone-green{--tone:#10b981;--tone-bg:#ecfdf5;--tone-tint:#f0fdf4}
+			.alt-tone-amber{--tone:#f59e0b;--tone-bg:#fffbeb;--tone-tint:#fffbeb}
+			.alt-tone-blue{--tone:#3b82f6;--tone-bg:#eff6ff;--tone-tint:#f5f9ff}
+			.alt-tone-rose{--tone:#f43f5e;--tone-bg:#fff1f2;--tone-tint:#fff5f6}
+			.alt-tone-neutral.is-selected{--tone:#64748b;--tone-tint:#f8fafc}
+			[data-theme="dark"] .alt-emp-card{--tone-tint:color-mix(in srgb,var(--tone) 10%,var(--fg-color));
+				--tone-bg:color-mix(in srgb,var(--tone) 18%,transparent)}
 			.alt-emp-card-label{font-size:12px;color:var(--text-muted)}
-			.alt-emp-card-count{font-size:22px;font-weight:700;color:var(--heading-color, var(--text-color));line-height:1.3}
+			.alt-emp-card-count{font-size:22px;font-weight:700;color:var(--heading-color,var(--text-color));line-height:1.3}
 			.alt-emp-card-sub{font-size:11px;color:var(--text-light);min-height:14px}
-			.alt-emp-card-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;flex:none}
-			.alt-tone-neutral .alt-emp-card-icon{background:var(--gray-100);color:var(--gray-700)}
-			.alt-tone-orange .alt-emp-card-icon{background:var(--orange-50, #fff7ed);color:var(--orange-500, #f97316)}
-			.alt-tone-red .alt-emp-card-icon{background:var(--red-50, #fef2f2);color:var(--red-500, #ef4444)}
-			.alt-tone-blue .alt-emp-card-icon{background:var(--blue-50, #eff6ff);color:var(--blue-500, #3b82f6)}
-			.alt-tone-green .alt-emp-card-icon{background:var(--green-50, #f0fdf4);color:var(--green-600, #16a34a)}
+			.alt-emp-card-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;
+				border-radius:10px;flex:none;background:var(--tone-bg);color:var(--tone)}
+
+			/* table toolbar: search | pills ... Advanced Filter | Columns | List / Grid */
+			.list-page-form .alt-emp-pills{display:flex;align-items:center;gap:8px;flex:none;margin-right:auto}
+			html body .page-container .list-page-form:has(.alt-emp-pills){gap:8px;flex-wrap:wrap !important;align-items:center;
+				max-width:100%;row-gap:10px}
+			html body .page-container .list-page-form:has(.alt-emp-pills) > .at-list-search{flex:0 1 230px;min-width:160px;width:auto;max-width:230px}
+			html body .page-container .list-page-form:has(.alt-emp-pills) > .filter-section{margin-left:auto;flex:none}
+			html body .page-container .list-page-form .filter-section:has(.alt-emp-tools){gap:8px;align-items:center}
+			html body .page-container .list-page-form:has(.alt-emp-pills){align-content:flex-start}
+			@media (max-width:1199.98px){
+				html body .page-container .list-page-form:has(.alt-emp-pills) > .at-list-search{order:-1;flex:1 1 100%;max-width:none;min-height:36px}
+				html body .page-container .list-page-form:has(.alt-emp-pills) > .at-list-search .at-list-search__input{height:36px !important}
+				html body .page-container .list-page-form:has(.alt-emp-pills) > .alt-emp-pills{order:1;flex:1 1 100%;flex-wrap:wrap}
+
+			}
+			.alt-emp-pill__text{max-width:170px;overflow:hidden;text-overflow:ellipsis}
+			.alt-emp-pill,.alt-emp-tool{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 10px;
+				border:1px solid var(--border-color,#e2e8f0);border-radius:8px;background:var(--control-bg,var(--fg-color,#fff));
+				color:var(--text-color);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
+			.alt-emp-pill:hover,.alt-emp-tool:hover,.alt-emp-pill.is-open,.alt-emp-tool.is-open{border-color:var(--gray-400,#94a3b8)}
+			.alt-emp-pill.is-set{border-color:#10b981;background:#f0fdf4;color:#047857}
+			[data-theme="dark"] .alt-emp-pill.is-set{background:color-mix(in srgb,#10b981 14%,transparent);color:#6ee7b7}
+			.alt-emp-pill svg,.alt-emp-tool svg{flex:none;opacity:.7}
+			.alt-emp-tools{display:flex;align-items:center;gap:8px}
+			.alt-emp-views{display:inline-flex;border:1px solid var(--border-color,#e2e8f0);border-radius:8px;overflow:hidden}
+			.alt-emp-view{display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;border:0;
+				background:var(--control-bg,var(--fg-color,#fff));color:var(--text-muted);cursor:pointer}
+			.alt-emp-view + .alt-emp-view{border-left:1px solid var(--border-color,#e2e8f0)}
+			.alt-emp-view.is-active{background:var(--gray-100,#f1f5f9);color:var(--text-color)}
+			.alt-emp-pick{position:fixed;z-index:1060;min-width:200px;max-width:320px;padding:4px;
+				background:var(--fg-color,#fff);border:1px solid var(--border-color,#e2e8f0);border-radius:10px;
+				box-shadow:0 8px 24px rgba(15,23,42,.12)}
+			.alt-emp-pick__search{display:flex;align-items:center;gap:6px;margin:2px 2px 4px;padding:0 8px;
+				border:1px solid var(--border-color,#e2e8f0);border-radius:7px;color:var(--text-muted)}
+			.alt-emp-pick__search input{flex:1;min-width:0;height:30px;border:0;outline:0;background:transparent;
+				color:var(--text-color);font-size:13px}
+			.alt-emp-pick__list{max-height:280px;overflow-y:auto}
+			.alt-emp-pick__item{display:block;width:100%;padding:7px 10px;border:0;border-radius:6px;background:transparent;
+				color:var(--text-color);font-size:13px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+			.alt-emp-pick__item:hover,.alt-emp-pick__item.is-active{background:var(--gray-100,#f1f5f9)}
+			.alt-emp-pick__item.is-active{font-weight:600}
+			.alt-emp-pick__empty{padding:8px 10px;color:var(--text-muted);font-size:12px}
+			.alt-emp-pick__title{padding:6px 10px 4px;color:var(--text-muted);font-size:11px;font-weight:600;
+				text-transform:uppercase;letter-spacing:.04em}
+			.alt-emp-pick__check{display:flex;align-items:center;gap:8px;margin:0;padding:7px 10px;border-radius:6px;
+				font-size:13px;font-weight:400;color:var(--text-color);cursor:pointer}
+			.alt-emp-pick__check:hover{background:var(--gray-100,#f1f5f9)}
+
+			/* cells */
+			.alt-dash{color:var(--text-light,#94a3b8)}
+			.alt-two{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+			.alt-two__main{font-weight:600;color:var(--text-color)}
+			.alt-two__sub{font-size:12px;color:var(--text-muted)}
+			.alt-grade{color:var(--text-color)}
+			.alt-rt{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+			.alt-rt__av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;
+				border-radius:50%;font-size:10.5px;font-weight:600}
+			.frappe-list .list-row-col:is([data-fieldname="designation"],[data-fieldname="branch"]){overflow:hidden}
+			.alt-av-0{background:#e0f2fe;color:#0369a1}.alt-av-1{background:#dcfce7;color:#15803d}
+			.alt-av-2{background:#fef3c7;color:#b45309}.alt-av-3{background:#fce7f3;color:#be185d}
+			.alt-av-4{background:#ede9fe;color:#6d28d9}.alt-av-5{background:#e0e7ff;color:#4338ca}
+			[data-theme="dark"] [class*="alt-av-"]{filter:saturate(.8) brightness(.9)}
+			html body .page-container .frappe-list .at-subj__avatar[class*="alt-av-"]{font-size:12px;font-weight:600}
+			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-0{background:#e0f2fe !important;color:#0369a1 !important}
+			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-1{background:#dcfce7 !important;color:#15803d !important}
+			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-2{background:#fef3c7 !important;color:#b45309 !important}
+			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-3{background:#fce7f3 !important;color:#be185d !important}
+			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-4{background:#ede9fe !important;color:#6d28d9 !important}
+			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-5{background:#e0e7ff !important;color:#4338ca !important}
+			html body .page-container .frappe-list .alt-emp-dots{border:0 !important;background:transparent !important;
+				box-shadow:none !important;color:var(--text-muted) !important;font-size:18px;line-height:1;letter-spacing:1px}
+			html body .page-container .frappe-list .alt-emp-dots:hover{background:var(--gray-100,#f1f5f9) !important;
+				color:var(--text-color) !important}
+
 			.alt-uni-chip{display:inline-block;max-width:100%;padding:3px 9px;border-radius:8px;border:1px solid;font-size:11px;
 				line-height:1.35;cursor:pointer;overflow:hidden;vertical-align:middle}
 			.alt-uni-line{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
