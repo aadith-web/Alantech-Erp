@@ -351,6 +351,7 @@ fixtures = [
             "Employee-employee_number-label",
             "Customer-territory-default",
             "Lead-territory-default",
+            "Lead-middle_name-hidden",
         ]],
         ["name", "like", "Employee-%-in_standard_filter"],
     ]},
