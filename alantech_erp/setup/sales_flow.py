@@ -340,6 +340,7 @@ def execute():
 
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	_hide_unused_fields()
+	_lead_phone_fields()
 	_set_customer_stages()
 	_set_customer_tax_types()
 	_customer_form_rules()
@@ -465,6 +466,16 @@ def _hide_unused_fields():
 		df = meta.get_field(field)
 		if df and not df.hidden and not df.reqd:
 			make_property_setter("Quotation", field, "hidden", 1, "Check", validate_fields_for_doctype=False)
+
+
+def _lead_phone_fields():
+	"""Lead Mobile No and WhatsApp: Phone fields with a country code picker, as the Employee's Mobile;
+	the number is checked on save (sales/lead.py validate)."""
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	for field in ("mobile_no", "whatsapp_no"):
+		make_property_setter("Lead", field, "fieldtype", "Phone", "Select", validate_fields_for_doctype=False)
+		make_property_setter("Lead", field, "options", "", "Text", validate_fields_for_doctype=False)
 
 
 def _set_customer_stages():

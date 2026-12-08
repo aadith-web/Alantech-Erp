@@ -112,46 +112,9 @@ const ALT_HR_ONLY_SECTIONS = [
 	"alt_notice_period_tab",
 ];
 
-// Salutation picked inside the First Name box (a dropdown before the name), not as its own field.
-// The value is still saved in the standard salutation field, which stays hidden.
-const ALT_SALUTATION_ORDER = ["Mr", "Mrs", "Ms", "Miss", "Dr", "Prof", "Mx", "Master", "Madam"];
-let alt_salutations = null;
-
+// Salutation picked inside the First Name box: shared with the Lead form (salutation_first_name.js)
 function alt_salutation_in_first_name(frm) {
-	frm.toggle_display("salutation", false);
-	const field = frm.fields_dict.first_name;
-	if (!field || !field.$input) return;
-
-	if (!alt_salutations) {
-		frappe.db.get_list("Salutation", { pluck: "name", limit: 0 }).then((names) => {
-			const rank = (n) => {
-				const i = ALT_SALUTATION_ORDER.indexOf(n);
-				return i === -1 ? ALT_SALUTATION_ORDER.length : i;
-			};
-			alt_salutations = (names || []).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-			alt_salutation_in_first_name(frm);
-		});
-		return;
-	}
-
-	const $container = field.$input.parent();
-	let $select = $container.find("select.alt-salutation");
-	if (!$select.length) {
-		$container.css({ display: "flex", gap: "var(--margin-xs, 4px)" });
-		$select = $(`<select class="form-control alt-salutation" aria-label="${__("Salutation")}"
-			style="width: auto; min-width: 84px; flex: 0 0 auto;"></select>`).prependTo($container);
-		field.$input.css("flex", "1 1 auto");
-		$select.on("change", () => frm.set_value("salutation", $select.val() || ""));
-	}
-
-	const current = frm.doc.salutation || "";
-	const options = [...alt_salutations];
-	if (current && !options.includes(current)) options.push(current);
-	$select.empty().append(`<option value="">${__("-None-")}</option>`);
-	options.forEach((name) => $select.append($("<option>").val(name).text(__(name))));
-	$select.val(current);
-
-	$select.prop("disabled", !frm.get_perm(0, "write") || !!field.df.read_only);
+	alantech.salutation_in_first_name(frm);
 }
 
 // Job Description (Text Editor), Family Background and Health Details (Small Text) grow with
@@ -695,7 +658,17 @@ const alt_inline_mandatory = {
 	// Opening or reloading a saved employee marks its empty mandatory fields right away (a new
 	// one is not marked until Save: nothing is mandatory while it is being created).
 	on_load(frm) {
-		if (frm.is_new()) return;
+		// Frappe reuses the form's fields for New Employee: drop the marks the employee opened
+		// before left behind, so the new form starts clean. Frappe's own red "missing" mark too:
+		// it never sets one while a form loads, so on a new form any is left over.
+		if (frm.is_new()) {
+			this.clear(frm);
+			// all three: Frappe's set_invalid puts has-error back while has-error-mandatory is set
+			$(frm.wrapper)
+				.find(".frappe-control:is(.has-error, .has-error-mandatory, .has-error-invalid)")
+				.removeClass("has-error has-error-mandatory has-error-invalid");
+			return;
+		}
 		// after the other refresh scripts have set which fields are mandatory
 		setTimeout(() => {
 			if (frm.is_new() || frm.doc.name !== cur_frm?.doc?.name) return;
@@ -990,16 +963,33 @@ function alt_format_aadhaar(value) {
 	return digits.replace(/(\d{4})(?=\d)/g, "$1 ");
 }
 
-frappe.ui.form.on("Employee", {
-	refresh(frm) {
-		const $input = frm.get_field("alt_aadhaar_number")?.$input;
-		if (!$input || $input.data("alt-aadhaar")) return;
-		$input.data("alt-aadhaar", true);
+// Emirates ID Number hyphenated while typing ("784-1990-1234567-6"), the way it is stored on the
+// Employee and the Emirates ID documents (employee_nationality.format_emirates_id); digits only
+// or with hyphens are both accepted (ClickUp 14yr2e5945a).
+function alt_format_emirates_id(value) {
+	const digits = (value || "").replace(/\D/g, "").slice(0, 15);
+	return [digits.slice(0, 3), digits.slice(3, 7), digits.slice(7, 14), digits.slice(14)].filter(Boolean).join("-");
+}
+
+// fieldname -> [formatter, number of digits]
+const ALT_ID_FORMATS = {
+	alt_aadhaar_number: [alt_format_aadhaar, 12],
+	alt_emirates_id: [alt_format_emirates_id, 15],
+};
+
+// Formats the number in the input box while typing, keeping the cursor after the same digit.
+// Aadhaar shows for India and Emirates ID for the UAE only (depends_on, employee_nationality.py),
+// so Frappe may build the input only once Nationality shows the field: bound on refresh and again
+// on a Nationality change.
+function alt_bind_id_inputs(frm) {
+	Object.entries(ALT_ID_FORMATS).forEach(([fieldname, [format]]) => {
+		const $input = frm.get_field(fieldname)?.$input;
+		if (!$input || $input.data("alt-id-format")) return;
+		$input.data("alt-id-format", true);
 		$input.attr("inputmode", "numeric");
 		$input.on("input", function () {
-			const formatted = alt_format_aadhaar(this.value);
+			const formatted = format(this.value);
 			if (this.value === formatted) return;
-			// keep the cursor after the same number of digits
 			const digits_before = this.value.slice(0, this.selectionStart).replace(/\D/g, "").length;
 			this.value = formatted;
 			let pos = 0;
@@ -1008,14 +998,25 @@ frappe.ui.form.on("Employee", {
 			}
 			this.setSelectionRange(pos, pos);
 		});
-	},
-	alt_aadhaar_number(frm) {
-		const value = frm.doc.alt_aadhaar_number || "";
-		const formatted = alt_format_aadhaar(value);
-		if (value && /^\d{12}$/.test(value.replace(/\D/g, "")) && formatted !== value) {
-			frm.set_value("alt_aadhaar_number", formatted);
-		}
-	},
+	});
+}
+
+// a value set by a script or pasted in full: stored the formatted way
+function alt_format_id_value(frm, fieldname) {
+	const [format, length] = ALT_ID_FORMATS[fieldname];
+	const value = frm.doc[fieldname] || "";
+	const formatted = format(value);
+	if (value && value.replace(/\D/g, "").length === length && /^[\d\s\-./]+$/.test(value) && formatted !== value) {
+		frm.set_value(fieldname, formatted);
+	}
+}
+
+frappe.ui.form.on("Employee", {
+	refresh: (frm) => alt_bind_id_inputs(frm),
+	// after Frappe has shown the field of the new Nationality
+	alt_nationality: (frm) => setTimeout(() => alt_bind_id_inputs(frm), 0),
+	alt_aadhaar_number: (frm) => alt_format_id_value(frm, "alt_aadhaar_number"),
+	alt_emirates_id: (frm) => alt_format_id_value(frm, "alt_emirates_id"),
 });
 
 // Notice Period tab (ClickUp 14yr2e57r71): the employee's Employee Notice Period, created with the

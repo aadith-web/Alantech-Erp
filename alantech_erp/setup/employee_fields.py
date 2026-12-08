@@ -108,8 +108,10 @@ def execute():
     make_property_setter("Employee", "cell_number", "options", "", "Text", validate_fields_for_doctype=False)
     merge_details_and_personal_tabs()
     # Status is not edited on the form: Active on create, then the list row actions and the Exit
-    # rule set it (setup/employee_exit.py)
+    # rule set it (setup/employee_exit.py). Not shown on the form either: the form header's
+    # indicator and the Employee list show it.
     make_property_setter("Employee", "status", "read_only", "1", "Check", validate_fields_for_doctype=False)
+    make_property_setter("Employee", "status", "hidden", "1", "Check", validate_fields_for_doctype=False)
 
 
 def merge_details_and_personal_tabs():
@@ -132,16 +134,25 @@ def merge_details_and_personal_tabs():
 def move_date_of_joining_to_joining_section():
     """Date of Joining shown on the Employment tab, first in the Joining section, not on Personal.
     Standard fields are ordered by the field_order property setter (made by hrms.setup)."""
+    _move_after("date_of_joining", "employment_details")
+    # Personal Details, first row: Marital Status | Father Name | Blood Group. Father Name
+    # (alt_father_name) is a custom field inserted after Marital Status, so Blood Group goes
+    # straight after Marital Status in the standard order and lands after Father Name.
+    _move_after("blood_group", "marital_status")
+
+
+def _move_after(fieldname, after):
+    """Standard field `fieldname` straight after `after` in the Employee field_order property setter."""
     name = frappe.db.get_value("Property Setter", {"doc_type": "Employee", "property": "field_order"})
     if not name:
         return
     order = frappe.parse_json(frappe.db.get_value("Property Setter", name, "value"))
-    if "date_of_joining" not in order or "employment_details" not in order:
+    if fieldname not in order or after not in order:
         return
-    if order.index("date_of_joining") == order.index("employment_details") + 1:
+    if order.index(fieldname) == order.index(after) + 1:
         return
-    order.remove("date_of_joining")
-    order.insert(order.index("employment_details") + 1, "date_of_joining")
+    order.remove(fieldname)
+    order.insert(order.index(after) + 1, fieldname)
     frappe.db.set_value("Property Setter", name, "value", frappe.as_json(order))
     frappe.clear_cache(doctype="Employee")
     # fill_user_employee_numbers() is not run here: Role Profile jobs started by this migrate

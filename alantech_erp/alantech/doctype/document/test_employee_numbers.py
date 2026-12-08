@@ -27,6 +27,9 @@ OTHER_TYPE = "_Test Num Other"
 AADHAAR, AADHAAR_SHOWN = "234567890124", "2345 6789 0124"
 AADHAAR_2, AADHAAR_2_SHOWN = "234500000012", "2345 0000 0012"
 PAN, PAN_2 = "ABCPE1234F", "ABCPE5678G"
+EMIRATES_TYPE = "_Test Num Emirates ID"
+EMIRATES_ID, EMIRATES_ID_SHOWN = "784199012345676", "784-1990-1234567-6"
+EMIRATES_ID_2, EMIRATES_ID_2_SHOWN = "784198512345673", "784-1985-1234567-3"
 
 
 class IntegrationTestEmployeeNumbers(IntegrationTestCase):
@@ -36,6 +39,7 @@ class IntegrationTestEmployeeNumbers(IntegrationTestCase):
 		make_type(AADHAAR_TYPE, number_format="Aadhaar")
 		make_type(PAN_TYPE, number_format="PAN")
 		make_type(OTHER_TYPE)
+		make_type(EMIRATES_TYPE, number_format="Emirates ID")
 		self.file_url = frappe.get_doc(
 			{"doctype": "File", "file_name": "_test_num.pdf", "content": pdf_bytes(), "is_private": 1}
 		).insert(ignore_permissions=True).file_url
@@ -173,3 +177,24 @@ class IntegrationTestEmployeeNumbers(IntegrationTestCase):
 		self.assertIn("check digit does not match", str(raised.exception))
 		with self.assertRaises(InvalidIdentityNumberError):
 			self.set_employee(pan_number="ABCDE1234F")  # D is not a PAN holder type
+
+
+	# --- Emirates ID (ClickUp 14yr2e5945a) ---------------------------------------
+	def test_emirates_id_both_ways(self):
+		self.set_employee(alt_emirates_id=EMIRATES_ID)
+		self.assertEqual(self.employee_value("alt_emirates_id"), EMIRATES_ID_SHOWN)
+		self.assertEqual(get_employee_number(self.employee, EMIRATES_TYPE), EMIRATES_ID_SHOWN)
+		doc = self.upload(EMIRATES_TYPE)  # blank number filled from the Employee
+		self.assertEqual(doc.card_number, EMIRATES_ID_SHOWN)
+		# Employee changed -> document follows
+		self.set_employee(alt_emirates_id=EMIRATES_ID_2_SHOWN)
+		self.assertEqual(frappe.db.get_value("Document", doc.name, "card_number"), EMIRATES_ID_2_SHOWN)
+
+	def test_approved_emirates_id_document_updates_employee(self):
+		self.upload(EMIRATES_TYPE, EMIRATES_ID)  # HR upload: approved at once
+		self.assertEqual(self.employee_value("alt_emirates_id"), EMIRATES_ID_SHOWN)
+
+	def test_document_with_another_employees_emirates_id_refused(self):
+		self.make_employee("Two", alt_emirates_id=EMIRATES_ID)
+		with self.assertRaises(frappe.DuplicateEntryError):
+			self.upload(EMIRATES_TYPE, EMIRATES_ID_SHOWN)

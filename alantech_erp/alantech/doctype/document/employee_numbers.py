@@ -2,7 +2,8 @@
 
 ClickUp: https://app.clickup.com/t/14yr2e57r7k (Aadhaar / PAN Number on Employee) with the
 Employee Documents (HR-F07). A document type is matched by its Number Format, not its name:
-Aadhaar -> Employee.alt_aadhaar_number, PAN -> Employee.pan_number.
+Aadhaar -> Employee.alt_aadhaar_number, PAN -> Employee.pan_number, Emirates ID ->
+Employee.alt_emirates_id (ClickUp https://app.clickup.com/t/14yr2e5945a).
 
 - New document: a blank number is filled from the Employee (the form fills it as soon as the
   Document Type is chosen, get_employee_number; the server again on save, fill_from_employee).
@@ -21,7 +22,7 @@ from frappe import _
 
 from alantech_erp.alantech.doctype.document.document_number import get_rules, number_key
 
-EMPLOYEE_FIELDS = {"Aadhaar": "alt_aadhaar_number", "PAN": "pan_number"}
+EMPLOYEE_FIELDS = {"Aadhaar": "alt_aadhaar_number", "PAN": "pan_number", "Emirates ID": "alt_emirates_id"}
 REJECTED = "Rejected"
 APPROVED = "Approved"
 
@@ -39,10 +40,11 @@ def employee_value(number):
 
 
 def employee_display(field, value):
-	"""How the Employee stores it: Aadhaar in groups of four ("2345 6789 0124"), PAN as is."""
-	from alantech_erp.setup.employee_nationality import AADHAAR_FIELD, format_aadhaar
+	"""How the Employee stores it: Aadhaar in groups of four ("2345 6789 0124"), Emirates ID
+	hyphenated ("784-1990-1234567-6"), PAN as is."""
+	from alantech_erp.setup.employee_nationality import format_identity_number
 
-	return format_aadhaar(value) if field == AADHAAR_FIELD else value
+	return format_identity_number(field, value)
 
 
 @frappe.whitelist()

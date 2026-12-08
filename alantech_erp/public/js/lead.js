@@ -3,6 +3,8 @@
 // No Prospect flow either (alantech_erp/sales/prospect.py).
 frappe.ui.form.on("Lead", {
   refresh(frm) {
+    // Salutation inside the First Name box, as on the Employee form (salutation_first_name.js)
+    alantech.salutation_in_first_name(frm);
     if (frm.is_new()) return;
     // ERPNext adds its Create / Action buttons after this handler runs
     setTimeout(() => {
@@ -13,4 +15,43 @@ frappe.ui.form.on("Lead", {
     }, 0);
     // Calls, meetings, tasks, notes: Activity menu and panel from public/js/sales_activity.js (CRM C10)
   },
+  salutation(frm) {
+    alantech.salutation_in_first_name(frm);
+  },
+});
+
+// Mobile No and WhatsApp: country code picker + mobile number check as on the Employee form
+// (employee.js cell_number). The server checks again on save (alantech_erp/sales/lead.py).
+const ALT_LEAD_MOBILE_FIELDS = { mobile_no: "Mobile No", whatsapp_no: "WhatsApp" };
+const ALT_LEAD_MOBILE_HINT = __("Select the country code, then enter the number");
+
+function alt_lead_check_mobile(frm, fieldname) {
+  // The Phone field sets the typed digits first and adds the country code ("+91-...") right
+  // after: only the value with the code is checked (a number left without one fails on save)
+  const mobile = frm.doc[fieldname] || "";
+  const field = frm.fields_dict[fieldname];
+  if (!field) return;
+  const show = (error) => {
+    field.df.invalid = !!error;
+    field.set_invalid();
+    field.set_description(error ? `<span class="text-danger">${error}</span>` : ALT_LEAD_MOBILE_HINT);
+  };
+  if (!mobile.startsWith("+")) {
+    if (!mobile) show(null);
+    return;
+  }
+  frappe
+    .xcall("alantech_erp.setup.employee_validation.check_mobile_number", {
+      mobile,
+      label: ALT_LEAD_MOBILE_FIELDS[fieldname],
+    })
+    .then((error) => frm.doc[fieldname] === mobile && show(error));
+}
+
+frappe.ui.form.on("Lead", {
+  onload(frm) {
+    Object.keys(ALT_LEAD_MOBILE_FIELDS).forEach((f) => frm.set_df_property(f, "description", ALT_LEAD_MOBILE_HINT));
+  },
+  mobile_no: (frm) => alt_lead_check_mobile(frm, "mobile_no"),
+  whatsapp_no: (frm) => alt_lead_check_mobile(frm, "whatsapp_no"),
 });

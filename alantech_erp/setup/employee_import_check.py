@@ -52,6 +52,7 @@ HOOK_FIELDS = {
     "alantech_erp.setup.employee_validation.validate_mobile_number": ("cell_number",),
     "alantech_erp.setup.employee_validation.validate_minimum_age": ("date_of_birth", "date_of_joining"),
     "alantech_erp.setup.employee_nationality.validate_indian_ids": ("alt_aadhaar_number", "pan_number"),
+    "alantech_erp.setup.employee_nationality.validate_uae_ids": ("alt_emirates_id",),
 }
 
 # HRMS / ERPNext Employee controller checks, in the order Employee.validate runs them
