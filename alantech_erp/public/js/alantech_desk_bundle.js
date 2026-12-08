@@ -1385,6 +1385,44 @@ window.alt_actions_popup = function ($btn, items) {
   $btn.data("alt-open", true);
 };
 
+// Row "⋮" menu in the same design as the page "..." menu: Frappe v16's frappe.ui.Dropdown, an
+// .es-menu card with section headings, dividers and keyboard navigation (skinned in
+// alantech_branding's alantech_page_chrome.css). get_items() runs on every open and returns
+// [{ label, action, group?, icon?, theme? }]; items in a row with the same `group` form one
+// section under that heading, items without one form an unlabeled section.
+// On a Frappe without frappe.ui.Dropdown it falls back to alt_actions_popup above.
+window.alt_row_menu = function (btn, get_items) {
+  const $btn = $(btn);
+  if (frappe.ui && frappe.ui.Dropdown) {
+    new frappe.ui.Dropdown({
+      trigger: $btn,
+      align: "end",
+      empty_text: __("No actions"),
+      options: () => {
+        const sections = [];
+        (get_items() || []).forEach((i) => {
+          const group = i.group || "";
+          let s = sections[sections.length - 1];
+          if (!s || s.group !== group) {
+            s = { group, hide_label: !group, options: [] };
+            sections.push(s);
+          }
+          s.options.push({ label: i.label, icon: i.icon, theme: i.theme, onclick: () => i.action() });
+        });
+        return sections;
+      },
+    });
+    // a click on the row opens its form: keep the trigger's click out of it
+    $btn.on("click", (e) => e.stopPropagation());
+    return;
+  }
+  $btn.on("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.alt_actions_popup($btn, get_items());
+  });
+};
+
 $(document).on("click.alt_popup keydown.alt_popup scroll.alt_popup", (e) => {
   if (e.type === "keydown" && e.key !== "Escape") return;
   $(".alt-actions-popup").remove();
@@ -1422,13 +1460,10 @@ $(document).on("app_ready", () => {
 
       const $cell = $(`
 				<div class="list-row-col alt-emp-actions">
-					<button type="button" class="btn btn-xs btn-default alt-emp-dots">&#8942;</button>
+					<button type="button" class="btn btn-xs btn-default alt-emp-dots" aria-label="${__("Actions")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
 				</div>`);
 
-      $cell.on("click", ".alt-emp-dots", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        window.alt_actions_popup($(this), [
+      window.alt_row_menu($cell.find(".alt-emp-dots"), () => [
           { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
           ...(frappe.model.can_write(lv.doctype)
             ? [{
@@ -1442,8 +1477,7 @@ $(document).on("app_ready", () => {
               },
             }]
             : []),
-        ]);
-      });
+      ]);
 
       $cell.on("click", (e) => e.stopPropagation());
       $row.find(".level-left").first().append($cell);
@@ -1547,7 +1581,6 @@ $(document).on("app_ready", () => {
 	const is_new_form = () => {
 		const [view, doctype, name] = frappe.get_route() || [];
 		if (view !== "Form" || !doctype || !name) return false;
-		if (doctype === "Customer") return false; // Customer opens as a full page
 		const doc = locals[doctype]?.[name];
 		return doc ? !!doc.__islocal : String(name).startsWith("new-");
 	};
