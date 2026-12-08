@@ -5,9 +5,11 @@
 //   position changes. It is its own scroll container (the desk's html/body do not scroll), so
 //   frappe.utils.scroll_to (jump to a missing mandatory field...) scrolls the drawer.
 // * "Add <DocType>" from a list opens the drawer instead of Frappe's generic Quick Entry dialog.
-//   DocTypes with their own quick entry controller (e.g. Customer: GSTIN / address,
-//   customer_quick_entry.js) keep their dialog; quick entry from inside a form (Link "Create a new
-//   ...") is unchanged.
+//   DocTypes with their own quick entry controller keep their dialog, except those in DRAWER_FIRST
+//   (Customer: the full form takes Mobile No / Email ID, GSTIN on the Tax tab, and asks for the
+//   address after the first save, sales/customer.py). Quick entry from inside a form (Link "Create
+//   a new ...") is unchanged, so a Customer made from a Quotation still uses its dialog
+//   (customer_quick_entry.js).
 // * Close: click the dimmed area or press Esc, back to the page behind (or the DocType's list when the
 //   form was opened directly). After Save the record is no longer new: it shows as the full page.
 (() => {
@@ -89,9 +91,11 @@
 	// "Add <DocType>" from a list: drawer instead of the generic quick entry dialog
 	const QuickEntry = frappe.ui.form?.QuickEntryForm;
 	if (!QuickEntry) return;
+	const DRAWER_FIRST = ["Customer"];
 	const is_quick_entry = QuickEntry.prototype.is_quick_entry;
 	QuickEntry.prototype.is_quick_entry = function () {
-		const custom = frappe.ui.form[`${this.doctype.replace(/ /g, "")}QuickEntryForm`];
+		const custom =
+			!DRAWER_FIRST.includes(this.doctype) && frappe.ui.form[`${this.doctype.replace(/ /g, "")}QuickEntryForm`];
 		if (!this.force && !custom && (frappe.get_route() || [])[0] !== "Form") return false;
 		return is_quick_entry.call(this);
 	};

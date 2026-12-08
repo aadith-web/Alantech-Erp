@@ -5,13 +5,45 @@ so a later change to Email ID or Mobile No on the Lead never reached it. This co
 values to the primary rows of every Contact linked to the Lead. A Contact saved here then passes on
 to its customers (sales/customer_unique.py contact_on_update).
 
+Mobile No and WhatsApp are Phone fields with a country code picker (setup/sales_flow.py), checked
+like the Employee's Mobile: a mobile number of the chosen country, saved as +91-9876543210.
+
 Lead (doc_events)
+  validate   Mobile No / WhatsApp: country code and mobile number (new leads and changed numbers)
   on_update  Email ID / Mobile No / Phone changed -> the linked Contact's primary row
 """
 
 import frappe
 from erpnext.crm.doctype.lead.lead import Lead
+from frappe import _
 from frappe.utils import cstr
+
+# Phone fields checked as mobile numbers, with the label named in the message
+MOBILE_FIELDS = {"mobile_no": "Mobile No", "whatsapp_no": "WhatsApp"}
+
+
+def validate(doc, method=None):
+	"""Mobile No / WhatsApp: a mobile number of the selected country, as on the Employee.
+	New leads and changed numbers only: older numbers saved without a country code stay until edited."""
+	from alantech_erp.setup.employee_validation import (
+		check_mobile_number,
+		format_mobile_number,
+		import_mobile_error,
+		restore_plus_sign,
+	)
+
+	for field, label in MOBILE_FIELDS.items():
+		value = doc.get(field)
+		if not value or not (doc.is_new() or doc.has_value_changed(field)):
+			continue
+		error = None
+		if frappe.flags.in_import:
+			value = restore_plus_sign(value)  # "+" dropped by the spreadsheet
+			error = import_mobile_error(value)
+		error = error or check_mobile_number(value, label)
+		if error:
+			frappe.throw(error, frappe.InvalidPhoneNumberError, title=_("Invalid {0}").format(_(label)))
+		doc.set(field, format_mobile_number(value))
 
 
 class AlantechLead(Lead):

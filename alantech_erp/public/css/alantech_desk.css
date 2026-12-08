@@ -423,6 +423,37 @@ html[data-theme="dark"] input[type="checkbox"]:checked {
 	}
 }
 
+/* Employee > Address: two equal columns instead of the grid above. The doctype's own columns
+   are kept: Current Address with "Current Address Is" under it, beside Permanent Address with
+   "Permanent Address Is" under it. One column on phones, like the grid. */
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control),
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) > form {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) {
+	/* Bootstrap's col-sm-6: the grid cell sets the width, the section body the gutter */
+	flex: none;
+	width: auto;
+	max-width: none;
+	padding: 0;
+}
+/* "Current Address Is" / "Permanent Address Is" above their address */
+.std-form-layout .form-section[data-fieldname="address_section"] .frappe-control:is(
+	[data-fieldname="current_accommodation_type"], [data-fieldname="permanent_accommodation_type"]
+) {
+	order: -1;
+}
+@media (max-width: 767px) {
+	.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 /* ---- Form drawer: new records (public/js/form_drawer.js) ----------------------------------------
    The new-record form page is a fixed panel on the right with its own scroll (the desk's html / body do
    not scroll); the page it was opened from stays behind, frozen and dimmed. */

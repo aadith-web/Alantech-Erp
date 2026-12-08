@@ -82,7 +82,7 @@ def get_offer_context(offer):
 		"offer": offer,
 		"single_page": offer.offer_format == SINGLE_PAGE,
 		"offer_no": offer.offer_no or offer.name,
-		"date": formatdate(offer.offer_date, "MMMM d, yyyy") if offer.offer_date else "",
+		"date": formatdate(offer.offer_date) if offer.offer_date else "",  # site date format (dd/mm/yyyy)
 		"valid_till": formatdate(offer.valid_till) if offer.valid_till else "",
 		"customer": offer.customer_name or "",
 		"project_name": mark_text(offer.project_name),

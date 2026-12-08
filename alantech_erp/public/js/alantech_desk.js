@@ -29,12 +29,9 @@
 	}
 
 	function build_hero() {
-		const date = new Date().toLocaleDateString(frappe.boot?.lang || undefined, {
-			weekday: "long",
-			day: "numeric",
-			month: "long",
-			year: "numeric",
-		});
+		// "Tuesday, 08/12/2026": the weekday, then the date in the site's date format
+		const weekday = new Date().toLocaleDateString(frappe.boot?.lang || undefined, { weekday: "long" });
+		const date = `${weekday}, ${frappe.datetime.str_to_user(frappe.datetime.get_today())}`;
 		const esc = frappe.utils.escape_html;
 		return $(`
 			<section class="${HERO_CLASS}" aria-label="${esc(__("Welcome"))}">

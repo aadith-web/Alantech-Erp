@@ -507,6 +507,8 @@ doc_events = {
             "alantech_erp.setup.employee_nationality.validate_nationality",
             # Nationality India: Aadhaar + PAN mandatory; formats (ClickUp 14yr2e57r7k)
             "alantech_erp.setup.employee_nationality.validate_indian_ids",
+            # Nationality UAE: Emirates ID mandatory; format, unique (ClickUp 14yr2e5945a)
+            "alantech_erp.setup.employee_nationality.validate_uae_ids",
             # UAN, ESIC, IFSC, MICR, PF, bank A/C, IBAN, names: formats (setup/employee_bank_details.py)
             "alantech_erp.setup.employee_bank_details.validate_bank_details",
             # Offer Date <= Date of Joining < Confirmation Date = Joining + Probation Period
@@ -637,6 +639,8 @@ doc_events = {
     },
     # Email ID / Mobile No / Phone edited on a Lead go to its Contact (ERPNext only sets them on insert)
     "Lead": {
+        # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
+        "validate": "alantech_erp.sales.lead.validate",
         "on_update": "alantech_erp.sales.lead.on_update",
     },
     # Local customer: billing address in India; Overseas: outside India

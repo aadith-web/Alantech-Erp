@@ -212,19 +212,21 @@ def import_mobile_error(mobile):
 
 
 @frappe.whitelist()
-def check_mobile_number(mobile):
-    """The reason the mobile number is not valid for its country code, or None if it is."""
+def check_mobile_number(mobile, label=None):
+    """The reason the mobile number is not valid for its country code, or None if it is.
+    `label`: the field named in the message (Mobile by default; the Lead form also checks WhatsApp)."""
     import phonenumbers
 
+    label = _(label) if label else _("Mobile")
     mobile = (mobile or "").strip()
     if not mobile:
         return None
     if not mobile.startswith("+"):
-        return _("Select the country code for Mobile {0}.").format(frappe.bold(mobile))
+        return _("Select the country code for {0} {1}.").format(label, frappe.bold(mobile))
     try:
         number = phonenumbers.parse(mobile)
     except phonenumbers.NumberParseException:
-        return _("Mobile {0} has no valid country code.").format(frappe.bold(mobile))
+        return _("{0} {1} has no valid country code.").format(label, frappe.bold(mobile))
 
     region = phonenumbers.region_code_for_number(number) or phonenumbers.region_code_for_country_code(number.country_code)
     number_type = phonenumbers.PhoneNumberType.to_string(phonenumbers.number_type(number))

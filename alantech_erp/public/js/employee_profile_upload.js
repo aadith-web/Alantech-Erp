@@ -76,13 +76,22 @@ function rowDocumentType(button) {
 		return roots;
 	}
 
+	// Longest label + some whitespace: longer text nodes are never one of the labels
+	const MAX_LABEL = Math.max(...HIDDEN_LABELS.map((label) => label.length)) + 40;
+
+	// Walks the text nodes, not every element's textContent: an outer div's textContent is the whole
+	// form, and Frappe's regex String.prototype.trim is quadratic on such text (seconds per pass).
 	function hideItems() {
 		scheduled = false;
 		if (!employeeFromPath()) return;
 		for (const root of allRoots(document, [])) {
-			for (const el of root.querySelectorAll("button, [role='menuitem'], a, li, div, span")) {
-				const text = (el.textContent || "").trim();
-				if (!HIDDEN_LABELS.includes(text)) continue;
+			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const value = node.nodeValue;
+				if (!value || value.length > MAX_LABEL) continue;
+				if (!HIDDEN_LABELS.includes(value.trim())) continue;
+				const el = node.parentElement;
+				if (!el) continue;
 				// hide the item itself, not the text node's wrapper that holds other rows
 				const item = el.closest("[role='menuitem'], button, a, li") || el;
 				if (item.style.display !== "none") item.style.display = "none";

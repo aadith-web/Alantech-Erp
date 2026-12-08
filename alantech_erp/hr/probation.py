@@ -53,13 +53,22 @@ def todo_description(employee):
 
 
 def already_reminded(employee):
-	"""A ToDo for this employee and this Confirmation Date exists (any status but Cancelled)."""
-	return bool(frappe.db.exists("ToDo", {
-		"reference_type": "Employee",
-		"reference_name": employee.name,
-		"description": ["like", f"{TODO_PREFIX} {formatdate(employee.get(CONFIRMATION))}%"],
-		"status": ["!=", "Cancelled"],
-	}))
+	"""A ToDo for this employee and this Confirmation Date exists (any status but Cancelled).
+
+	The date in the description is in the site's date format at the time it was written; it is
+	matched in every format the site has used (dd-mm-yyyy before, dd/mm/yyyy now).
+	"""
+	date = employee.get(CONFIRMATION)
+	texts = {formatdate(date), formatdate(date, "dd-MM-yyyy"), formatdate(date, "dd/MM/yyyy")}
+	return any(
+		frappe.db.exists("ToDo", {
+			"reference_type": "Employee",
+			"reference_name": employee.name,
+			"description": ["like", f"{TODO_PREFIX} {text}%"],
+			"status": ["!=", "Cancelled"],
+		})
+		for text in texts
+	)
 
 
 def department_heads(employee):

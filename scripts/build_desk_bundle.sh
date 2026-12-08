@@ -19,6 +19,8 @@ FILES=(
   naming_series_hidden.js
   form_drawer.js
   name_field_edit.js
+  required_banner.js
+  salutation_first_name.js
 )
 OUT=alantech_desk_bundle.js
 {

@@ -95,13 +95,22 @@ function rowDocumentType(button) {
 		return roots;
 	}
 
+	// Longest label + some whitespace: longer text nodes are never one of the labels
+	const MAX_LABEL = Math.max(...HIDDEN_LABELS.map((label) => label.length)) + 40;
+
+	// Walks the text nodes, not every element's textContent: an outer div's textContent is the whole
+	// form, and Frappe's regex String.prototype.trim is quadratic on such text (seconds per pass).
 	function hideItems() {
 		scheduled = false;
 		if (!employeeFromPath()) return;
 		for (const root of allRoots(document, [])) {
-			for (const el of root.querySelectorAll("button, [role='menuitem'], a, li, div, span")) {
-				const text = (el.textContent || "").trim();
-				if (!HIDDEN_LABELS.includes(text)) continue;
+			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				const value = node.nodeValue;
+				if (!value || value.length > MAX_LABEL) continue;
+				if (!HIDDEN_LABELS.includes(value.trim())) continue;
+				const el = node.parentElement;
+				if (!el) continue;
 				// hide the item itself, not the text node's wrapper that holds other rows
 				const item = el.closest("[role='menuitem'], button, a, li") || el;
 				if (item.style.display !== "none") item.style.display = "none";
@@ -1520,9 +1529,11 @@ $(document).on("app_ready", () => {
 //   position changes. It is its own scroll container (the desk's html/body do not scroll), so
 //   frappe.utils.scroll_to (jump to a missing mandatory field...) scrolls the drawer.
 // * "Add <DocType>" from a list opens the drawer instead of Frappe's generic Quick Entry dialog.
-//   DocTypes with their own quick entry controller (e.g. Customer: GSTIN / address,
-//   customer_quick_entry.js) keep their dialog; quick entry from inside a form (Link "Create a new
-//   ...") is unchanged.
+//   DocTypes with their own quick entry controller keep their dialog, except those in DRAWER_FIRST
+//   (Customer: the full form takes Mobile No / Email ID, GSTIN on the Tax tab, and asks for the
+//   address after the first save, sales/customer.py). Quick entry from inside a form (Link "Create
+//   a new ...") is unchanged, so a Customer made from a Quotation still uses its dialog
+//   (customer_quick_entry.js).
 // * Close: click the dimmed area or press Esc, back to the page behind (or the DocType's list when the
 //   form was opened directly). After Save the record is no longer new: it shows as the full page.
 (() => {
@@ -1605,9 +1616,11 @@ $(document).on("app_ready", () => {
 	// "Add <DocType>" from a list: drawer instead of the generic quick entry dialog
 	const QuickEntry = frappe.ui.form?.QuickEntryForm;
 	if (!QuickEntry) return;
+	const DRAWER_FIRST = ["Customer"];
 	const is_quick_entry = QuickEntry.prototype.is_quick_entry;
 	QuickEntry.prototype.is_quick_entry = function () {
-		const custom = frappe.ui.form[`${this.doctype.replace(/ /g, "")}QuickEntryForm`];
+		const custom =
+			!DRAWER_FIRST.includes(this.doctype) && frappe.ui.form[`${this.doctype.replace(/ /g, "")}QuickEntryForm`];
 		if (!this.force && !custom && (frappe.get_route() || [])[0] !== "Form") return false;
 		return is_quick_entry.call(this);
 	};
@@ -1653,5 +1666,148 @@ $(document).on("app_ready", () => {
 			return frm.toolbar.rename_document_title(new_name, title);
 		},
 	});
+})();
+
+;/* ---- required_banner.js ---- */
+// "Required: ..." banner on every form: the mandatory fields still empty on a saved draft, in the
+// orange block at the top of the form, the same as the Employee form's (employee.js, which keeps its
+// own list and is skipped here). It follows the rule Frappe applies on save
+// (frappe.ui.form.check_mandatory): reqd, or mandatory_depends_on true, and no value. Fields the
+// user cannot fill on the form (hidden, read-only) and child table rows are left to Frappe's save
+// check. Updated on refresh and as fields change. Its own block: a form's frm.set_intro stays.
+(() => {
+	if (window.__alt_required_banner) return;
+	window.__alt_required_banner = true;
+
+	const SKIP = ["Employee"]; // own banner (employee.js)
+	const watched = new Set();
+
+	function is_mandatory(frm, df) {
+		const expression = df.mandatory_depends_on;
+		if (!expression) return !!df.reqd;
+		try {
+			if (typeof expression === "boolean") return expression;
+			if (typeof expression === "function") return !!expression(frm.doc);
+			if (expression.startsWith("eval:")) {
+				return !!frappe.utils.eval(expression.slice(5), { doc: frm.doc, parent: frm.doc });
+			}
+			const value = frm.doc[expression];
+			return Array.isArray(value) ? !!value.length : !!value;
+		} catch (e) {
+			return false; // a broken expression: Frappe's save check reports it
+		}
+	}
+
+	function missing_fields(frm) {
+		const missing = [];
+		for (const field of frm.meta.fields || []) {
+			if (frappe.model.no_value_type.includes(field.fieldtype) && field.fieldtype !== "Table" && field.fieldtype !== "Table MultiSelect") continue;
+			// the copy frm.toggle_reqd / set_df_property change, as check_mandatory reads it
+			const df = frappe.meta.get_docfield(frm.doctype, field.fieldname, frm.docname) || field;
+			if (!is_mandatory(frm, df)) continue;
+			if (frappe.model.has_value(frm.doctype, frm.docname, df.fieldname)) continue;
+			const control = frm.fields_dict[df.fieldname];
+			if (!control || df.hidden || df.read_only || control.disp_status === "None") continue;
+			missing.push(__(df.label || frappe.unscrub(df.fieldname), null, frm.doctype));
+		}
+		return missing;
+	}
+
+	function show(frm) {
+		if (!frm || !frm.layout || !frm.doc) return;
+		if (frm.__alt_required_msg) {
+			frm.__alt_required_msg.remove();
+			frm.__alt_required_msg = null;
+		}
+		if (
+			SKIP.includes(frm.doctype) ||
+			frm.meta.istable ||
+			frm.is_new() ||
+			frm.doc.docstatus !== 0 ||
+			!frm.perm?.[0]?.write
+		) {
+			return;
+		}
+		const missing = missing_fields(frm);
+		if (!missing.length) return;
+		const list = missing.map((label) => frappe.utils.escape_html(label)).join(", ");
+		frm.__alt_required_msg = frm.layout.show_message(`<div>${__("Required: {0}", [list])}</div>`, "orange");
+	}
+
+	// typing in one field fires many changes: one update when it settles
+	const update = frappe.utils.debounce(() => {
+		const frm = window.cur_frm;
+		if (frm && !SKIP.includes(frm.doctype)) show(frm);
+	}, 300);
+
+	function watch(doctype) {
+		if (watched.has(doctype)) return;
+		watched.add(doctype);
+		frappe.model.on(doctype, "*", (fieldname, value, doc) => {
+			if (window.cur_frm && window.cur_frm.doctype === doc.doctype && window.cur_frm.docname === doc.name) update();
+		});
+	}
+
+	// form-refresh fires before the fields and the doctype's refresh scripts (which may toggle_reqd):
+	// the banner is drawn once those have run
+	$(document).on("form-refresh", (e, frm) => {
+		if (!frm || SKIP.includes(frm.doctype)) return;
+		watch(frm.doctype);
+		update();
+	});
+})();
+
+;/* ---- salutation_first_name.js ---- */
+// Salutation picked inside the First Name box (a dropdown before the name), not as its own field.
+// The value is still saved in the standard salutation field, which stays hidden.
+// Used by the Employee and Lead forms (employee.js, lead.js): call it on refresh and on a
+// salutation change.
+frappe.provide("alantech");
+
+(() => {
+	const ORDER = ["Mr", "Mrs", "Ms", "Miss", "Dr", "Prof", "Mx", "Master", "Madam"];
+	let salutations = null;
+	let loading = null;
+
+	function load() {
+		loading ||= frappe.db.get_list("Salutation", { pluck: "name", limit: 0 }).then((names) => {
+			const rank = (n) => {
+				const i = ORDER.indexOf(n);
+				return i === -1 ? ORDER.length : i;
+			};
+			salutations = (names || []).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+		});
+		return loading;
+	}
+
+	alantech.salutation_in_first_name = function (frm) {
+		frm.toggle_display("salutation", false);
+		const field = frm.fields_dict.first_name;
+		if (!field || !field.$input) return;
+
+		if (!salutations) {
+			load().then(() => alantech.salutation_in_first_name(frm));
+			return;
+		}
+
+		const $container = field.$input.parent();
+		let $select = $container.find("select.alt-salutation");
+		if (!$select.length) {
+			$container.css({ display: "flex", gap: "var(--margin-xs, 4px)" });
+			$select = $(`<select class="form-control alt-salutation" aria-label="${__("Salutation")}"
+				style="width: auto; min-width: 84px; flex: 0 0 auto;"></select>`).prependTo($container);
+			field.$input.css("flex", "1 1 auto");
+			$select.on("change", () => frm.set_value("salutation", $select.val() || ""));
+		}
+
+		const current = frm.doc.salutation || "";
+		const options = [...salutations];
+		if (current && !options.includes(current)) options.push(current);
+		$select.empty().append(`<option value="">${__("-None-")}</option>`);
+		options.forEach((name) => $select.append($("<option>").val(name).text(__(name))));
+		$select.val(current);
+
+		$select.prop("disabled", !frm.get_perm(0, "write") || !!field.df.read_only);
+	};
 })();
 
