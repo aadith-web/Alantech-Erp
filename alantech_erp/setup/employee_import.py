@@ -1,14 +1,16 @@
-"""Employee import template: Series pre-filled with HR-EMP-.
+"""Import templates without Series; Employee files from the old pre-filled template still import.
 
-ClickUp: https://app.clickup.com/t/14yr2e57mja
+ClickUp: https://app.clickup.com/t/14yr2e57mja (pre-filled Series), superseded by "hide Series on
+create, edit and import" (setup/naming_series.py): IDs come from the default series automatically.
 
-- Download Template (blank template, Employee, Series column chosen): the Series column is filled
-  with the default series (HR-EMP-) for PREFILLED_ROWS rows, so the user only fills the rest.
-  Hooked as override_whitelisted_methods of Frappe's data_import.download_template.
-- Import: rows in which Series (with the default value) is the only filled cell are pre-filled
-  rows the user did not use; they are dropped before the import instead of failing as employees
-  without a name. Hooked as override_doctype_class of Data Import.
-- A blank Series cell or no Series column still works: Employee.autoname uses HR-EMP-.
+- Download Template (any DocType): the Series (naming_series) column is dropped from the requested
+  columns, also when asked for through the API. Hooked as override_whitelisted_methods of Frappe's
+  data_import.download_template.
+- Import: Employee files made from the earlier template, whose rows were pre-filled with HR-EMP-:
+  rows in which Series (with the default value) is the only filled cell are rows the user did not
+  use; they are dropped before the import instead of failing as employees without a name. Hooked as
+  override_doctype_class of Data Import.
+- A blank Series cell or no Series column: Employee.autoname uses HR-EMP-.
 Employee Number is ticked in the template too (setup/employee_fields.py) and gets the next E###
 when left blank (employee_validation.set_employee_number).
 """
@@ -18,14 +20,11 @@ from typing import Any
 import frappe
 from frappe.core.doctype.data_import.data_import import DataImport
 from frappe.core.doctype.data_import.data_import import download_template as frappe_download_template
-from frappe.core.doctype.data_import.exporter import Exporter
 from frappe.core.doctype.data_import.value_mapping import INVALID_VALUES
 from frappe.model.naming import get_default_naming_series
-from frappe.model.utils.user_settings import get_user_settings
 
 DOCTYPE = "Employee"
 SERIES_FIELD = "naming_series"
-PREFILLED_ROWS = 100
 
 
 @frappe.whitelist()
@@ -36,23 +35,12 @@ def download_template(
 	export_filters: str | dict[str, Any] | list[list[Any]] | None = None,
 	file_type: str = "CSV",
 ):
-	"""Frappe's download_template; the blank Employee template gets Series pre-filled."""
-	fields = frappe.parse_json(export_fields) or {}
-	if doctype != DOCTYPE or export_records != "blank_template" or SERIES_FIELD not in (fields.get(DOCTYPE) or []):
-		return frappe_download_template(doctype, export_fields, export_records, export_filters, file_type)
-
-	frappe.has_permission(doctype, "read", throw=True)
-	series = get_default_naming_series(DOCTYPE)
-	exporter = Exporter(doctype, export_fields=fields, export_data=False, file_type=file_type)
-	columns = [
-		i for i, df in enumerate(exporter.fields) if df.fieldname == SERIES_FIELD and not df.is_child_table_field
-	]
-	if series and columns:
-		row = [""] * len(exporter.fields)
-		row[columns[0]] = series
-		exporter.data = [list(row) for _ in range(PREFILLED_ROWS)]
-		exporter.add_data()
-	exporter.build_response()
+	"""Frappe's download_template without the Series column (generated automatically)."""
+	fields = frappe.parse_json(export_fields) if export_fields else None
+	if isinstance(fields, dict):
+		fields = {table: [f for f in columns if f != SERIES_FIELD] for table, columns in fields.items()}
+	return frappe_download_template(doctype, fields if fields is not None else export_fields, export_records,
+		export_filters, file_type)
 
 
 class AlantechDataImport(DataImport):

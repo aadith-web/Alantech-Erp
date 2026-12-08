@@ -373,3 +373,109 @@ html[data-theme="dark"] input[type="checkbox"]:checked {
 	max-height: 96px;
 	object-fit: contain;
 }
+
+/* ---- Form grid layout (every DocType form: create and edit) --------------------------------------
+   Each section shows 3 fields per row (2 on tablets, 1 on phones) at Frappe's normal centered page
+   width. The section's columns are flattened (display: contents) and their fields fill the
+   grid row by row, in column order. Tables, editors, long text, HTML, headings and Vue components
+   (Employee Profile / Overview) take the full row. Input heights are untouched.
+   Scope: the form page (.std-form-layout), not dialogs / quick entry; dashboard sections untouched.
+   New records open in the side drawer below (public/js/form_drawer.js). */
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	column-gap: 16px;
+	align-items: start;
+	padding-inline: 15px;
+}
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body > .form-column,
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body > .form-column > form {
+	display: contents;
+}
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body > .form-column.hide-control {
+	display: none;
+}
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body > .form-column > form > .frappe-control {
+	min-width: 0;
+	max-width: none;
+	padding-right: 0;
+}
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body > .form-column > .column-label,
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body > .form-column > .form-column-description,
+.std-form-layout .form-section:not(.form-dashboard-section) > .section-body > .form-column > form > .frappe-control:is(
+	[data-fieldtype="Table"], [data-fieldtype="Text Editor"], [data-fieldtype="Text"],
+	[data-fieldtype="Small Text"], [data-fieldtype="Long Text"], [data-fieldtype="Code"],
+	[data-fieldtype="HTML Editor"], [data-fieldtype="Markdown Editor"], [data-fieldtype="JSON"],
+	[data-fieldtype="HTML"], [data-fieldtype="Heading"], [data-fieldtype="Signature"],
+	[data-fieldtype="Geolocation"], [data-fieldtype="Table MultiSelect"],
+	[data-fieldtype="Vue Component"], [data-fieldtype="Image"]
+) {
+	grid-column: 1 / -1;
+}
+@media (max-width: 991px) {
+	.std-form-layout .form-section:not(.form-dashboard-section) > .section-body {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 767px) {
+	.std-form-layout .form-section:not(.form-dashboard-section) > .section-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* ---- Form drawer: new records (public/js/form_drawer.js) ----------------------------------------
+   The new-record form page is a fixed panel on the right with its own scroll (the desk's html / body do
+   not scroll); the page it was opened from stays behind, frozen and dimmed. */
+body.alt-drawer-open .alt-drawer-behind {
+	position: fixed;
+	right: 0;
+	z-index: 1;
+	pointer-events: none;
+}
+.alt-drawer-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 1030;
+	background: rgba(15, 23, 42, 0.35);
+	cursor: pointer;
+	animation: alt-drawer-fade 0.2s ease-out;
+}
+body.alt-drawer-open .page-container.alt-drawer {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 1031;
+	width: min(820px, 100vw);
+	overflow-y: auto;
+	overflow-x: hidden;
+	overscroll-behavior: contain;
+	background: var(--bg-color, #fff);
+	box-shadow: -8px 0 24px rgba(15, 23, 42, 0.18);
+	animation: alt-drawer-slide 0.22s ease-out;
+}
+body.alt-drawer-open .alt-drawer .page-head {
+	top: 0 !important;
+}
+body.alt-drawer-open .alt-drawer .container,
+body.alt-drawer-open .alt-drawer .section-head,
+body.alt-drawer-open .alt-drawer .section-body,
+body.alt-drawer-open .alt-drawer .form-footer {
+	max-width: none !important;
+	width: 100%;
+}
+body.alt-drawer-open .alt-drawer .layout-side-section {
+	display: none !important;
+}
+body.alt-drawer-open .alt-drawer .layout-main-section-wrapper {
+	flex: 1 1 100%;
+	max-width: 100%;
+}
+@keyframes alt-drawer-slide {
+	from { transform: translateX(40px); opacity: 0.6; }
+	to { transform: none; opacity: 1; }
+}
+@keyframes alt-drawer-fade {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}

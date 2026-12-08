@@ -60,7 +60,8 @@ app_include_css = [
 #   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, customer_quick_entry,
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
-#   employee_hub_fallback
+#   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
+#   form_drawer (new records open in a right-side drawer), name_field_edit (rename via the name field)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]
@@ -95,6 +96,9 @@ doctype_js = {
     "Employee Promotion": "public/js/employee_promotion.js",
     # "Create Promotion" on a submitted Appraisal (ClickUp 14yr2e58nc7)
     "Appraisal": "public/js/appraisal.js",
+    # Goal > Scorecard Objective picker, filtered by Appraisal Cycle (ClickUp 14yr2e58rx2);
+    # weight total headline, objective from the parent goal (ClickUp 14yr2e58rx3)
+    "Goal": "public/js/goal.js",
     # Create As Grouped Asset / Single Asset (ClickUp 14yr2e58hv1)
     "Asset": "public/js/asset.js",
     # Return request: Asset Inspection before approval, received with an Employee Asset Handover
@@ -222,6 +226,8 @@ jinja = {
 # own, managers their team's, the Sales Director everything
 _SALES_HIERARCHY = "alantech_erp.sales.hierarchy"
 permission_query_conditions = {
+    # Salary Adjustment: HR and the employee's reporting manager only (ClickUp 14yr2e58rx8)
+    "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.get_permission_query_conditions",
     "Document": "alantech_erp.alantech.doctype.document.document.get_permission_query_conditions",
 	"Session Log": "alantech_erp.alantech.doctype.session_log.session_log.get_permission_query_conditions",
 	"Holiday List": "alantech_erp.setup.shifts.holiday_list_query_conditions",
@@ -251,6 +257,7 @@ permission_query_conditions = {
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.get_permission_query_conditions",
 }
 has_permission = {
+    "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.has_permission",
 	"Document": "alantech_erp.alantech.doctype.document.document.has_permission",
 	"Session Log": "alantech_erp.alantech.doctype.session_log.session_log.has_permission",
 	"Holiday List": "alantech_erp.setup.shifts.holiday_list_has_permission",
@@ -283,6 +290,9 @@ override_doctype_class = {
     # a grouped asset can be returned by the employee who holds it (ClickUp 14yr2e58t39,
     # setup/employee_profile_assets.py)
     "Asset Request": "alantech_erp.setup.employee_profile_assets.AlantechAssetRequest",
+    # year-end KPI / competence ratings in the Goal and Final Score, Overall Rating (ClickUp 14yr2e58rx6,
+    # setup/year_end_appraisal.py)
+    "Appraisal": "alantech_erp.setup.year_end_appraisal.AlantechAppraisal",
 }
 
 # Employee import: every error of the file listed together before importing (ClickUp 14yr2e587b3,
@@ -372,8 +382,29 @@ doc_events = {
         "on_update": "alantech_erp.setup.employee_uniform_status.settings_on_update",
     },
     # Appraisal: self appraisal by the appraisee only; KRAs / feedback by HR or reporting manager
-    "Appraisal": {"before_validate": "alantech_erp.setup.appraisal_access.validate"},
+    # Competence objectives: grade, weights 100%, who may change them (ClickUp 14yr2e58rx4)
+    "Appraisal": {
+        "before_validate": "alantech_erp.setup.appraisal_access.validate",
+        "validate": [
+            "alantech_erp.setup.appraisal_competence.validate",
+            # Recommendation + effective date: manager / HR in review, required to Send to HR (ClickUp 14yr2e58rx7)
+            "alantech_erp.setup.appraisal_recommendation.validate",
+        ],
+        # Appraisal Review workflow: share with the manager, notifications (ClickUp 14yr2e58rx6)
+        "on_update": "alantech_erp.setup.year_end_appraisal.on_update",
+        "on_submit": "alantech_erp.setup.year_end_appraisal.on_submit",
+    },
     "Employee Performance Feedback": {"validate": "alantech_erp.setup.appraisal_access.validate_feedback"},
+    # Goal > Scorecard Objective must belong to the goal's Appraisal Cycle (ClickUp 14yr2e58rx2)
+    # Goal as KPI: objective / target / weight required, weights 100% before Submit, Goal Approval
+    # workflow locks and approver access (ClickUp 14yr2e58rx3)
+    "Goal": {
+        "validate": [
+            "alantech_erp.setup.balanced_scorecard.validate_goal",
+            "alantech_erp.setup.goal_kpi.validate",
+        ],
+        "on_update": "alantech_erp.setup.goal_kpi.on_update",
+    },
     # Single Asset: one asset per unit, the rest split off in the background (ClickUp 14yr2e58hv1)
     "Asset": {
         "on_submit": "alantech_erp.setup.asset_creation_mode.on_submit",
@@ -395,8 +426,20 @@ doc_events = {
     # Level + Band unique across grades, one row per Sub Band, Gross Amount > 0 (ClickUp 14yr2e586v1)
     "Employee Grade": {"validate": "alantech_erp.setup.employee_grade.validate"},
     # Grade / Sub Band / Amount; Amount -> Revised CTC on submit (ClickUp 14yr2e58nc6)
+    # Training cost charged to cost centers on Completed: Journal Entry (ClickUp 14yr2e58rxc)
+    "Training Event": {
+        "validate": "alantech_erp.setup.training_cost.validate",
+        "before_update_after_submit": "alantech_erp.setup.training_cost.before_update_after_submit",
+        "on_submit": "alantech_erp.setup.training_cost.sync",
+        "on_update_after_submit": "alantech_erp.setup.training_cost.sync",
+        "on_cancel": "alantech_erp.setup.training_cost.sync",
+    },
     "Employee Promotion": {
-        "validate": "alantech_erp.setup.promotion_grade.validate",
+        "validate": [
+            "alantech_erp.setup.promotion_grade.validate",
+            # refused unless the grade's Promotion Criteria are met (ClickUp 14yr2e58rxa)
+            "alantech_erp.setup.promotion_criteria.validate",
+        ],
         "before_submit": "alantech_erp.setup.promotion_grade.before_submit",
     },
     # earnings formulas written from Percentage / Percentage Of (ClickUp 14yr2e586v4)
@@ -498,8 +541,16 @@ doc_events = {
         "after_insert": "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.employee_separation_after_insert",
     },
     "HR Settings": {
-        "on_update": "alantech_erp.setup.employee_fields.show_employee_number_in_list",
+        "on_update": [
+            "alantech_erp.setup.employee_fields.show_employee_number_in_list",
+            # "name by Naming Series" shows Series again: hide it (setup/naming_series.py)
+            "alantech_erp.setup.naming_series.hide_all",
+        ],
     },
+    # Series hidden on every DocType: these settings show it again when saved (setup/naming_series.py)
+    "Selling Settings": {"on_update": "alantech_erp.setup.naming_series.hide_all"},
+    "Buying Settings": {"on_update": "alantech_erp.setup.naming_series.hide_all"},
+    "Stock Settings": {"on_update": "alantech_erp.setup.naming_series.hide_all"},
     "Salary Slip": {
         "validate": [
             "alantech_erp.overtime_utils.add_overtime_components",
@@ -578,6 +629,10 @@ doc_events = {
     "Contact": {
         "validate": "alantech_erp.sales.customer_unique.contact_validate",
         "on_update": "alantech_erp.sales.customer_unique.contact_on_update",
+    },
+    # Email ID / Mobile No / Phone edited on a Lead go to its Contact (ERPNext only sets them on insert)
+    "Lead": {
+        "on_update": "alantech_erp.sales.lead.on_update",
     },
     # Local customer: billing address in India; Overseas: outside India
     "Address": {
@@ -699,6 +754,8 @@ scheduler_events = {
         "alantech_erp.hr.probation.send_probation_alerts",
         # overdue disciplinary cases: next authority, email + ToDo (ClickUp 14yr2e58rwy)
         "alantech_erp.alantech.doctype.disciplinary_case.escalation.escalate_overdue_cases",
+        # 10 / 15 / 20 / 25 / 30 years of service reached: a Draft Long Service Award each (ClickUp 14yr2e58rxb)
+        "alantech_erp.alantech.doctype.long_service_award.long_service_award.create_awards",
     ],
     "monthly": [
         "alantech_erp.setup.shifts.ensure_holiday_lists",
@@ -912,6 +969,29 @@ after_migrate = [
     # Employee role: SELECT on Designation / KRA / Employee Feedback Criteria so an employee can save
     # and submit their Appraisal ("Insufficient Permission for Designation")
     "alantech_erp.setup.appraisal_permissions.execute",
+    # Balanced Scorecard: default perspectives, Goal > Scorecard Objective (ClickUp 14yr2e58rx2)
+    "alantech_erp.setup.balanced_scorecard.execute",
+    # Goal Target / Weight fields, "Goal Approval" workflow (ClickUp 14yr2e58rx3); after the line above
+    "alantech_erp.setup.goal_kpi.execute",
+    # Appraisal > Competences tab: Competence Objectives table (ClickUp 14yr2e58rx4)
+    "alantech_erp.setup.appraisal_competence.execute",
+    # Development Plan (ICDP): "Development Plan Approval" workflow, create-only (ClickUp 14yr2e58rx5)
+    "alantech_erp.alantech.doctype.development_plan.development_plan.execute",
+    # Appraisal: KPI ratings, year-end scores, Overall Rating, "Appraisal Review" workflow (ClickUp 14yr2e58rx6);
+    # after appraisal_competence (its fields follow the competence table)
+    "alantech_erp.setup.year_end_appraisal.execute",
+    # Appraisal Recommendation section (ClickUp 14yr2e58rx7); after the line above (follows its fields)
+    "alantech_erp.setup.appraisal_recommendation.execute",
+    # Salary Adjustment: "Salary Adjustment Approval" workflow, create-only (ClickUp 14yr2e58rx8)
+    "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.execute",
+    # Merit Bonus: "Merit Bonus" salary component, "Merit Bonus Approval" workflow, create-only (ClickUp 14yr2e58rx9)
+    "alantech_erp.alantech.doctype.merit_bonus.merit_bonus.execute",
+    # Employee Promotion > Promotion Criteria section (ClickUp 14yr2e58rxa)
+    "alantech_erp.setup.promotion_criteria.execute",
+    # Long Service Award workflow on Status, create-only (ClickUp 14yr2e58rxb)
+    "alantech_erp.alantech.doctype.long_service_award.long_service_award.execute",
+    # Training Event cost fields, Company Training Expense Account / Cost Center (ClickUp 14yr2e58rxc)
+    "alantech_erp.setup.training_cost.execute",
     # Loan Management flow (HR-F05-x): existing HR Managers get Loan Manager
     "alantech_erp.setup.loan_roles.execute",
     # Loan Management flow (HR-F05-x): employee loan ledgers, Loan Product accounts, Company settings
@@ -919,6 +999,8 @@ after_migrate = [
     # Loan Product: Product Code generated (LP-0001 ...), read-only on the form
     "alantech_erp.setup.loan_product_code.execute",
         "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
+    # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
+    "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
 

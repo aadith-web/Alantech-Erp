@@ -70,6 +70,9 @@ def gstin_required(customer_type, gst_category=None):
 def before_validate(doc, method=None):
 	"""Line the GST Category up with the tax type before India Compliance validates the GSTIN."""
 	_keep_stage(doc)
+	# Billing Currency defaults to the system currency (Overseas needs it; the form fills it too)
+	if doc.meta.has_field("default_currency") and not doc.get("default_currency"):
+		doc.default_currency = frappe.defaults.get_global_default("currency")
 	tax_type = doc.get(TAX_TYPE_FIELD)
 	if not tax_type or not _has_gst():
 		return

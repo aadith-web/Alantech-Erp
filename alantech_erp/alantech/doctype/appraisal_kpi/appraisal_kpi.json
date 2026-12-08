@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "creation": "2026-12-07 19:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "goal",
+  "goal_name",
+  "scorecard_objective",
+  "target",
+  "weight",
+  "progress",
+  "self_rating",
+  "manager_rating"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "goal",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "KPI (Goal)",
+   "options": "Goal",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "goal.goal_name",
+   "fieldname": "goal_name",
+   "fieldtype": "Data",
+   "label": "Goal Name",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "scorecard_objective",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Scorecard Objective",
+   "options": "Scorecard Objective",
+   "read_only": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "target",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Target",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "fieldname": "weight",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Weight %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "progress",
+   "fieldtype": "Percent",
+   "label": "Progress",
+   "read_only": 1
+  },
+  {
+   "columns": 1,
+   "description": "Year-end, by the employee: 1 Unsatisfactory, 2 Needs Improvement, 3 Meets Expectations, 4 Exceeds Expectations, 5 Outstanding",
+   "fieldname": "self_rating",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Self Rating"
+  },
+  {
+   "columns": 1,
+   "description": "Year-end, by the reporting manager / HR: 1 Unsatisfactory, 2 Needs Improvement, 3 Meets Expectations, 4 Exceeds Expectations, 5 Outstanding",
+   "fieldname": "manager_rating",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Manager Rating"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-07 19:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Appraisal KPI",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

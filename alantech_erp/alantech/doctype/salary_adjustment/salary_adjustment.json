@@ -1,0 +1,251 @@
+{
+ "actions": [],
+ "autoname": "SAL-ADJ-.YYYY.-.#####",
+ "creation": "2026-12-07 21:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "appraisal",
+  "employee",
+  "employee_name",
+  "grade",
+  "column_break_main",
+  "company",
+  "effective_date",
+  "approver",
+  "salary_section",
+  "current_base",
+  "current_assignment",
+  "proposed_base",
+  "column_break_salary",
+  "band_min",
+  "band_max",
+  "increase_amount",
+  "increase_percent",
+  "result_section",
+  "salary_structure_assignment",
+  "remarks",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "description": "A finalised appraisal recommending Increase",
+   "fieldname": "appraisal",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Appraisal",
+   "options": "Appraisal",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "appraisal.employee",
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "employee.employee_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "employee.grade",
+   "fieldname": "grade",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "in_list_view": 1,
+   "label": "Grade",
+   "options": "Employee Grade",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fetch_from": "employee.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The appraisal's Recommendation Effective Date",
+   "fetch_from": "appraisal.alt_recommendation_effective_date",
+   "fieldname": "effective_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Effective Date",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "description": "The employee's Reports To user",
+   "fieldname": "approver",
+   "fieldtype": "Link",
+   "label": "Manager",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "salary_section",
+   "fieldtype": "Section Break",
+   "label": "Salary"
+  },
+  {
+   "description": "From the employee's Salary Structure Assignment on the effective date",
+   "fieldname": "current_base",
+   "fieldtype": "Currency",
+   "label": "Current Base",
+   "read_only": 1
+  },
+  {
+   "fieldname": "current_assignment",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "label": "Current Assignment",
+   "options": "Salary Structure Assignment",
+   "read_only": 1
+  },
+  {
+   "fieldname": "proposed_base",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Proposed Base",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_salary",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Employee Grade > Minimum Gross",
+   "fieldname": "band_min",
+   "fieldtype": "Currency",
+   "label": "Band Minimum",
+   "read_only": 1
+  },
+  {
+   "description": "Employee Grade > Maximum Gross (0: no upper limit)",
+   "fieldname": "band_max",
+   "fieldtype": "Currency",
+   "label": "Band Maximum",
+   "read_only": 1
+  },
+  {
+   "fieldname": "increase_amount",
+   "fieldtype": "Currency",
+   "label": "Increase",
+   "read_only": 1
+  },
+  {
+   "fieldname": "increase_percent",
+   "fieldtype": "Percent",
+   "label": "Increase %",
+   "read_only": 1
+  },
+  {
+   "fieldname": "result_section",
+   "fieldtype": "Section Break",
+   "label": "Result"
+  },
+  {
+   "description": "Created when HR approves, from the effective date",
+   "fieldname": "salary_structure_assignment",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "label": "New Salary Structure Assignment",
+   "no_copy": 1,
+   "options": "Salary Structure Assignment",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Salary Adjustment",
+   "print_hide": 1,
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-12-07 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Salary Adjustment",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User",
+   "write": 1
+  },
+  {
+   "create": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Employee",
+   "write": 1
+  }
+ ],
+ "search_fields": "employee_name,appraisal",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 1
+}

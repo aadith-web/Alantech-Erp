@@ -1,0 +1,46 @@
+{
+ "actions": [],
+ "creation": "2026-12-07 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "perspective",
+  "weight",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "perspective",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Perspective",
+   "options": "Scorecard Perspective",
+   "reqd": 1
+  },
+  {
+   "description": "Optional. When any perspective has a weight, the weights must add up to 100%.",
+   "fieldname": "weight",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Weight %"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Description"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-07 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Balanced Scorecard Perspective",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

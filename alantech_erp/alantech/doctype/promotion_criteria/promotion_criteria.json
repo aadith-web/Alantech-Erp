@@ -1,0 +1,140 @@
+{
+ "actions": [],
+ "autoname": "field:grade",
+ "creation": "2026-12-08 01:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "grade",
+  "enabled",
+  "column_break_main",
+  "require_recommendation",
+  "criteria_section",
+  "minimum_rating",
+  "minimum_competence_level",
+  "column_break_criteria",
+  "minimum_years_in_grade",
+  "trainings_section",
+  "required_trainings"
+ ],
+ "fields": [
+  {
+   "description": "The employee's current grade: these criteria apply to promotions out of it",
+   "fieldname": "grade",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Grade",
+   "options": "Employee Grade",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "description": "The appraisal's Recommendation must be Promote",
+   "fieldname": "require_recommendation",
+   "fieldtype": "Check",
+   "label": "Require Promote Recommendation"
+  },
+  {
+   "description": "Checked against the employee's latest finalised Appraisal (or the one picked on the promotion). Leave a criterion empty to skip it.",
+   "fieldname": "criteria_section",
+   "fieldtype": "Section Break",
+   "label": "Criteria"
+  },
+  {
+   "description": "Overall Rating of the appraisal, at least this",
+   "fieldname": "minimum_rating",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Minimum Rating",
+   "options": "\nOutstanding\nExceeds Expectations\nMeets Expectations\nNeeds Improvement\nUnsatisfactory"
+  },
+  {
+   "description": "Competence Score of the appraisal (manager ratings, 1 to 5), at least this",
+   "fieldname": "minimum_competence_level",
+   "fieldtype": "Float",
+   "label": "Minimum Competence Level",
+   "precision": "2"
+  },
+  {
+   "fieldname": "column_break_criteria",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "From the last promotion into the grade (or the first salary assignment in it, or joining) to the promotion date",
+   "fieldname": "minimum_years_in_grade",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Minimum Years in Grade",
+   "precision": "1"
+  },
+  {
+   "fieldname": "trainings_section",
+   "fieldtype": "Section Break",
+   "label": "Required Training"
+  },
+  {
+   "description": "Done = a Training Event of the program in the employee's Skill Map (Employee Training), or attended with status Completed",
+   "fieldname": "required_trainings",
+   "fieldtype": "Table",
+   "label": "Required Training",
+   "options": "Promotion Criteria Training"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-08 01:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Promotion Criteria",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "HR User"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "grade",
+ "track_changes": 1
+}
