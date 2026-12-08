@@ -457,9 +457,13 @@ html[data-theme="dark"] input[type="checkbox"]:checked {
 /* ---- Form drawer: new records (public/js/form_drawer.js) ----------------------------------------
    The new-record form page is a fixed panel on the right with its own scroll (the desk's html / body do
    not scroll); the page it was opened from stays behind, frozen and dimmed. */
+/* clipped to the scroll area and scrolled by form_drawer.js, so its sticky header and tabs keep
+   their places */
 body.alt-drawer-open .alt-drawer-behind {
 	position: fixed;
 	right: 0;
+	bottom: 0;
+	overflow: hidden;
 	z-index: 1;
 	pointer-events: none;
 }

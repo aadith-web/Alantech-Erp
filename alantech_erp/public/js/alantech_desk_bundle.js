@@ -1568,6 +1568,10 @@ $(document).on("app_ready", () => {
 //   address after the first save, sales/customer.py). Quick entry from inside a form (Link "Create
 //   a new ...") is unchanged, so a Customer made from a Quotation still uses its dialog
 //   (customer_quick_entry.js).
+// * The page behind keeps its look: it is clipped to the desk's scroll area and scrolled to where it
+//   was, so its sticky header and tab strip stay put (shifting the page up by the scroll offset slid
+//   the tabs over the content). alantech_branding moves its page header / toolbar into the drawer
+//   and leaves a static copy here ([data-at-ghost]); it is removed on close.
 // * Close: click the dimmed area or press Esc, back to the page behind (or the DocType's list when the
 //   form was opened directly). After Save the record is no longer new: it shows as the full page.
 (() => {
@@ -1598,6 +1602,7 @@ $(document).on("app_ready", () => {
 			behind.classList.remove("alt-drawer-behind");
 			behind.style.removeProperty("top");
 			behind.style.removeProperty("left");
+			behind.querySelectorAll("[data-at-ghost]").forEach((el) => el.remove());
 			if (behind !== frappe.container?.page) $(behind).hide();
 			behind = null;
 		}
@@ -1621,10 +1626,14 @@ $(document).on("app_ready", () => {
 		if (base && base !== page && document.body.contains(base)) {
 			behind = base;
 			const rect = document.getElementById("body")?.getBoundingClientRect();
-			behind.style.top = `${(rect ? rect.top : 0) - scroll}px`;
+			const top = rect ? rect.top : 0; // the page's top on screen, scrolled
+			const view_top = scroller ? scroller.getBoundingClientRect().top : top; // the scroll area's top
+			const above = top + scroll - view_top; // the page's offset inside the scroll area
+			behind.style.top = `${Math.max(view_top, top)}px`;
 			behind.style.left = `${rect ? rect.left : 0}px`;
 			behind.classList.add("alt-drawer-behind");
 			$(behind).show();
+			behind.scrollTop = Math.max(0, scroll - above);
 		}
 		overlay = $('<div class="alt-drawer-overlay" title="Close"></div>').on("click", close).appendTo(document.body);
 	});
