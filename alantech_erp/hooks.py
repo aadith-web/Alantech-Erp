@@ -373,7 +373,10 @@ fixtures = [
         "Vice President",
     ]]]},
     {"dt": "Department", "filters": [["name", "!=", "All Departments"]]},
-    {"dt": "Client Script", "filters": [["name", "=", "Notification List Subject Format"]]},
+    {"dt": "Client Script", "filters": [["name", "in", [
+    "Notification List Subject Format",
+    "Customer - Hide Create Options",
+    ]]]},
     {"dt": "Document Type Master"}
 ]
 
