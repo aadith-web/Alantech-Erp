@@ -25,6 +25,9 @@ frappe.ui.form.on("Employee Asset Handover", {
 	},
 
 	refresh(frm) {
+		// the server refuses a handover with no asset: listed in the "Required" banner, while the
+		// table itself stays not mandatory (no red border on a new form, ClickUp 14yr2e58jwx)
+		frm.set_df_property("items", "alt_banner_reqd", 1);
 		alt_handover_columns(frm);
 		alt_total_assets(frm);
 		if (frm.doc.docstatus === 1 && frm.doc.asset_movement) {
@@ -406,3 +409,24 @@ function alt_deduction_amount(frm, cdt, cdn, refresh) {
 			if (d && locals[cdt][cdn] && locals[cdt][cdn].asset === row.asset) frappe.model.set_value(cdt, cdn, "deduction_amount", d.asset_value);
 		});
 }
+
+// Assets table: row details view, row editor and totals (public/js/grid_row_views.js)
+(frappe.ui.form.alt_row_views ||= {})["Employee Asset Handover Item"] = {
+	badge: "condition",
+	badge_colors: { Good: "green", Damaged: "red" },
+	sections: {
+		damage_section: { icon: "shield", edit_icon: "alert", edit_hint: __("Required when Condition is Damaged") },
+	},
+	totals: [
+		{
+			label: __("Salary Recovery"),
+			fieldtype: "Currency",
+			tone: "red",
+			// only a Receipt recovers from salary (the server clears the flag on an Issue)
+			value: (rows, frm) =>
+				rows
+					.filter((r) => frm.doc.transaction_type === "Receipt" && r.condition === "Damaged" && cint(r.recover_from_salary))
+					.reduce((sum, r) => sum + flt(r.deduction_amount), 0),
+		},
+	],
+};

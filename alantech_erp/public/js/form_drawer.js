@@ -14,13 +14,17 @@
 //   was, so its sticky header and tab strip stay put (shifting the page up by the scroll offset slid
 //   the tabs over the content). alantech_branding moves its page header / toolbar into the drawer
 //   and leaves a static copy here ([data-at-ghost]); it is removed on close.
-// * Close: click the dimmed area or press Esc, back to the page behind (or the DocType's list when the
-//   form was opened directly). After Save the record is no longer new: it shows as the full page.
+// * Close: the Close button in the drawer's toolbar (after Save) or Esc, back to the page behind (or
+//   the DocType's list when the form was opened directly). A click on the dimmed area does not close
+//   it (half-filled forms were lost by a stray click). The button is added to alantech_branding's
+//   toolbar (or Frappe's page head without it) and put back when the toolbar is redrawn. After Save
+//   the record is no longer new: it shows as the full page.
 (() => {
 	const OPEN = "alt-drawer-open";
 	let base = null; // last page that was not a drawer
 	let behind = null; // page shown behind the open drawer
 	let overlay = null;
+	let watcher = null; // keeps the Close button in the drawer's toolbar
 
 	const drawer = () => (document.body.classList.contains(OPEN) ? document.querySelector(".page-container.alt-drawer") : null);
 
@@ -50,6 +54,39 @@
 		}
 		overlay?.remove();
 		overlay = null;
+		watcher?.disconnect();
+		watcher = null;
+	};
+
+	// Close button after the page's actions. Only added when missing, so the observer that calls
+	// this settles at once.
+	const add_controls = () => {
+		const panel = drawer();
+		if (!panel) return;
+		if (!panel.querySelector(".alt-drawer-close")) {
+			const bar = panel.querySelector(".at-pa") || panel.querySelector(".page-head .page-actions");
+			if (bar) {
+				$(`<button type="button" class="btn alt-drawer-close" title="${__("Close")} (Esc)">
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+						stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+					<span>${__("Close")}</span></button>`)
+					.on("click", close)
+					.appendTo(bar);
+			}
+		}
+	};
+
+	let pending = 0;
+	const watch = (panel) => {
+		add_controls();
+		watcher = new MutationObserver(() => {
+			if (pending) return;
+			pending = requestAnimationFrame(() => {
+				pending = 0;
+				add_controls();
+			});
+		});
+		watcher.observe(panel, { childList: true, subtree: true });
 	};
 
 	$(document).on("page-change", () => {
@@ -77,7 +114,9 @@
 			$(behind).show();
 			behind.scrollTop = Math.max(0, scroll - above);
 		}
-		overlay = $('<div class="alt-drawer-overlay" title="Close"></div>').on("click", close).appendTo(document.body);
+		// dims the page behind; a click on it does nothing (Close button or Esc)
+		overlay = $('<div class="alt-drawer-overlay"></div>').appendTo(document.body);
+		watch(page);
 	});
 
 	$(document).on("keydown", (e) => {
