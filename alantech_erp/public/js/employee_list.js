@@ -269,7 +269,7 @@
 
 // Employee list layout (design: header actions, KPI cards, one toolbar, consolidated columns).
 //   Header      Views ▾ (List / Report / ...) | Export (Report View only) |
-//               Bulk Actions ▾ (Import, Upload Document, uniform registers) | + Add Employee.
+//               Bulk Actions ▾ (Upload Document, uniform registers) | + Add Employee.
 //               The AlanTech toolbar (alantech_branding pageConfig.js "employee") adopts these
 //               buttons and adds the view switcher; no refresh icon for this list.
 //   KPI cards   Total, Active, Suspended, Inactive, Left: counts under the list's other filters;
@@ -440,8 +440,8 @@
 	const prev_onload = settings.onload;
 	settings.onload = function (listview) {
 		add_style();
-		// header buttons: Export (Report View only), then the Bulk Actions group (Import here, then
-		// the Upload Document block above, via prev_onload, and add_bulk_actions)
+		// header buttons: Export (Report View only), then the Bulk Actions group (the Upload Document
+		// block above, via prev_onload, and add_bulk_actions)
 		add_header_actions(listview);
 		if (prev_onload) prev_onload.apply(this, arguments);
 		add_bulk_actions(listview);
@@ -475,11 +475,6 @@
 					}
 				});
 			});
-		}
-		if (frappe.model.can_import(DT)) {
-			listview.page.add_inner_button(__("Import"), () =>
-				frappe.new_doc("Data Import", { reference_doctype: DT, import_type: "Insert New Records" }),
-				__("Bulk Actions"));
 		}
 	}
 
