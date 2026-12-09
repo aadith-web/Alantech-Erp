@@ -178,10 +178,9 @@ class IntegrationTestRelievedAccess(IntegrationTestCase):
 		doc.relieving_date = today()
 		doc.save(ignore_permissions=True)
 		self.assertEqual(frappe.db.get_value("Employee", doc.name, "status"), "Left")
-		# an Active employee is still asked for them
+		# an Active employee is saved too: mandatory fields are not checked on edit
 		other.first_name = other.first_name + " x"
-		with self.assertRaises(frappe.MandatoryError):
-			other.save(ignore_permissions=True)
+		other.save(ignore_permissions=True)
 
 	def test_job_disables_user_when_reportees_block_left(self):
 		user = self.make_user()

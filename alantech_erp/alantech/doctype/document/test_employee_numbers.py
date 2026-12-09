@@ -30,6 +30,7 @@ PAN, PAN_2 = "ABCPE1234F", "ABCPE5678G"
 EMIRATES_TYPE = "_Test Num Emirates ID"
 EMIRATES_ID, EMIRATES_ID_SHOWN = "784199012345676", "784-1990-1234567-6"
 EMIRATES_ID_2, EMIRATES_ID_2_SHOWN = "784198512345673", "784-1985-1234567-3"
+PASSPORT_TYPE = "_Test Num Passport"
 
 
 class IntegrationTestEmployeeNumbers(IntegrationTestCase):
@@ -198,3 +199,51 @@ class IntegrationTestEmployeeNumbers(IntegrationTestCase):
 		self.make_employee("Two", alt_emirates_id=EMIRATES_ID)
 		with self.assertRaises(frappe.DuplicateEntryError):
 			self.upload(EMIRATES_TYPE, EMIRATES_ID_SHOWN)
+
+	# --- Passport (Personal tab <-> Passport documents) ----------------------------
+	def test_passport_both_ways(self):
+		from frappe.utils import add_days, add_years, today
+
+		make_type(PASSPORT_TYPE, number_format="Passport", issue_date_required=1, expiry_required=1)
+		issued, valid = add_days(today(), -30), add_years(today(), 5)
+		self.set_employee(passport_number="p 1234567", date_of_issue=issued, valid_upto=valid, place_of_issue="Kochi")
+		self.assertEqual(self.employee_value("passport_number"), "P1234567")  # stored compact, upper case
+		doc = self.upload(PASSPORT_TYPE)  # blank number, dates and place filled from the Employee
+		self.assertEqual(
+			(doc.card_number, str(doc.issue_date), str(doc.expiry_date), doc.place_of_issue),
+			("P1234567", issued, valid, "Kochi"),
+		)
+		# Employee changed -> document follows
+		self.set_employee(passport_number="Z7654321", place_of_issue="Dubai")
+		self.assertEqual(frappe.db.get_value("Document", doc.name, ["card_number", "place_of_issue"]), ("Z7654321", "Dubai"))
+		# approved document changed -> Employee follows
+		doc.reload()
+		doc.card_number, doc.place_of_issue = "Y1111111", "Delhi"
+		doc.save(ignore_permissions=True)
+		self.assertEqual(self.employee_value("passport_number"), "Y1111111")
+		self.assertEqual(self.employee_value("place_of_issue"), "Delhi")
+
+	def test_passport_format_and_unique(self):
+		make_type(PASSPORT_TYPE, number_format="Passport")
+		with self.assertRaises(InvalidIdentityNumberError):
+			self.set_employee(passport_number="AB12")  # too short
+		with self.assertRaises(frappe.ValidationError):
+			self.upload(PASSPORT_TYPE, "ABCDEFGH")  # no digit
+		# Indian nationals: Indian Passport format, on both sides
+		self.set_employee(alt_nationality="India", passport_number="A1234567")
+		with self.assertRaises(InvalidIdentityNumberError):
+			self.set_employee(passport_number="123456789")
+		with self.assertRaises(frappe.ValidationError):
+			self.upload(PASSPORT_TYPE, "123456789")
+		# another employee's passport
+		with self.assertRaises(frappe.DuplicateEntryError):
+			self.make_employee("Two", passport_number="A1234567")
+
+	def test_passport_listed_not_mandatory(self):
+		from alantech_erp.alantech.doctype.document.document import get_mandatory_documents
+
+		make_type(PASSPORT_TYPE, number_format="Passport", show_on_employee_documents=1)
+		rows = {r["document_type"]: r for r in get_mandatory_documents(self.employee, include_optional=1)}
+		self.assertEqual(rows[PASSPORT_TYPE]["optional"], 1)
+		self.assertEqual(rows[PASSPORT_TYPE]["status"], "Missing")
+		self.assertNotIn(PASSPORT_TYPE, {r["document_type"] for r in get_mandatory_documents(self.employee)})

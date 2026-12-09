@@ -514,6 +514,8 @@ doc_events = {
             "alantech_erp.setup.employee_nationality.validate_indian_ids",
             # Nationality UAE: Emirates ID mandatory; format, unique (ClickUp 14yr2e5945a)
             "alantech_erp.setup.employee_nationality.validate_uae_ids",
+            # Passport Number format (Indian Passport for India), unique; dates (same rules as Passport documents)
+            "alantech_erp.setup.employee_nationality.validate_passport",
             # UAN, ESIC, IFSC, MICR, PF, bank A/C, IBAN, names: formats (setup/employee_bank_details.py)
             "alantech_erp.setup.employee_bank_details.validate_bank_details",
             # Offer Date <= Date of Joining < Confirmation Date = Joining + Probation Period
@@ -798,6 +800,8 @@ override_whitelisted_methods = {
 	# Employee profile > Documents shows the Document Type Master "Mandatory at Joining" documents too
 	# (setup/employee_profile_documents.py wraps HRMS get_profile)
 	"hrms.hr.page.employee_profile.employee_profile.get_profile": "alantech_erp.setup.employee_profile_documents.get_profile",
+	# Employee profile > Employment "Office": "<Branch> - <Location>" (employee_profile_documents.with_office)
+	"hrms.hr.page.employee_profile.employee_profile.save_details": "alantech_erp.setup.employee_profile_documents.save_details",
 	# Documents "Ask for it again" on a mandatory type: creates its Employee Document Type first
 	# Documents actions answer with the list the page refreshes from, so they keep the mandatory rows too
 	"hrms.hr.page.employee_profile.employee_profile.request_document": "alantech_erp.setup.employee_profile_documents.request_document",

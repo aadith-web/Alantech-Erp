@@ -6,6 +6,7 @@ const ALT_NUMBER_EXAMPLES = {
 	Aadhaar: "2345 6789 0124",
 	PAN: "ABCPE1234F",
 	"Indian Passport": "A1234567",
+	Passport: "A1234567",
 	"Indian Driving Licence": "KL07 20110012345",
 	"Emirates ID": "784-1990-1234567-6",
 };

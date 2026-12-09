@@ -4,8 +4,10 @@ import frappe
 from frappe import _
 
 def ignore_mandatory_on_create(doc, method=None):
-    if doc.is_new():
-        doc.flags.ignore_mandatory = True
+    """Employee.before_validate: Frappe's mandatory check never blocks an Employee save. A new
+    employee is checked by validate_required_on_create (first name, gender); a saved one is saved
+    with whatever is filled in, mandatory fields still empty included."""
+    doc.flags.ignore_mandatory = True
 
 def validate_unique_employee(doc, method=None):
     """Employee.validate: block a second employee with the same Employee Number, in any company.
@@ -330,6 +332,9 @@ def validate_required_on_create(doc, method=None):
     """Employee.validate: refuse a new employee without the fields in REQUIRED_ON_CREATE and an email."""
     # tests create bare employees; a test of this rule sets the flag
     if frappe.flags.in_test and not frappe.flags.alt_check_employee_required:
+        return
+    # editing a saved employee: saved as it is, mandatory fields still empty included
+    if not doc.is_new():
         return
     # relieving an employee (status Left, set from the Relieving Date) never waits for the profile
     # fields still missing: their access must go on the Relieving Date (ClickUp 14yr2e595dg)
