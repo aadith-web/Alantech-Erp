@@ -6,7 +6,11 @@ frappe.ui.form.on("Employee Asset Handover", {
 		// created by this document and cancelled/removed by it, so skip the "cancel all linked" prompt
 		frm.ignore_doctypes_on_cancel_all = ["Asset Movement", "Asset Repair", "Asset Salary Deduction"];
 
-		frm.set_query("employee", () => ({ filters: { status: ["!=", "Inactive"] } }));
+		// Issue: Active employees only (the server also refuses a relieved one); Receipt: anyone who
+		// may still hold assets, Left included (ClickUp 14yr2e595dm)
+		frm.set_query("employee", () => ({
+			filters: frm.doc.transaction_type === "Issue" ? { status: "Active" } : { status: ["!=", "Inactive"] },
+		}));
 		frm.set_query("return_location", "items", () => ({
 			query: "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.location_query",
 		}));
@@ -18,14 +22,6 @@ frappe.ui.form.on("Employee Asset Handover", {
 				company: frm.doc.company,
 			},
 		}));
-	},
-
-	onload(frm) {
-		// opened from Employee > Return Assets: fill the table straight away
-		if (frm.is_new() && frm.doc.transaction_type === "Receipt" && frm.doc.employee && !(frm.doc.items || []).some((r) => r.asset)) {
-			frm.trigger("get_assets_held");
-		}
-		alt_first_asset_row(frm);
 	},
 
 	refresh(frm) {
@@ -42,20 +38,21 @@ frappe.ui.form.on("Employee Asset Handover", {
 		}
 	},
 
+	// The table starts empty, also for a Receipt opened from Employee > Return Assets: HR adds the
+	// assets with Add Multiple Assets or Get Assets Held by Employee (drawer cards, user request
+	// 2026-12-08; it used to fill itself)
 	transaction_type(frm) {
 		alt_handover_columns(frm);
 		// the asset list depends on the type, so start over
 		frm.clear_table("items");
-		alt_first_asset_row(frm);
 		frm.refresh_field("items");
-		if (frm.doc.transaction_type === "Receipt" && frm.doc.employee) frm.trigger("get_assets_held");
+		alt_total_assets(frm);
 	},
 
 	employee(frm) {
 		frm.clear_table("items");
-		alt_first_asset_row(frm);
 		frm.refresh_field("items");
-		if (frm.doc.transaction_type === "Receipt" && frm.doc.employee) frm.trigger("get_assets_held");
+		alt_total_assets(frm);
 	},
 
 	items_remove(frm) {
@@ -148,12 +145,141 @@ function alt_handover_columns(frm) {
 	grid.reset_grid();
 }
 
-// A new Issue starts with one empty asset row to fill, instead of an empty "No rows" table
-// (ClickUp 14yr2e58jwx). A Receipt is filled by Get Assets Held.
-function alt_first_asset_row(frm) {
-	if (!frm.is_new() || frm.doc.transaction_type !== "Issue" || (frm.doc.items || []).length) return;
-	frm.add_child("items");
+// A new handover starts with an empty Assets table (new records open in the drawer, where it shows
+// "No assets added yet"); assets are added with Add Multiple Assets, or Get Assets Held for a Receipt.
+// This replaces the first empty row of ClickUp 14yr2e58jwx.
+(frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
+	label: __("Add Multiple Assets"),
+	more_label: __("Pick more assets"),
+	total_label: __("Total Assets (Sum of Qty)"),
+	noun: __("assets"),
+	empty(frm) {
+		const add = `<b>${__("Add Multiple Assets")}</b>`;
+		if (frm.doc.transaction_type === "Receipt" && frm.doc.employee) {
+			return __("Use {0} to pick from inventory or fetch assets held by {1}.", [add, `<b>${frappe.utils.escape_html(frm.doc.employee)}</b>`]);
+		}
+		return __("Use {0} to pick from inventory.", [add]);
+	},
+	pick: (frm) => alt_pick_assets(frm),
+};
+
+// Add Multiple Assets: every asset that can go on this handover (free ones for an Issue, the
+// employee's for a Receipt) with search, Asset Category and Location filters; the ticked ones become
+// rows, filled the way picking the Asset on a row fills it.
+function alt_pick_assets(frm) {
+	const receipt = frm.doc.transaction_type === "Receipt";
+	if (receipt && !frm.doc.employee) {
+		frappe.msgprint({ title: __("Select Employee"), message: __("Select the Employee first: a Receipt lists the assets the employee holds."), indicator: "orange" });
+		return;
+	}
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+	const added = new Set((frm.doc.items || []).map((r) => r.asset).filter(Boolean));
+	const picked = new Set();
+	let assets = [];
+	const d = new frappe.ui.Dialog({
+		title: __("Select Assets"),
+		size: "large",
+		fields: [{ fieldtype: "HTML", fieldname: "body" }],
+		primary_action_label: __("Add Selected Assets"),
+		primary_action: () => {
+			const rows = assets.filter((a) => picked.has(a.asset));
+			if (!rows.length) {
+				frappe.show_alert({ message: __("Tick at least one asset."), indicator: "orange" });
+				return;
+			}
+			alt_add_assets(frm, rows);
+			d.hide();
+		},
+		secondary_action_label: __("Cancel"),
+		secondary_action: () => d.hide(),
+	});
+	d.$wrapper.addClass("alt-pick");
+	const $body = $(d.fields_dict.body.wrapper).html(`
+		<div class="alt-pick__filters">
+			<div><label>${__("Search Asset")}</label><input type="text" class="form-control" data-f="txt" placeholder="${esc(__("Name or ID..."))}"></div>
+			<div><label>${__("Asset Category")}</label><select class="form-control" data-f="category"></select></div>
+			<div><label>${__("Location")}</label><select class="form-control" data-f="location"></select></div>
+		</div>
+		<div class="alt-pick__list"><div class="alt-pick__empty">${__("Loading...")}</div></div>`);
+	const $count = $('<span class="alt-pick__count"></span>').prependTo(d.$wrapper.find(".modal-footer"));
+	const count = () => $count.text(__("{0} new asset(s) selected", [picked.size]));
+	count();
+	const options = (values, all) =>
+		[`<option value="">${esc(all)}</option>`, ...[...new Set(values.filter(Boolean))].sort().map((v) => `<option value="${esc(v)}">${esc(v)}</option>`)].join("");
+
+	const render = () => {
+		const txt = ($body.find('[data-f="txt"]').val() || "").trim().toLowerCase();
+		const category = $body.find('[data-f="category"]').val();
+		const location = $body.find('[data-f="location"]').val();
+		const shown = assets.filter((a) =>
+			(!txt || [a.asset, a.asset_name, a.item_name].some((v) => (v || "").toLowerCase().includes(txt))) &&
+			(!category || a.asset_category === category) &&
+			(!location || a.location === location));
+		$body.find(".alt-pick__list").html(shown.length
+			? shown.map((a) => {
+				const is_added = added.has(a.asset);
+				const sub = [a.asset_category, a.location, a.item_name].filter(Boolean).map(esc).join(" • ");
+				return `<label class="alt-pick__row${is_added ? " is-added" : ""}">
+					<input type="checkbox" data-asset="${esc(a.asset)}" ${is_added || picked.has(a.asset) ? "checked" : ""} ${is_added ? "disabled" : ""}>
+					<div class="alt-pick__main">
+						<div><span class="alt-pick__name">${esc(a.asset_name || a.asset)}</span><span class="alt-pick__id">${esc(a.asset)}</span></div>
+						${sub ? `<div class="alt-pick__sub">${sub}</div>` : ""}
+					</div>
+					<span class="alt-pick__avail">${is_added ? __("Added") : `${receipt ? __("Held") : __("Avail")}: ${cint(a.qty)}`}</span>
+				</label>`;
+			}).join("")
+			: `<div class="alt-pick__empty">${assets.length ? __("No asset matches the filters.") : receipt
+				? __("{0} holds no assets.", [esc(frm.doc.employee_name || frm.doc.employee)])
+				: __("No asset is available to issue.")}</div>`);
+	};
+	$body.on("input change", "[data-f]", frappe.utils.debounce(render, 120));
+	$body.on("change", "input[data-asset]", function () {
+		this.checked ? picked.add(this.dataset.asset) : picked.delete(this.dataset.asset);
+		count();
+	});
+	d.show();
+	frappe
+		.xcall(`${ALT_HANDOVER}.get_pickable_assets`, {
+			transaction_type: frm.doc.transaction_type,
+			employee: frm.doc.employee || null,
+			company: frm.doc.company || null,
+		})
+		.then((list) => {
+			assets = list || [];
+			$body.find('[data-f="category"]').html(options(assets.map((a) => a.asset_category), __("All Categories")));
+			$body.find('[data-f="location"]').html(options(assets.map((a) => a.location), __("All Locations")));
+			render();
+			$body.find('[data-f="txt"]').trigger("focus");
+		});
+}
+
+function alt_add_assets(frm, assets) {
+	const receipt = frm.doc.transaction_type === "Receipt";
+	// rows left without an asset are filled first
+	const blanks = (frm.doc.items || []).filter((r) => !r.asset);
+	assets.forEach((a) => {
+		const values = {
+			asset: a.asset, asset_name: a.asset_name, current_location: a.location,
+			return_location: receipt ? a.location : null,
+			available_qty: a.qty, warranty: a.warranty, warranty_expiry_date: a.warranty_expiry_date,
+			// Receipt: everything the employee holds; Issue: 1 to start with
+			qty: receipt ? a.qty || 1 : 1, condition: "Good",
+		};
+		const blank = blanks.shift();
+		if (blank) Object.assign(blank, values);
+		else frm.add_child("items", values);
+	});
 	frm.refresh_field("items");
+	frm.dirty();
+	alt_total_assets(frm);
+	const expired = assets.filter((a) => a.warranty_expired && !receipt);
+	if (expired.length) {
+		frappe.show_alert({
+			message: __("Warranty expired: {0}", [expired.map((a) => `${a.asset} (${frappe.datetime.str_to_user(a.warranty_expiry_date)})`).join(", ")]),
+			indicator: "orange",
+		}, 8);
+	}
+	frappe.show_alert({ message: __("{0} asset(s) added", [assets.length]), indicator: "green" });
 }
 
 // Total Assets = number of assets in the table, kept up to date while editing (ClickUp 14yr2e58jwz)

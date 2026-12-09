@@ -331,6 +331,10 @@ def validate_required_on_create(doc, method=None):
     # tests create bare employees; a test of this rule sets the flag
     if frappe.flags.in_test and not frappe.flags.alt_check_employee_required:
         return
+    # relieving an employee (status Left, set from the Relieving Date) never waits for the profile
+    # fields still missing: their access must go on the Relieving Date (ClickUp 14yr2e595dg)
+    if doc.status == "Left" and not doc.is_new():
+        return
     meta = frappe.get_meta("Employee")
     missing = [
         _(meta.get_label(field)) if field != EMAIL_FIELDS else _("Company Email or Personal Email")

@@ -1,0 +1,431 @@
+// Child tables in the new-record drawer (form_drawer.js) as stacked cards, no sideways scrolling.
+// Every Table field of a form shown in the drawer gets, in place of Frappe's grid:
+//   toolbar   the table's picker ("+ Add Multiple Assets", see PICKERS below; else Frappe's Add Multiple
+//             when the grid has it), the Button fields of the table's section (e.g. Get Assets Held by
+//             Employee, moved here from above the table), Clear all
+//   empty     a "No assets added yet" box saying how to add rows
+//   card      # · title (a "... Name" field, e.g. Asset Name) · ID chip (the row's main Link, e.g. the
+//             Asset) · delete; a muted line of the read-only details (Location, Warranty...); then the
+//             fields in 3 columns: read-only numbers as badges, editable fields as real Frappe controls
+//             (numbers with − / +), long text full width. depends_on is followed (doc = row,
+//             parent = the form), so Damage Details appears once Condition is Damaged.
+//   footer    Line Items, the total of the quantity column, "+ Pick more assets" (picker) or "+ Add row"
+// Cards only: no switch back to Frappe's table inside the drawer.
+// PICKERS: a form script registers how rows of a child DocType are picked, e.g.
+//   (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
+//     label, more_label, total_label, empty(frm) -> html, pick(frm, grid) }
+// The grid stays the real one underneath (hidden): add / remove go through it, so every form script
+// (row add / remove events, totals, fetches) runs as before. Values are set with frappe.model, the
+// way the grid's own row form does. Outside the drawer (after Save: the full page) the grid shows.
+// Styles: public/css/alantech_desk.css ("Drawer table cards").
+(() => {
+	if (window.__alt_drawer_cards) return;
+	window.__alt_drawer_cards = true;
+
+	const pickers = () => (frappe.ui.form.alt_table_pickers ||= {});
+	const picker_of = (grid) => pickers()[grid.df.options];
+	const NUMERIC = ["Int", "Float", "Currency", "Percent"];
+	const LONG = ["Small Text", "Text", "Long Text", "Text Editor", "Code"];
+	const META_TYPES = ["Data", "Link", "Date", "Datetime", "Select", "Dynamic Link", "Read Only"];
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+
+	const in_drawer = (frm) =>
+		!!frm?.page?.wrapper && document.body.classList.contains("alt-drawer-open") &&
+		!!$(frm.page.wrapper).closest(".page-container.alt-drawer").length;
+
+	function visible(df, row, frm) {
+		if (df.hidden) return false;
+		const expr = df.depends_on;
+		if (!expr) return true;
+		try {
+			if (expr.startsWith("eval:")) return !!frappe.utils.eval(expr.slice(5), { doc: row, parent: frm.doc });
+			return !!row[expr];
+		} catch (e) {
+			return true;
+		}
+	}
+
+	// which fields go where, from the child DocType's fields
+	function plan(grid) {
+		const fields = (grid.docfields || frappe.meta.get_docfields(grid.df.options)).filter(
+			(df) => !frappe.model.no_value_type.includes(df.fieldtype) && !df.hidden
+		);
+		const main_link = fields.find((df) => df.fieldtype === "Link" && df.reqd) || fields.find((df) => df.fieldtype === "Link" && df.in_list_view);
+		const title = fields.find((df) => df.read_only && ["Data", "Read Only"].includes(df.fieldtype) && /(_name|title)$/.test(df.fieldname));
+		const qty = fields.find((df) => !df.read_only && NUMERIC.includes(df.fieldtype) && /^(qty|quantity)$/.test(df.fieldname));
+		const meta = [], cells = [];
+		for (const df of fields) {
+			if (df === title || (df === main_link && title)) continue;
+			if (df.read_only && !NUMERIC.includes(df.fieldtype) && META_TYPES.includes(df.fieldtype)) meta.push(df);
+			else if (df.read_only && !NUMERIC.includes(df.fieldtype)) continue; // read-only checks / text: shown by the form
+			else cells.push(df);
+		}
+		return { main_link, title, qty, meta, cells };
+	}
+
+	/* ---------------------------------------------------------------- rendering */
+
+	function sync(grid) {
+		const frm = grid.frm;
+		const control = grid.wrapper && $(grid.wrapper).closest(".frappe-control")[0];
+		if (!frm || !control) return;
+		const on = in_drawer(frm);
+		const host = control.querySelector(":scope > .alt-tc");
+		control.classList.toggle("alt-tc-cards", on);
+		if (!on) {
+			host?.remove();
+			control.classList.remove("alt-tc-on", "alt-tc-same-label");
+			moved_buttons(grid).forEach((c) => c.$wrapper?.removeClass("alt-tc-moved"));
+			return;
+		}
+		control.classList.add("alt-tc-on");
+		// "Assets" section heading over an "Assets" table: the table's own label goes
+		const head = $(control).closest(".form-section").find(".section-head").first().text().trim();
+		const label = __(grid.df.label || "");
+		control.classList.toggle("alt-tc-same-label", !!head && head.toLowerCase() === label.trim().toLowerCase());
+		const first_row = (grid.grid_rows || [])[0];
+		if (first_row) patch_row(Object.getPrototypeOf(first_row));
+		const st = grid.__alt_tc || (grid.__alt_tc = { plan: plan(grid), cards: new Map() });
+		let $host = host ? $(host) : null;
+		if (!$host) {
+			$host = $(`<div class="alt-tc">
+				<div class="alt-tc__bar"></div>
+				<div class="alt-tc__list"></div>
+				<div class="alt-tc__foot"></div>
+			</div>`).appendTo(control);
+			st.cards = new Map();
+		}
+		render_actions(grid, $host);
+		render_cards(grid, $host, st);
+		render_foot(grid, $host, st);
+	}
+
+	const editable = (grid) => grid.is_editable() && !grid.frm.doc.docstatus;
+	const can_add = (grid) => editable(grid) && !(grid.cannot_add_rows || grid.df.cannot_add_rows);
+	const can_delete = (grid) => editable(grid) && !(grid.cannot_delete_rows || grid.df.cannot_delete_rows);
+
+	// Button fields in the table's section (e.g. Get Assets Held by Employee): shown in the toolbar
+	function moved_buttons(grid) {
+		const section = $(grid.wrapper).closest(".form-section")[0];
+		if (!section) return [];
+		return [...section.querySelectorAll('.frappe-control[data-fieldtype="Button"]')]
+			.map((el) => grid.frm.fields_dict[el.dataset.fieldname])
+			.filter(Boolean);
+	}
+
+	const plus = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+	const download = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+
+	function open_picker(grid) {
+		const picker = picker_of(grid);
+		if (picker) return picker.pick(grid.frm, grid);
+		grid.add_new_row();
+		sync(grid);
+	}
+
+	function render_actions(grid, $host) {
+		const frm = grid.frm;
+		const $a = $host.find(".alt-tc__bar").empty();
+		const picker = picker_of(grid);
+		if (can_add(grid)) {
+			if (picker) {
+				$(`<button type="button" class="alt-tc__btn alt-tc__btn--primary">${plus}${esc(picker.label || __("Add Multiple"))}</button>`)
+					.on("click", () => open_picker(grid)).appendTo($a);
+			} else {
+				const multiple = $(grid.wrapper).find(".grid-add-multiple-rows:not(.hidden)");
+				if (multiple.length) {
+					$(`<button type="button" class="alt-tc__btn alt-tc__btn--primary">${plus}${esc(multiple.text().trim() || __("Add Multiple"))}</button>`)
+						.on("click", () => multiple.trigger("click")).appendTo($a);
+				}
+			}
+		}
+		moved_buttons(grid).forEach((ctrl) => {
+			ctrl.$wrapper?.addClass("alt-tc-moved");
+			if (!visible(ctrl.df, frm.doc, frm) || frm.doc.docstatus) return;
+			$(`<button type="button" class="alt-tc__btn">${download}${esc(__(ctrl.df.label))}</button>`)
+				.on("click", () => frm.script_manager.trigger(ctrl.df.fieldname, frm.doctype, frm.docname))
+				.appendTo($a);
+		});
+		$('<span class="alt-tc__spacer"></span>').appendTo($a);
+		if ((grid.get_data() || []).length && can_delete(grid)) {
+			$(`<button type="button" class="alt-tc__link">${__("Clear all")}</button>`)
+				.on("click", () => frappe.confirm(__("Remove all rows of {0}?", [__(grid.df.label)]), () => {
+					frm.clear_table(grid.df.fieldname);
+					frm.dirty();
+					frm.refresh_field(grid.df.fieldname);
+				})).appendTo($a);
+		}
+		$a.toggle(!!$a.children(":not(.alt-tc__spacer)").length);
+	}
+
+	function render_cards(grid, $host, st) {
+		const rows = grid.get_data() || [];
+		const list = $host.find(".alt-tc__list")[0];
+		// cards of removed rows go; existing cards are kept (a control being typed in keeps its focus)
+		for (const [name, card] of st.cards) {
+			if (!rows.some((r) => r.name === name)) {
+				card.el.remove();
+				st.cards.delete(name);
+			}
+		}
+		rows.forEach((row, i) => {
+			let card = st.cards.get(row.name);
+			if (!card) {
+				card = make_card(grid, row, st);
+				st.cards.set(row.name, card);
+			}
+			if (list.children[i] !== card.el) list.insertBefore(card.el, list.children[i] || null);
+			update_card(grid, row, card, st, i);
+		});
+		if (!rows.length) {
+			list.querySelector(".alt-tc__empty")?.remove();
+			list.insertAdjacentHTML("beforeend", empty_html(grid));
+		} else list.querySelector(".alt-tc__empty")?.remove();
+	}
+
+	function empty_html(grid) {
+		const picker = picker_of(grid);
+		const what = picker?.noun || __(grid.df.label || "rows").toLowerCase();
+		const hint = picker?.empty
+			? picker.empty(grid.frm)
+			: can_add(grid) ? __("Use {0} to add the first row.", [`<b>+ ${__("Add row")}</b>`]) : "";
+		return `<div class="alt-tc__empty">
+			<span class="alt-tc__empty-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></span>
+			<div class="alt-tc__empty-title">${esc(__("No {0} added yet", [what]))}</div>
+			${hint ? `<div class="alt-tc__empty-text">${hint}</div>` : ""}
+		</div>`;
+	}
+
+	function make_card(grid, row, st) {
+		const el = document.createElement("div");
+		el.className = "alt-tc__card";
+		el.innerHTML = `<div class="alt-tc__head">
+				<span class="alt-tc__idx"></span>
+				<div class="alt-tc__title"><span class="alt-tc__name"></span><span class="alt-tc__chip"></span></div>
+				<button type="button" class="alt-tc__del" title="${esc(__("Remove"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
+			</div>
+			<div class="alt-tc__meta"></div>
+			<div class="alt-tc__grid"></div>`;
+		el.querySelector(".alt-tc__del").addEventListener("click", () => {
+			const grid_row = grid.grid_rows_by_docname?.[row.name];
+			if (grid_row) grid_row.remove();
+		});
+		return { el, controls: {} };
+	}
+
+	function update_card(grid, row, card, st, i) {
+		const { frm } = grid;
+		const p = st.plan;
+		const el = card.el;
+		el.querySelector(".alt-tc__idx").textContent = row.idx || i + 1;
+		const title = p.title && row[p.title.fieldname];
+		const link = p.main_link && row[p.main_link.fieldname];
+		el.querySelector(".alt-tc__name").textContent = title || link || __("Row {0}", [row.idx || i + 1]);
+		const chip = el.querySelector(".alt-tc__chip");
+		chip.textContent = title && link ? link : "";
+		chip.hidden = !(title && link);
+		el.querySelector(".alt-tc__del").hidden = !can_delete(grid);
+
+		// read-only details on one line
+		el.querySelector(".alt-tc__meta").innerHTML = p.meta
+			.filter((df) => row[df.fieldname] && visible(df, row, frm))
+			.map((df) => `<span class="alt-tc__fact" title="${esc(__(df.label))}"><span class="alt-tc__fact-label">${esc(__(df.label))}:</span> ${frappe.format(row[df.fieldname], df, { inline: true }, row)}</span>`)
+			.join("");
+
+		// cells: the main Link only while empty (then it is the title / chip)
+		const gridEl = el.querySelector(".alt-tc__grid");
+		const cells = p.title && p.main_link && !link ? [p.main_link, ...p.cells] : p.cells;
+		const want = [];
+		cells.forEach((df) => {
+			if (!visible(df, row, frm)) return;
+			const cell = card.controls[df.fieldname] || (card.controls[df.fieldname] = make_cell(grid, row, df));
+			cell.update(row);
+			want.push(cell.el);
+		});
+		// same cells in the same order: leave the DOM alone (focus stays where the user is typing)
+		const have = [...gridEl.children];
+		if (have.length !== want.length || have.some((node, k) => node !== want[k])) {
+			have.forEach((node) => !want.includes(node) && node.remove());
+			want.forEach((node) => gridEl.appendChild(node));
+		}
+	}
+
+	function make_cell(grid, row, df) {
+		const el = document.createElement("div");
+		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) ? " is-wide" : "");
+		el.dataset.fieldname = df.fieldname;
+		const label = `<div class="alt-tc__label">${esc(__(df.label))}${df.reqd ? ' <span class="text-danger">*</span>' : ""}</div>`;
+		const ro = df.read_only || !editable(grid);
+		if (ro) {
+			el.innerHTML = `${label}<div class="alt-tc__value"></div>`;
+			return {
+				el,
+				update(r) {
+					const v = r[df.fieldname];
+					el.querySelector(".alt-tc__value").innerHTML = v == null || v === ""
+						? '<span class="alt-tc__dash">—</span>'
+						: `<span class="alt-tc__badge">${frappe.format(v, df, { inline: true }, r)}</span>`;
+				},
+			};
+		}
+		el.innerHTML = label;
+		const body = document.createElement("div");
+		body.className = "alt-tc__input";
+		el.appendChild(body);
+		const control = frappe.ui.form.make_control({
+			df: { ...df, label: "", description: "" },
+			parent: body,
+			frm: grid.frm,
+			doc: row,
+			doctype: row.doctype,
+			docname: row.name,
+			render_input: true,
+			only_input: true,
+		});
+		control.doctype = row.doctype;
+		control.docname = row.name;
+		control.doc = row;
+		control.refresh();
+		// numbers: − / + around the input
+		if (["Int", "Float"].includes(df.fieldtype)) {
+			body.classList.add("alt-tc__stepper");
+			const step = (d) => {
+				const v = Math.max(0, (flt(row[df.fieldname]) || 0) + d);
+				frappe.model.set_value(row.doctype, row.name, df.fieldname, v);
+			};
+			$(`<button type="button" class="alt-tc__step" aria-label="${esc(__("Less"))}">−</button>`).on("click", () => step(-1)).prependTo(body);
+			$(`<button type="button" class="alt-tc__step" aria-label="${esc(__("More"))}">+</button>`).on("click", () => step(1)).appendTo(body);
+		}
+		return {
+			el,
+			control,
+			update(r) {
+				control.doc = r;
+				// keep what the user is typing
+				if (!el.contains(document.activeElement)) control.refresh();
+			},
+		};
+	}
+
+	function render_foot(grid, $host, st) {
+		const rows = grid.get_data() || [];
+		const qty = st.plan.qty;
+		const picker = picker_of(grid);
+		const total = qty ? rows.reduce((a, r) => a + flt(r[qty.fieldname]), 0) : null;
+		const total_label = picker?.total_label || __("Total {0}", [__(qty?.label || "")]);
+		const $f = $host.find(".alt-tc__foot").html(`
+			<div class="alt-tc__stat"><span>${__("Line Items")}</span><b>${rows.length}</b></div>
+			${qty ? `<div class="alt-tc__stat"><span>${esc(total_label)}</span><b>${format_number(total, null, 0)} <em class="alt-tc__auto">${__("Auto-calculated")}</em></b></div>` : ""}
+			<span class="alt-tc__spacer"></span>`);
+		if (can_add(grid)) {
+			$(`<button type="button" class="alt-tc__link alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)
+				.on("click", () => open_picker(grid))
+				.appendTo($f);
+		}
+	}
+
+	/* ---------------------------------------------------------------- hooks */
+
+	// Frappe v16 does not expose the Grid class (frappe.ui.form.Grid is undefined): take it from the
+	// first grid a form builds and wrap its refresh once. Grids built before that keep a debounced
+	// refresh bound to the old method, so theirs is rebound too.
+	function patch_grid(grid) {
+		const proto = Object.getPrototypeOf(grid);
+		if (!proto.__alt_tc_patched) {
+			proto.__alt_tc_patched = true;
+			const refresh = proto.refresh;
+			proto.refresh = function (...args) {
+				const out = refresh.apply(this, args);
+				try {
+					sync(this);
+					watch(this);
+				} catch (e) {
+					console.error(e); // the grid stays as Frappe drew it
+				}
+				return out;
+			};
+		}
+		const row = (grid.grid_rows || [])[0];
+		if (row) patch_row(Object.getPrototypeOf(row));
+		if (!grid.__alt_tc_bound) {
+			grid.__alt_tc_bound = true;
+			grid.debounced_refresh = frappe.utils.debounce(grid.refresh.bind(grid), 100);
+		}
+	}
+	// A script opening a row's form (e.g. the handover's Damage Details on a Damaged row) gets the card
+	// instead: the hidden grid's row form would put Frappe's freeze backdrop over the drawer.
+	const cards_active = (grid) => !!grid?.frm && in_drawer(grid.frm);
+	function focus_card(grid_row) {
+		const card = grid_row.grid.__alt_tc?.cards.get(grid_row.doc?.name);
+		if (!card) return;
+		card.el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+		card.el.classList.add("is-flash");
+		setTimeout(() => card.el.classList.remove("is-flash"), 1200);
+		const empty = [...card.el.querySelectorAll(".alt-tc__input input, .alt-tc__input textarea, .alt-tc__input select")]
+			.find((input) => !input.value);
+		empty?.focus();
+	}
+	function patch_row(proto) {
+		if (proto.__alt_tc_patched) return;
+		proto.__alt_tc_patched = true;
+		const toggle_view = proto.toggle_view;
+		proto.toggle_view = function (show, callback) {
+			if (show !== false && cards_active(this.grid)) {
+				setTimeout(() => focus_card(this), 50);
+				callback && callback();
+				return this;
+			}
+			return toggle_view.apply(this, arguments);
+		};
+		const show_form = proto.show_form;
+		proto.show_form = function () {
+			if (cards_active(this.grid)) {
+				setTimeout(() => focus_card(this), 50);
+				return;
+			}
+			return show_form.apply(this, arguments);
+		};
+	}
+
+	frappe.ui.form.alt_in_drawer = in_drawer;
+
+	const grids_of = (frm) => Object.values(frm?.fields_dict || {}).map((f) => f.grid).filter(Boolean);
+
+	// a value changed in a row (typed, fetched, set by a script): its card follows
+	const watched = new Set();
+	function watch(grid) {
+		const cdt = grid.df.options;
+		if (watched.has(cdt)) return;
+		watched.add(cdt);
+		let t = null;
+		frappe.model.on(cdt, "*", (fieldname, value, doc) => {
+			clearTimeout(t);
+			t = setTimeout(() => {
+				const g = cur_frm?.fields_dict?.[doc.parentfield]?.grid;
+				if (g && g.df.options === cdt) sync(g);
+			}, 30);
+		});
+	}
+
+	// the drawer opens / closes around an already drawn form: show or drop the cards
+	$(document).on("page-change", () => {
+		setTimeout(() => {
+			const frm = window.cur_frm;
+			if (!frm || frappe.get_route()[0] !== "Form") return;
+			grids_of(frm).forEach((g) => {
+				patch_grid(g);
+				watch(g);
+				sync(g);
+			});
+		}, 60);
+	});
+	// every form refresh: patch (first time) and redraw; a parent value can change what a row shows
+	// (depends_on on parent.*)
+	$(document).on("form-refresh", (e, frm) => {
+		grids_of(frm).forEach((g) => {
+			patch_grid(g);
+			watch(g);
+			sync(g);
+		});
+	});
+})();

@@ -12,6 +12,9 @@ and its Additional Salary ("Asset Recovery" Deduction); Recover From Salary unti
 Missing deduction notifies HR Managers and leaves the Custodian; the wrong custodian is refused;
 cancelling the deduction / the Receipt cancels the Additional Salary; a submitted Salary Slip that
 deducted it blocks the cancel; the salary slip shows the deduction.
+Left / relieved employees (ClickUp 14yr2e595dm): no Issue once the Relieving Date has come (status
+still Active); a damaged return is dated on the Relieving Date; when payroll cannot take the deduction
+the return and its Asset Repair still go through, without the deduction.
 Data: each test runs in a savepoint that is rolled back.
 """
 
@@ -201,3 +204,55 @@ class IntegrationTestAssetSalaryDeduction(IntegrationTestCase):
 			frappe.db.set_value("Salary Detail", {"parent": slip.name}, "docstatus", 1)
 		with self.assertRaisesRegex(AssetSalaryDeductionError, "already deducted"):
 			doc.cancel()
+
+	# --- left / relieved employee (ClickUp 14yr2e595dm) -------------------
+	def relieve(self, employee, days=-1):
+		from frappe.utils import add_days
+
+		frappe.db.set_value("Employee", employee, "relieving_date", add_days(nowdate(), days))  # status stays Active
+
+	def test_issue_refused_to_relieved_employee(self):
+		self.relieve(self.employee)
+		with self.assertRaisesRegex(frappe.ValidationError, "Cannot assign asset to a Left / Relieved employee"):
+			self.handover("Issue")
+
+	def test_issue_allowed_while_serving_notice(self):
+		self.relieve(self.employee, days=20)  # Relieving Date still ahead
+		self.assertEqual(self.handover("Issue").docstatus, 1)
+
+	def test_issue_refused_to_left_employee(self):
+		frappe.db.set_value("Employee", self.employee, "status", "Left")
+		with self.assertRaisesRegex(frappe.ValidationError, "Cannot assign asset to a Left employee"):
+			self.handover("Issue")
+
+	def test_relieved_damaged_return_deducted_on_relieving_date(self):
+		from frappe.utils import getdate
+
+		self.handover("Issue")
+		self.relieve(self.employee)
+		receipt = self.handover("Receipt", condition="Damaged", issue_description="Screen cracked")
+		row = receipt.items[0]
+		self.assertTrue(row.asset_repair and row.asset_salary_deduction)
+		payroll_date = frappe.db.get_value(DOCTYPE, row.asset_salary_deduction, "payroll_date")
+		relieving = frappe.db.get_value("Employee", self.employee, "relieving_date")
+		self.assertLessEqual(getdate(payroll_date), getdate(relieving))
+
+	def test_return_not_blocked_when_payroll_cannot_deduct(self):
+		from unittest.mock import patch
+
+		from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import AssetSalaryDeduction
+
+		self.handover("Issue")
+		self.relieve(self.employee)
+
+		def refuse(doc):
+			frappe.throw("Payroll for the Relieving Date is already done.")
+
+		with patch.object(AssetSalaryDeduction, "validate_payroll_date", refuse):
+			receipt = self.handover("Receipt", condition="Damaged", issue_description="Screen cracked")
+		row = receipt.items[0]
+		self.assertEqual(receipt.docstatus, 1)  # received
+		self.assertTrue(row.asset_repair)  # sent to repair
+		self.assertFalse(row.asset_salary_deduction)  # only the deduction is left out
+		self.assertFalse(frappe.db.exists(DOCTYPE, {"employee_asset_handover": receipt.name}))
+		self.assertFalse(frappe.db.get_value("Asset", self.asset.name, "custodian"))

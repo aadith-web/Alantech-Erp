@@ -6,7 +6,8 @@ Activate from the list row actions (HR only), Left once the Relieving Date has c
 Run:
     bench --site alantech.localhost run-tests --module alantech_erp.tests.test_employee_exit
 
-Unit: which employees have exited. Integration: on save, the daily job, the row actions.
+Unit: which employees have exited. Integration: on save, the hourly job, the row actions, and
+(ClickUp 14yr2e595dg) no access once relieved: login refused, user disabled when Left is refused.
 Data: each test runs in a savepoint that is rolled back.
 """
 
@@ -14,7 +15,13 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 from frappe.utils import add_days, today
 
-from alantech_erp.setup.employee_exit import has_exited, mark_exited_employees, set_employee_status
+from alantech_erp.setup.employee_exit import (
+	block_exited_login,
+	has_exited,
+	login_block_reason,
+	mark_exited_employees,
+	set_employee_status,
+)
 
 PREFIX = "TEST-EEXIT"
 
@@ -107,3 +114,90 @@ class IntegrationTestEmployeeStatus(IntegrationTestCase):
 		self.addCleanup(frappe.set_user, "Administrator")
 		with self.assertRaises(frappe.PermissionError):
 			set_employee_status(doc.name, "suspend")
+
+
+class IntegrationTestRelievedAccess(IntegrationTestCase):
+	"""ClickUp 14yr2e595dg: a relieved employee keeps no access."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("eexit_access")
+		self.addCleanup(frappe.db.rollback, save_point="eexit_access")
+		self.company = frappe.db.get_value("Company", {}, "name")
+		frappe.db.commit = lambda: None  # the hourly job commits: keep the test inside its savepoint
+		self.addCleanup(delattr, frappe.db, "commit")
+
+	def make_user(self):
+		email = f"{PREFIX.lower()}-{frappe.generate_hash(length=6)}@example.com"
+		frappe.get_doc({"doctype": "User", "email": email, "first_name": PREFIX, "send_welcome_email": 0,
+			"user_type": "System User"}).insert(ignore_permissions=True)
+		return email
+
+	def make(self, **values):
+		return frappe.get_doc({
+			"doctype": "Employee",
+			"first_name": f"{PREFIX} {frappe.generate_hash(length=5)}",
+			"gender": "Male",
+			"date_of_birth": "1990-01-15",
+			"date_of_joining": add_days(today(), -400),
+			"company": self.company,
+			"create_user_automatically": 0,
+			**values,
+		}).insert(ignore_permissions=True)
+
+	def test_login_refused_once_relieving_date_comes(self):
+		user = self.make_user()
+		doc = self.make(user_id=user)
+		self.assertIsNone(login_block_reason(user))
+		# the date comes while the status is still Active (job not run yet)
+		frappe.db.set_value("Employee", doc.name, "relieving_date", today())
+		self.assertEqual(login_block_reason(user), "Left")
+		with self.assertRaises(frappe.AuthenticationError):
+			block_exited_login(frappe._dict(user=user))
+		self.assertIsNone(login_block_reason("Administrator"))
+
+	def test_future_relieving_date_still_logs_in(self):
+		user = self.make_user()
+		self.make(user_id=user, relieving_date=add_days(today(), 3))
+		self.assertIsNone(login_block_reason(user))
+		block_exited_login(frappe._dict(user=user))  # no error
+
+	def test_left_on_save_disables_user(self):
+		user = self.make_user()
+		doc = self.make(user_id=user)
+		doc.relieving_date = today()
+		doc.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("Employee", doc.name, "status"), "Left")
+		self.assertEqual(frappe.db.get_value("User", user, "enabled"), 0)
+
+	def test_left_not_blocked_by_missing_profile_fields(self):
+		doc = self.make()  # no department, designation, grade ... (an old / imported record)
+		other = self.make()
+		frappe.flags.alt_check_employee_required = True
+		self.addCleanup(setattr, frappe.flags, "alt_check_employee_required", False)
+		doc.relieving_date = today()
+		doc.save(ignore_permissions=True)
+		self.assertEqual(frappe.db.get_value("Employee", doc.name, "status"), "Left")
+		# an Active employee is still asked for them
+		other.first_name = other.first_name + " x"
+		with self.assertRaises(frappe.MandatoryError):
+			other.save(ignore_permissions=True)
+
+	def test_job_disables_user_when_reportees_block_left(self):
+		user = self.make_user()
+		manager = self.make(user_id=user)
+		self.make(reports_to=manager.name)  # Active reportee: ERPNext refuses Left
+		frappe.db.set_value("Employee", manager.name, "relieving_date", today())
+		hr = frappe.get_all("Has Role", filters={"role": "HR Manager", "parenttype": "User",
+			"parent": ["not in", ["Administrator"]]}, pluck="parent")
+		mark_exited_employees()
+		self.assertEqual(frappe.db.get_value("Employee", manager.name, "status"), "Active")
+		self.assertEqual(frappe.db.get_value("User", user, "enabled"), 0)
+		notes = frappe.get_all("Notification Log", filters={"document_type": "Employee",
+			"document_name": manager.name}, pluck="for_user")
+		if hr:
+			self.assertTrue(notes)
+		# the next run does not notify again
+		mark_exited_employees()
+		self.assertEqual(len(frappe.get_all("Notification Log", filters={"document_type": "Employee",
+			"document_name": manager.name})), len(notes))
