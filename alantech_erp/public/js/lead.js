@@ -54,4 +54,34 @@ frappe.ui.form.on("Lead", {
   },
   mobile_no: (frm) => alt_lead_check_mobile(frm, "mobile_no"),
   whatsapp_no: (frm) => alt_lead_check_mobile(frm, "whatsapp_no"),
+
+  // Mobile No / Email ID already used by another lead: Yes moves it to this lead, No cancels the save
+  async before_save(frm) {
+    if (!frm.doc.mobile_no && !frm.doc.email_id) return;
+    const args = { lead: frm.is_new() ? "" : frm.doc.name, mobile_no: frm.doc.mobile_no, email_id: frm.doc.email_id };
+    const { message: conflicts } = await frappe.call({
+      method: "alantech_erp.sales.lead.find_lead_conflicts",
+      args,
+    });
+    if (!conflicts || !conflicts.length) return;
+
+    const lines = conflicts
+      .map((c) => {
+        const label = c.field === "mobile_no" ? __("Mobile No") : __("Email ID");
+        return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with lead")} <b>${frappe.utils.escape_html(c.lead_title)}</b></li>`;
+      })
+      .join("");
+    const message = `<ul>${lines}</ul>${__("Move it to this lead? Yes removes it from the lead above and gives that lead another value from its contact (if it has none, saving stops); No cancels saving.")}`;
+
+    const yes = await new Promise((resolve) => frappe.confirm(message, () => resolve(true), () => resolve(false)));
+    if (!yes) {
+      frappe.validated = false;
+      return;
+    }
+    await frappe.call({
+      method: "alantech_erp.sales.lead.release_lead_values",
+      args,
+      freeze: true,
+    });
+  },
 });
