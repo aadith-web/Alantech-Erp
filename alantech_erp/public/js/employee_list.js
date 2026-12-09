@@ -93,18 +93,7 @@
 
 			// same menu design as the page "..." menu (window.alt_row_menu, list_actions.js);
 			// the items are worked out on every open, so they follow the row's current status
-			window.alt_row_menu($cell.find(".alt-emp-dots"), () => {
-				const row = (listview.data || []).find((d) => d.name === name) || { name };
-				// Suspended, Inactive and Left employees get View Details plus, for HR, the Account
-				// Status items that apply (none for Left, see their `show`); no HR Actions
-				const items = ALT_ROW_ITEMS.filter((item) => item.show(row) &&
-					(!row.status || row.status === "Active" || item.act === "view" || item.group === G_STATUS));
-				return items.map((item) => ({
-					label: item.label,
-					group: item.group,
-					action: () => alt_row_action(item.act, name, listview),
-				}));
-			});
+			window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_menu_items(name, listview));
 
 			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
@@ -127,6 +116,20 @@
 		{ act: "shift", group: G_HR, label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
 		{ act: "uniform", group: G_HR, label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
 	];
+
+	// the items of one row's menu, worked out on every open so they follow the row's current status.
+	// Suspended, Inactive and Left employees get View Details plus, for HR, the Account Status items
+	// that apply (none for Left, see their `show`); no HR Actions.
+	function alt_row_menu_items(name, listview) {
+		const row = (listview.data || []).find((d) => d.name === name) || { name };
+		const items = ALT_ROW_ITEMS.filter((item) => item.show(row) &&
+			(!row.status || row.status === "Active" || item.act === "view" || item.group === G_STATUS));
+		return items.map((item) => ({
+			label: item.label,
+			group: item.group,
+			action: () => alt_row_action(item.act, name, listview),
+		}));
+	}
 
 	function alt_row_action(act, name, listview) {
 		const row = (listview.data || []).find((d) => d.name === name) || { name };
@@ -285,8 +288,9 @@
 //               can be switched on in Columns ▾. Empty values show a muted "—".
 //   Footer      numbered pages + "10 per page" (alantech_branding nativePager.js, alt_pager below).
 //   Report View the same header (view switcher, Export) without Bulk Actions or Add Employee, no KPI
-//               cards, no Columns / List / Grid; its datatable draws the Employee, Reporting To and
-//               Status cells like the list (REPORT_CELLS), with the same pager.
+//               cards, no List / Grid; its datatable keeps Frappe's own columns and values (ID, Full Name,
+//               Image, Department, ...), with the list's row height, header band and pager. Columns ▾
+//               there lists the report table's columns (open_report_columns).
 // The uniform values are Employee fields kept in step by setup/employee_uniform_status.py.
 (function alt_employee_list_layout() {
 	const DT = "Employee";
@@ -443,72 +447,6 @@
 		return `<div class="alt-uni-none-wrap"><span class="alt-uni-chip alt-uni-none"><span class="alt-uni-dot"></span>${__("Not Issued")}</span>${add}</div>`;
 	};
 
-	// Report View: the Employee table's cells in its datatable. Employee Name = the Employee cell
-	// (initials avatar, name, "HR-EMP-00127 (E164)"), Reporting To = the same person cell, Status = the
-	// list's status pill. Every other column keeps Frappe's formatting. Row height, header band and
-	// pager are already the list's (alantech_branding alantech_table.css / nativePager.js).
-	const report_doc = (view, row) => {
-		const doc = {};
-		(Array.isArray(row) ? row : []).forEach((cell) => {
-			const df = cell && cell.column && cell.column.docfield;
-			if (!df || (df.parent && df.parent !== DT)) return;
-			doc[df.fieldname] = cell.content;
-			if (!doc.name && cell.name) doc.name = cell.name;
-		});
-		const full = doc.name && (view.data || []).find((d) => d.name === doc.name);
-		return { ...(full || {}), ...doc };
-	};
-	const person_cell = (name, id_label, attrs = "") =>
-		`<span class="alt-rt alt-rv-person" ${attrs}>
-			<span class="alt-rt__av alt-av-${tone(name)}" aria-hidden="true">${esc(initials(name))}</span>
-			<span class="alt-rt__text">
-				<span class="alt-rt__name ellipsis" title="${esc(name)}">${esc(name)}</span>
-				<span class="alt-rt__id ellipsis">${esc(id_label)}</span>
-			</span></span>`;
-	const REPORT_CELLS = {
-		employee_name: (value, doc) => {
-			const name = value || doc.employee_name || doc.name;
-			if (!name) return null;
-			const id = doc.name || "";
-			const label = doc.employee_number && doc.employee_number !== id ? `${id} (${doc.employee_number})` : id;
-			return person_cell(name, label);
-		},
-		reports_to: (value) => {
-			if (!value) return DASH;
-			const name = (people[value] && people[value].name) || value;
-			return person_cell(name, emp_id_label(value), `data-emp="${esc(value)}"`);
-		},
-		status: (value, doc) => {
-			if (!value) return DASH;
-			const [label, color] = frappe.get_indicator({ ...doc, status: value }, DT) || [value, "gray"];
-			return `<span class="indicator-pill ${esc(color)} ellipsis"><span>${esc(__(label))}</span></span>`;
-		},
-	};
-	const ReportView = frappe.views && frappe.views.ReportView;
-	if (ReportView && !ReportView.prototype.__alt_employee_cells) {
-		const build_column = ReportView.prototype.build_column;
-		ReportView.prototype.build_column = function (c) {
-			const column = build_column.apply(this, arguments);
-			// the Employee's own fields only (not child table columns or the group-by count)
-			if (!column || this.doctype !== DT || column.id !== column.field) return column;
-			const draw = REPORT_CELLS[column.field];
-			if (!draw) return column;
-			const view = this;
-			const format = column.format;
-			column.format = (value, row, col, data) => {
-				try {
-					const html = draw(value, report_doc(view, row));
-					if (html != null) return html;
-				} catch (e) {
-					/* Frappe's own cell below */
-				}
-				return format(value, row, col, data);
-			};
-			return column;
-		};
-		ReportView.prototype.__alt_employee_cells = true;
-	}
-
 	const prev_onload = settings.onload;
 	settings.onload = function (listview) {
 		add_style();
@@ -632,12 +570,7 @@
 
 	function fill_reports_to(listview) {
 		const ids = [...new Set((listview.data || []).map((d) => d.reports_to).filter((v) => v && !people[v]))];
-		// Report View: its datatable caches each cell's HTML, so draw the table again (REPORT_CELLS
-		// reads the names loaded here) instead of changing the cells
-		const report = listview.view_name === "Report";
-		const paint = () => report
-			? listview.datatable && ids.length && listview.datatable.refresh(listview.get_data(listview.data), listview.columns)
-			: listview.$result.find(".alt-rt").each(function () {
+		const paint = () => listview.$result.find(".alt-rt").each(function () {
 			const id = this.dataset.emp;
 			const person = people[id];
 			if (!person) return;
@@ -777,21 +710,22 @@
 		if ($label && $label.length && $label.text() !== __("Advanced Filter")) $label.text(__("Advanced Filter"));
 
 		// Columns ▾ and List / Grid, inside the filter section, after Advanced Filter (one row at any width).
-		// Not in Report View: it has its own column picker, and Columns ▾ sets the list's columns only.
-		if (listview.view_name === "Report") return;
+		// Report View: Columns ▾ only, listing the report table's own columns (open_report_columns).
+		const report = listview.view_name === "Report";
 		const section = form.querySelector(":scope > .filter-section");
 		let $tools = $(form).find(".alt-emp-tools").first();
 		if (!$tools.length) {
 			$tools = $(`<div class="alt-emp-tools">
 				<button type="button" class="alt-emp-tool alt-emp-columns">${icon("columns", 16)}
 					<span>${__("Columns")}</span>${icon("chevron", 14)}</button>
-				<div class="alt-emp-views" role="group" aria-label="${__("View")}">
+				${report ? "" : `<div class="alt-emp-views" role="group" aria-label="${__("View")}">
 					<button type="button" class="alt-emp-view" data-view="List" title="${__("List View")}" aria-pressed="false">${icon("list", 16)}</button>
 					<button type="button" class="alt-emp-view" data-view="Image" title="${__("Grid View")}" aria-pressed="false">${icon("grid", 16)}</button>
-				</div></div>`);
+				</div>`}</div>`);
 			$tools.on("click", ".alt-emp-columns", function (e) {
 				e.stopPropagation();
-				open_columns(listview, this);
+				if (report) open_report_columns(listview, this);
+				else open_columns(listview, this);
 			});
 			$tools.on("click", ".alt-emp-view", function () {
 				const view = this.dataset.view;
@@ -890,6 +824,92 @@
 				localStorage.setItem(PREFS_KEY, JSON.stringify(p));
 				await listview.setup_columns();
 				listview.refresh(true);
+			});
+		});
+	}
+
+	// Report View: Columns ▾ lists the columns of the report table itself (ID, Full Name, Image,
+	// Department, ...), each with a checkbox. Unticking removes the column and ticking puts it back in
+	// its old place, through Frappe's own Report View column calls, which also keep the choice in this
+	// user's Report View settings. Columns once in the table stay in the menu (REPORT_COLS_KEY) so a
+	// removed one can come back; a column added with Frappe's "Pick Columns" joins the menu. The ID
+	// column cannot be removed (Frappe refuses it), so it shows ticked and disabled.
+	const REPORT_COLS_KEY = "alt_employee_report_columns";
+	// never in the Employee Report View table (or its Columns ▾), whatever the saved Report View settings hold
+	const REPORT_NO_COLS = ["creation"];
+
+	const ReportView = frappe.views && frappe.views.ReportView;
+	if (ReportView && !ReportView.prototype.__alt_employee_no_cols) {
+		const set_fields = ReportView.prototype.set_fields;
+		ReportView.prototype.set_fields = function () {
+			const out = set_fields.apply(this, arguments);
+			// a saved custom report (/view/report/<name>) keeps its own columns
+			if (this.doctype === DT && !this.report_name) {
+				this.fields = (this.fields || []).filter((f) => !(REPORT_NO_COLS.includes(f[0]) && (f[1] || DT) === DT));
+			}
+			return out;
+		};
+		ReportView.prototype.__alt_employee_no_cols = true;
+	}
+	function report_menu_columns(listview) {
+		let known = [];
+		try {
+			known = JSON.parse(localStorage.getItem(REPORT_COLS_KEY) || "[]") || [];
+		} catch (e) {
+			known = [];
+		}
+		known = known.filter((k) => !(REPORT_NO_COLS.includes(k.field) && k.doctype === DT));
+		const key = (c) => `${c.doctype}:${c.field}`;
+		const current = (listview.columns || [])
+			.filter((c) => c.docfield && c.field && !String(c.field).startsWith("_") &&
+				!(REPORT_NO_COLS.includes(c.field) && (c.docfield.parent || DT) === DT))
+			.map((c) => ({ field: c.field, doctype: c.docfield.parent || DT, label: c.name || c.content || c.field }));
+		// the table's order first, then the removed ones where they were
+		const out = [];
+		const seen = new Set();
+		let at = 0;
+		known.forEach((k) => {
+			const i = current.findIndex((c) => key(c) === key(k));
+			if (i === -1) {
+				if (!seen.has(key(k))) out.push(k), seen.add(key(k));
+				return;
+			}
+			for (; at <= i; at++) if (!seen.has(key(current[at]))) out.push(current[at]), seen.add(key(current[at]));
+		});
+		current.forEach((c) => !seen.has(key(c)) && (out.push(c), seen.add(key(c))));
+		localStorage.setItem(REPORT_COLS_KEY, JSON.stringify(out));
+		return out;
+	}
+
+	function open_report_columns(listview, anchor) {
+		open_menu(anchor, (menu) => {
+			menu.classList.add("alt-emp-pick--columns");
+			const cols = report_menu_columns(listview);
+			const in_table = (c) => (listview.fields || []).some((f) => f[0] === c.field && (f[1] || DT) === c.doctype);
+			menu.innerHTML = `<div class="alt-emp-pick__title">${__("Show columns")}</div>` +
+				cols.map((c, i) => `<label class="alt-emp-pick__check">
+					<input type="checkbox" data-i="${i}" ${in_table(c) ? "checked" : ""} ${c.field === "name" ? "disabled" : ""}>
+					${esc(c.label)}</label>`).join("");
+			menu.addEventListener("change", (e) => {
+				const c = cols[cint(e.target.dataset.i)];
+				if (!c || c.field === "name") return;
+				if (!e.target.checked) {
+					const column = (listview.columns || []).find((col) => col.field === c.field && (col.docfield?.parent || DT) === c.doctype);
+					if (column) listview.remove_column_from_datatable(column);
+					return;
+				}
+				if (in_table(c)) return;
+				// back in its old place: after the nearest column before it that is still in the table
+				let index = 0;
+				for (let i = cols.indexOf(c) - 1; i >= 0; i--) {
+					const prev = cols[i];
+					const at = listview.fields.findIndex((f) => f[0] === prev.field && (f[1] || DT) === prev.doctype);
+					if (at !== -1) {
+						index = at + 1;
+						break;
+					}
+				}
+				listview.add_column_to_datatable(c.field, c.doctype, index);
 			});
 		});
 	}
@@ -1016,13 +1036,6 @@
 			.alt-uni-none-wrap{display:flex;align-items:center;gap:6px}
 			.alt-uni-add{font-size:10px;text-decoration:underline;color:var(--text-muted)}
 			.frappe-list .list-row-col[data-fieldname="alt_uniform_status"]{overflow:visible}
-
-			/* Report View: the Employee cells inside the datatable (REPORT_CELLS) */
-			.datatable .alt-rv-person{height:100%}
-			.datatable .alt-rv-person .alt-rt__name{font-weight:600;color:var(--at-text-strong,var(--text-color))}
-			.datatable .alt-rv-person .alt-rt__text{line-height:1.3}
-			.datatable .dt-cell__content:has(> .alt-rv-person),
-			.datatable .dt-cell__content:has(> .indicator-pill){display:flex;align-items:center}
 		</style>`).appendTo(document.head);
 	}
 })();
