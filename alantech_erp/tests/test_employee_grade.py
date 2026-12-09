@@ -5,10 +5,14 @@
 Covered:
 - after_migrate: custom fields on Employee Grade, Sub Band master A to E.
 - L3-B3 style grade with five sub band rows A to E and gross amounts; Default Salary Structure kept.
-- Level + Band unique across grades; a sub band once per grade; Gross Amount above zero.
+- Level / Band Links to the Employee Level / Employee Band masters (L1-B1 to L10-B10 seeded,
+  HR may add more), Band always the Level's own (test grades take a Level over from
+  the site's grade inside the savepoint); Level + Band unique across grades; a sub band once per grade; Gross Amount above zero.
 - get_gross_amount for the Create Salary Structure popup.
 - Sub Band master (ClickUp 14yr2e586v2): Link not text, unique trimmed names, in-use bands cannot
   be deleted, HR Manager edits / HR User reads, HR Setup sidebar entry after Employee Grade.
+- Employee Category master: Link not text, PDF categories seeded, categories already typed on
+  grades added, trimmed unique names, HR Manager edits / HR User reads, sidebar after Sub Band.
 
 Run:
     bench --site alantech.localhost run-tests --module alantech_erp.tests.test_employee_grade
@@ -28,14 +32,35 @@ except ImportError:  # v15
 GROSS = {"A": 30000, "B": 32000, "C": 34000, "D": 36000, "E": 38500}
 
 
-def make_grade(name, level=None, band=None, rows=None, **extra):
+def free_level(level):
+	"""The site's own grade on `level` gives it up (call inside a savepoint)."""
+	frappe.db.sql(
+		f"update `tabEmployee Grade` set `{eg.LEVEL}` = null, `{eg.BAND}` = null "
+		f"where `name` not like %s and `{eg.LEVEL}` = %s",
+		("\\_Test-%", level.strip()),
+	)
+
+
+def free_category(category):
+	"""The site's own grade with `category` gives it up (call inside a savepoint)."""
+	frappe.db.sql(
+		f"update `tabEmployee Grade` set `{eg.CATEGORY}` = null where `{eg.CATEGORY}` = %s", category
+	)
+
+
+def make_grade(name, level=None, band=None, rows=None, free=True, **extra):
+	"""A test grade. Band follows the Level; `free`: the site's own grade on that Level gives it
+	up first (inside the test's savepoint, rolled back after the test)."""
+	if level and free:
+		free_level(level)
 	return frappe.get_doc(
 		{
 			"doctype": "Employee Grade",
 			"__newname": name,
 			eg.LEVEL: level,
 			eg.BAND: band,
-			eg.SUB_BANDS: [{"sub_band": s, "gross_amount": g} for s, g in (rows or {}).items()],
+			# Sub Bands are required: one row unless the test gives its own
+			eg.SUB_BANDS: [{"sub_band": s, "gross_amount": g} for s, g in (rows or {"A": 1000}).items()],
 			**extra,
 		}
 	).insert()
@@ -60,6 +85,150 @@ class TestEmployeeGrade(TestCase):
 		for sub_band in eg.DEFAULT_SUB_BANDS:
 			self.assertTrue(frappe.db.exists("Sub Band", sub_band))
 
+	def test_level_and_band_are_links_to_masters(self):
+		meta = frappe.get_meta("Employee Grade")
+		self.assertEqual((meta.get_field(eg.LEVEL).fieldtype, meta.get_field(eg.LEVEL).options), ("Link", "Employee Level"))
+		band = meta.get_field(eg.BAND)
+		self.assertEqual((band.fieldtype, band.options, band.fetch_from, band.read_only), ("Link", "Employee Band", f"{eg.LEVEL}.band", 1))
+		with self.assertRaises(frappe.LinkValidationError):
+			make_grade("_Test-EG-1", "_Test-No-Such-Level")
+
+	def test_levels_and_bands_seeded(self):
+		for name, row in eg.PDF_LEVELS.items():
+			with self.subTest(level=name):
+				self.assertEqual(frappe.db.get_value("Employee Level", name, "band"), row[0])
+		# dropdown order: the number in the name, so L10 comes after L9
+		order = frappe.get_all("Employee Level", filters={"name": ["in", list(eg.PDF_LEVELS)]}, order_by="sort_order asc", pluck="name")
+		self.assertEqual(order, list(eg.PDF_LEVELS))
+
+	def test_new_level_and_band(self):
+		"""HR adds a level with its own band; a grade on it gets that band."""
+		frappe.get_doc({"doctype": "Employee Band", "band": " _Test-B11 "}).insert()
+		level = frappe.get_doc({"doctype": "Employee Level", "level": "_Test-L11", "band": "_Test-B11"}).insert()
+		self.assertEqual((level.name, level.band), ("_Test-L11", "_Test-B11"))
+		grade = make_grade("_Test-EG-1", "_Test-L11", "B1")
+		self.assertEqual(grade.get(eg.BAND), "_Test-B11")
+		self.assertEqual(eg.get_level_defaults("_Test-L11"), {eg.BAND: "_Test-B11"})  # no PDF figures
+		with self.assertRaises(frappe.LinkExistsError):
+			frappe.delete_doc("Employee Level", "_Test-L11")
+
+	def test_band_follows_level(self):
+		grade = make_grade("_Test-EG-1", "L3", "B4")  # another band is replaced
+		self.assertEqual(grade.get(eg.BAND), "B3")
+		free_level("L10")
+		grade.set(eg.LEVEL, "L10")
+		grade.save()
+		self.assertEqual(grade.get(eg.BAND), "B10")
+		grade.set(eg.LEVEL, None)
+		grade.save()
+		self.assertFalse(grade.get(eg.BAND))
+
+	def test_typed_level_created_with_its_band(self):
+		"""L<n> typed on the form: the level and band B<n> are created (create_level)."""
+		for name in ("L97", "B97"):  # numbers no real level uses
+			for doctype in ("Employee Level", "Employee Band"):
+				frappe.db.delete(doctype, {"name": name})
+		self.assertEqual(eg.create_level(" l97 "), {"name": "L97", "band": "B97", "enabled": 1, "created": 1})
+		self.assertEqual(frappe.db.get_value("Employee Level", "L97", "band"), "B97")
+		self.assertEqual(frappe.db.get_value("Employee Level", "L97", "sort_order"), 97)
+		self.assertEqual(eg.create_level("L97"), {"name": "L97", "band": "B97", "enabled": 1})  # already there
+		self.assertEqual(frappe.db.count("Employee Level", {"name": "L97"}), 1)
+		self.assertEqual(make_grade("_Test-EG-1", "L97").get(eg.BAND), "B97")
+		self.assertEqual(eg.create_level("L3")["band"], "B3")  # existing PDF level untouched
+		self.assertEqual(frappe.db.get_value("Employee Level", "L3", "band"), "B3")
+		with self.assertRaises(frappe.ValidationError):
+			eg.create_level("Senior")  # not L<n>: the Employee Level form, with its band
+		hr_user = make_user("_test-sb-hru@example.com", ["HR User"])
+		frappe.set_user(hr_user)
+		try:
+			with self.assertRaises(frappe.PermissionError):
+				eg.create_level("L98")
+		finally:
+			frappe.set_user("Administrator")
+
+	def test_level_form_sets_numbered_band(self):
+		"""Employee Level L<n> saved without a band: B<n> is set, and created when new."""
+		frappe.db.delete("Employee Level", {"name": "L96"})
+		frappe.db.delete("Employee Band", {"name": "B96"})
+		level = frappe.get_doc({"doctype": "Employee Level", "level": "L96"}).insert()
+		self.assertEqual(level.band, "B96")
+		self.assertTrue(frappe.db.exists("Employee Band", "B96"))
+		level.band = "B2"  # another band is put back to the number's
+		level.save()
+		self.assertEqual(level.band, "B96")
+		with self.assertRaises(frappe.ValidationError):  # not L<n>: a band must be picked
+			frappe.get_doc({"doctype": "Employee Level", "level": "_Test-Senior"}).insert()
+
+	def test_dropdown_in_level_order(self):
+		rows = eg.level_band_query("Employee Level", "", "name", 0, 50, {"enabled": 1})
+		names = [row[0] for row in rows if row[0] in eg.PDF_LEVELS]
+		self.assertEqual(names, list(eg.PDF_LEVELS))  # L1, L2 ... L10, not L1, L10, L2
+		self.assertIn(("L3", "B3"), [tuple(row) for row in rows])
+		# beyond Frappe's 10 a page: a level added after L10 is listed too
+		frappe.get_doc({"doctype": "Employee Level", "level": "_Test-L-Last", "band": "B1", "sort_order": 999}).insert()
+		rows = eg.level_band_query("Employee Level", "", "name", 0, 10, {"enabled": 1})
+		self.assertEqual(rows[-1][0], "_Test-L-Last")
+		bands = [row[0] for row in eg.level_band_query("Employee Band", "", "name", 0, 50, {})]
+		self.assertLess(bands.index("B2"), bands.index("B10"))
+		self.assertEqual([row[0] for row in eg.level_band_query("Employee Level", "L1", "name", 0, 50, {"name": "L1"})], ["L1"])
+		self.assertIn("standard_queries", dir(__import__("alantech_erp.hooks", fromlist=["x"])))
+
+	def test_new_grade_named_by_grade_code(self):
+		frappe.db.delete("Employee Grade", {eg.LEVEL: "L95"})
+		eg.create_level("L95")  # a level no real grade uses
+		grade = frappe.get_doc(
+			{"doctype": "Employee Grade", eg.LEVEL: "L95", eg.SUB_BANDS: [{"sub_band": "A", "gross_amount": 1000}]}
+		).insert()
+		self.assertEqual(grade.name, "L95-B95")
+		# a name given explicitly is kept (Data Import ID, API)
+		self.assertEqual(make_grade("_Test-EG-1").name, "_Test-EG-1")
+		with self.assertRaises(frappe.ValidationError):  # no name and no Level
+			frappe.get_doc({"doctype": "Employee Grade"}).insert()
+		self.assertIn(
+			"alantech_erp.setup.employee_grade.before_insert",
+			frappe.get_hooks("doc_events")["Employee Grade"]["before_insert"],
+		)
+
+	def test_base_pay_always_shown(self):
+		self.assertFalse(frappe.get_meta("Employee Grade").get_field("default_base_pay").depends_on)
+
+	def test_level_defaults_from_pdf(self):
+		free_category("Operator / Skilled Technician")  # the site's L2 grade gives it up
+		self.assertEqual(
+			eg.get_level_defaults("L2"),
+			{
+				eg.BAND: "B2",
+				eg.CATEGORY: "Operator / Skilled Technician",
+				eg.MIN_GROSS: 18000,
+				eg.MAX_GROSS: 22000,
+				eg.SUB_BANDS: [
+					{"sub_band": s, "gross_amount": g}
+					for s, g in zip("ABCDE", (18000, 19000, 20000, 21000, 22000))
+				],
+			},
+		)
+		frappe.db.set_value("Sub Band", "E", "enabled", 0)
+		self.assertEqual([r["sub_band"] for r in eg.get_level_defaults("L2")[eg.SUB_BANDS]], list("ABCD"))
+		self.assertEqual(eg.get_level_defaults("L10")[eg.MAX_GROSS], 0)  # "1,20,000 onwards"
+		self.assertIsNone(eg.get_level_defaults("_Test-No-Such-Level"))
+		frappe.db.set_value("Employee Category", "Operator / Skilled Technician", "enabled", 0)
+		self.assertIsNone(eg.get_level_defaults("L2")[eg.CATEGORY])  # disabled: left out
+
+	def test_pdf_levels_match_grades_file(self):
+		from alantech_erp.patches.v16.employee_grades_from_pdf import read_grades
+
+		for grade in read_grades():
+			with self.subTest(grade=grade.name):
+				band, category, low, high = eg.PDF_LEVELS[grade[eg.LEVEL]]
+				self.assertEqual(
+					(grade[eg.BAND], grade[eg.CATEGORY], grade[eg.MIN_GROSS], grade.get(eg.MAX_GROSS) or 0),
+					(band, category, low, high),
+				)
+				self.assertEqual(
+					[(row.sub_band, row.gross_amount) for row in grade[eg.SUB_BANDS]],
+					list(zip(eg.DEFAULT_SUB_BANDS, eg.PDF_SUB_BANDS[grade[eg.LEVEL]])),
+				)
+
 	def test_seed_does_not_recreate_deleted_sub_band(self):
 		frappe.delete_doc("Sub Band", "E", force=True)
 		eg.execute()
@@ -68,36 +237,45 @@ class TestEmployeeGrade(TestCase):
 	def test_grade_with_five_sub_bands(self):
 		structure = frappe.db.get_value("Salary Structure", {"docstatus": 1}, "name")
 		grade = make_grade(
-			"_Test-EG-L3-B3", " _TL3 ", "_TB3", GROSS, default_salary_structure=structure, default_base_pay=38500
+			"_Test-EG-L3-B3", "L1", "B10", GROSS, default_salary_structure=structure, default_base_pay=38500
 		)
 		grade.reload()
-		self.assertEqual((grade.get(eg.LEVEL), grade.get(eg.BAND)), ("_TL3", "_TB3"))
+		self.assertEqual((grade.get(eg.LEVEL), grade.get(eg.BAND)), ("L1", "B1"))
 		self.assertEqual({r.sub_band: r.gross_amount for r in grade.get(eg.SUB_BANDS)}, GROSS)
 		self.assertEqual(grade.default_salary_structure, structure)
 
 	def test_level_and_band_unique(self):
-		make_grade("_Test-EG-1", "_TL3", "_TB3")
+		make_grade("_Test-EG-1", "L1")
 		with self.assertRaises(eg.DuplicateGradeLevelError):
-			make_grade("_Test-EG-2", "_TL3", "_TB3")
-		make_grade("_Test-EG-3", "_TL3", "_TB4")  # same level, other band: allowed
+			make_grade("_Test-EG-2", "L1", free=False)
+		make_grade("_Test-EG-3", "L2")  # other level: allowed
 
 	def test_resave_own_grade_allowed(self):
-		grade = make_grade("_Test-EG-1", "_TL3", "_TB3", GROSS)
+		grade = make_grade("_Test-EG-1", "L1", None, GROSS)
 		grade.save()
 
 	def test_sub_band_once_per_grade(self):
-		grade = make_grade("_Test-EG-1", "_TL4", "_TB4", {"A": 40000})
+		grade = make_grade("_Test-EG-1", "L2", None, {"A": 40000})
 		grade.append(eg.SUB_BANDS, {"sub_band": "A", "gross_amount": 41000})
 		with self.assertRaises(eg.DuplicateSubBandError):
 			grade.save()
-		make_grade("_Test-EG-2", "_TL5", "_TB5", {"A": 50000})  # same sub band, other grade: allowed
+		make_grade("_Test-EG-2", "L3", None, {"A": 50000})  # same sub band, other grade: allowed
+
+	def test_sub_bands_required(self):
+		self.assertTrue(frappe.get_meta("Employee Grade").get_field(eg.SUB_BANDS).reqd)
+		with self.assertRaises(eg.NoSubBandsError):  # new grade
+			frappe.get_doc({"doctype": "Employee Grade", "__newname": "_Test-EG-1"}).insert()
+		grade = make_grade("_Test-EG-2")
+		grade.set(eg.SUB_BANDS, [])
+		with self.assertRaises(eg.NoSubBandsError):  # saved grade
+			grade.save()
 
 	def test_gross_amount_above_zero(self):
 		with self.assertRaises(eg.InvalidGrossAmountError):
-			make_grade("_Test-EG-1", "_TL6", "_TB6", {"A": 0})
+			make_grade("_Test-EG-1", "L4", None, {"A": 0})
 
 	def test_get_gross_amount(self):
-		make_grade("_Test-EG-1", "_TL3", "_TB3", GROSS)
+		make_grade("_Test-EG-1", "L1", None, GROSS)
 		self.assertEqual(eg.get_gross_amount("_Test-EG-1", "E"), 38500)
 		self.assertIsNone(eg.get_gross_amount("_Test-EG-1", "Z"))
 
@@ -137,7 +315,7 @@ class TestSubBandMaster(TestCase):
 		field = frappe.get_meta("Employee Grade Sub Band").get_field("sub_band")
 		self.assertEqual((field.fieldtype, field.options, field.reqd), ("Link", "Sub Band", 1))
 		with self.assertRaises(frappe.LinkValidationError):
-			make_grade("_Test-EG-1", "_TL7", "_TB7", {"_Test-No-Such-Band": 1000})
+			make_grade("_Test-EG-1", "L5", None, {"_Test-No-Such-Band": 1000})
 
 	def test_name_trimmed_and_unique(self):
 		doc = frappe.get_doc({"doctype": "Sub Band", "sub_band": " _Test-F "}).insert()
@@ -146,7 +324,7 @@ class TestSubBandMaster(TestCase):
 			frappe.get_doc({"doctype": "Sub Band", "sub_band": "_Test-F"}).insert()
 
 	def test_used_sub_band_cannot_be_deleted(self):
-		make_grade("_Test-EG-1", "_TL8", "_TB8", {"A": 1000})
+		make_grade("_Test-EG-1", "L6", None, {"A": 1000})
 		with self.assertRaises(frappe.LinkExistsError):
 			frappe.delete_doc("Sub Band", "A")
 
@@ -186,5 +364,106 @@ class TestSubBandMaster(TestCase):
 		eg.add_sub_band_to_sidebar()
 		layer = frappe.get_doc("Custom Sidebar", {"module": eg.SIDEBAR_MODULE, "user": ""})
 		rows = [(row.link_to, row.added) for row in layer.sidebar_items]
-		self.assertEqual(rows, [("HR Settings", 0), ("Sub Band", 1)])  # HR's row kept, Sub Band appended
+		# HR's row kept, Sub Band appended, Employee Category right after Sub Band
+		self.assertEqual(
+			rows,
+			[("HR Settings", 0), ("Sub Band", 1), ("Employee Category", 1), ("Employee Level", 1), ("Employee Band", 1)],
+		)
 		self.assertIn("Sub Band", self.sidebar_labels())
+
+
+class TestEmployeeCategoryMaster(TestCase):
+	"""Employee Category on the grade: a Link to the Employee Category master, not typed text."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		eg.execute()
+
+	def setUp(self):
+		frappe.db.savepoint("category_test")
+		self.addCleanup(frappe.db.rollback, save_point="category_test")
+		self.addCleanup(frappe.set_user, "Administrator")
+
+	def test_category_is_a_link_to_the_master(self):
+		field = frappe.get_meta("Employee Grade").get_field(eg.CATEGORY)
+		self.assertEqual((field.fieldtype, field.options), ("Link", "Employee Category"))
+		with self.assertRaises(frappe.LinkValidationError):
+			make_grade("_Test-EG-1", "L7", None, **{eg.CATEGORY: "_Test No Such Category"})
+		frappe.get_doc({"doctype": "Employee Category", "employee_category": "_Test Category"}).insert()
+		grade = make_grade("_Test-EG-2", "L8", None, **{eg.CATEGORY: "_Test Category"})
+		self.assertEqual(grade.get(eg.CATEGORY), "_Test Category")
+
+	def test_category_on_one_grade_only(self):
+		frappe.get_doc({"doctype": "Employee Category", "employee_category": "_Test Once"}).insert()
+		first = make_grade("_Test-EG-1", **{eg.CATEGORY: "_Test Once"})
+		first.save()  # its own category: fine
+		with self.assertRaises(eg.DuplicateCategoryError):
+			make_grade("_Test-EG-2", **{eg.CATEGORY: "_Test Once"})
+		# the dropdown: not offered to another grade, still offered to its own
+		listed = lambda grade: [r[0] for r in eg.category_query("Employee Category", "_Test", "name", 0, 50, {"grade": grade})]
+		self.assertNotIn("_Test Once", listed(""))
+		self.assertIn("_Test Once", listed("_Test-EG-1"))
+		# PDF defaults leave out a category another grade has
+		free_category("Trainee / Support Staff")
+		make_grade("_Test-EG-3", **{eg.CATEGORY: "Trainee / Support Staff"})
+		self.assertIsNone(eg.get_level_defaults("L1")[eg.CATEGORY])
+		self.assertEqual(eg.get_level_defaults("L1", "_Test-EG-3")[eg.CATEGORY], "Trainee / Support Staff")
+
+	def test_pdf_categories_seeded(self):
+		frappe.db.delete("Employee Category")
+		eg.add_categories()
+		for category in eg.DEFAULT_CATEGORIES:
+			with self.subTest(category=category):
+				self.assertTrue(frappe.db.exists("Employee Category", category))
+
+	def test_category_typed_on_a_grade_is_added(self):
+		make_grade("_Test-EG-1", "L1", None)
+		frappe.db.set_value("Employee Grade", "_Test-EG-1", eg.CATEGORY, "_Test Typed Category")
+		eg.add_categories()
+		self.assertTrue(frappe.db.exists("Employee Category", "_Test Typed Category"))
+		frappe.get_doc("Employee Grade", "_Test-EG-1").save()  # the link is valid
+
+	def test_seed_does_not_recreate_deleted_category(self):
+		# HR's deletions stand: the PDF list is seeded only on a site without categories
+		frappe.get_doc({"doctype": "Employee Category", "employee_category": "_Test Gone"}).insert()
+		frappe.delete_doc("Employee Category", "_Test Gone")
+		eg.add_categories()
+		self.assertFalse(frappe.db.exists("Employee Category", "_Test Gone"))
+
+	def test_name_trimmed_and_unique(self):
+		doc = frappe.get_doc({"doctype": "Employee Category", "employee_category": " _Test Cat "}).insert()
+		self.assertEqual(doc.name, "_Test Cat")
+		with self.assertRaises(frappe.DuplicateEntryError):
+			frappe.get_doc({"doctype": "Employee Category", "employee_category": "_Test Cat"}).insert()
+
+	def test_used_category_cannot_be_deleted(self):
+		frappe.get_doc({"doctype": "Employee Category", "employee_category": "_Test Used"}).insert()
+		make_grade("_Test-EG-1", "L2", None, **{eg.CATEGORY: "_Test Used"})
+		with self.assertRaises(frappe.LinkExistsError):
+			frappe.delete_doc("Employee Category", "_Test Used")
+
+	def test_permissions(self):
+		hr_manager = make_user("_test-sb-hrm@example.com", ["HR Manager"])
+		hr_user = make_user("_test-sb-hru@example.com", ["HR User"])
+		for doctype in ("Employee Category", "Employee Level", "Employee Band"):
+			for ptype in ("read", "create", "write", "delete"):
+				self.assertTrue(frappe.has_permission(doctype, ptype, user=hr_manager), (doctype, ptype))
+			self.assertTrue(frappe.has_permission(doctype, "read", user=hr_user), doctype)
+			for ptype in ("create", "write", "delete"):
+				self.assertFalse(frappe.has_permission(doctype, ptype, user=hr_user), (doctype, ptype))
+
+	def test_sidebar_category_after_sub_band(self):
+		from frappe.desk.doctype.sidebar.sidebar import resolve_sidebar
+
+		for name in frappe.get_all("Custom Sidebar", filters={"module": eg.SIDEBAR_MODULE}, pluck="name"):
+			frappe.delete_doc("Custom Sidebar", name, force=True, ignore_permissions=True)
+		eg.add_sub_band_to_sidebar()
+		eg.add_sub_band_to_sidebar()
+		frappe.clear_cache()
+		labels = [item["label"] for item in resolve_sidebar(eg.SIDEBAR_MODULE, "Administrator").items]
+		self.assertEqual(labels.count("Employee Category"), 1)
+		grade = labels.index("Employee Grade")
+		self.assertEqual(
+			labels[grade + 1 : grade + 5], ["Sub Band", "Employee Category", "Employee Level", "Employee Band"]
+		)

@@ -19,6 +19,7 @@ FILES=(
   naming_series_hidden.js
   form_drawer.js
   drawer_table_cards.js
+  grid_row_views.js
   name_field_edit.js
   required_banner.js
   salutation_first_name.js

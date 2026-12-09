@@ -1,7 +1,7 @@
 {
  "actions": [],
  "creation": "2026-10-30 12:30:00.000000",
- "modified": "2026-12-03 10:00:00.000000",
+ "modified": "2026-12-09 10:00:00.000000",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -20,7 +20,7 @@
   "return_location",
   "warranty_expiry_date",
   "warranty",
-  "column_break_item",
+  "damage_section",
   "issue_description",
   "recover_from_salary",
   "deduction_amount",
@@ -114,8 +114,11 @@
    "description": "From the Asset."
   },
   {
-   "fieldname": "column_break_item",
-   "fieldtype": "Column Break"
+   "fieldname": "damage_section",
+   "fieldtype": "Section Break",
+   "label": "Damage & Salary Recovery",
+   "depends_on": "eval:doc.condition=='Damaged'",
+   "description": "Asset condition assessment and payroll deduction linkage"
   },
   {
    "fieldname": "issue_description",

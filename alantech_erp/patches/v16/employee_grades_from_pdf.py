@@ -22,7 +22,10 @@ def execute():
 
 	frappe.reload_doc("alantech", "doctype", "sub_band")
 	frappe.reload_doc("alantech", "doctype", "employee_grade_sub_band")
-	employee_grade.execute()  # custom fields and Sub Bands A to E before the grades
+	frappe.reload_doc("alantech", "doctype", "employee_category")
+	frappe.reload_doc("alantech", "doctype", "employee_band")
+	frappe.reload_doc("alantech", "doctype", "employee_level")
+	employee_grade.execute()  # custom fields, Sub Bands A to E and categories before the grades
 	return load_grades()
 
 
