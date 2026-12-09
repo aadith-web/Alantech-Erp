@@ -36,6 +36,21 @@
 						}
 					}
 				}
+				// India Compliance sets Customer Type from the 6th character of the GSTIN (C = Company,
+				// F = Partnership, else Individual). Keep the type the user chose (Company by default).
+				for (const df of fields) {
+					if (df.fieldname !== "_gstin" || !df.onchange) continue;
+					const original = df.onchange;
+					const self = this;
+					df.onchange = function () {
+						const dialog = self.dialog;
+						const type_field = `${self.doctype.toLowerCase()}_type`;
+						const before = dialog && dialog.get_value(type_field);
+						const result = original.apply(this, arguments);
+						if (dialog && before) dialog.set_value(type_field, before);
+						return result;
+					};
+				}
 				return fields;
 			}
 
