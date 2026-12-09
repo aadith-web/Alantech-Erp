@@ -291,7 +291,8 @@
 			body.classList.add("alt-tc__stepper");
 			const step = (d) => {
 				const v = Math.max(0, (flt(row[df.fieldname]) || 0) + d);
-				frappe.model.set_value(row.doctype, row.name, df.fieldname, v);
+				// the input shows the stored value (a script may change or refuse it)
+				frappe.model.set_value(row.doctype, row.name, df.fieldname, v).then(() => control.set_input(row[df.fieldname]));
 			};
 			$(`<button type="button" class="alt-tc__step" aria-label="${esc(__("Less"))}">−</button>`).on("click", () => step(-1)).prependTo(body);
 			$(`<button type="button" class="alt-tc__step" aria-label="${esc(__("More"))}">+</button>`).on("click", () => step(1)).appendTo(body);
@@ -301,8 +302,10 @@
 			control,
 			update(r) {
 				control.doc = r;
-				// keep what the user is typing
-				if (!el.contains(document.activeElement)) control.refresh();
+				// keep what the user is typing: only a focused input is left alone (after a click on
+				// − / + the focus is on that button, and the number must follow)
+				const active = document.activeElement;
+				if (!(active && el.contains(active) && active.matches("input, textarea, select"))) control.refresh();
 			},
 		};
 	}

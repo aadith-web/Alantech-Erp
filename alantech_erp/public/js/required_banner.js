@@ -13,6 +13,7 @@
 	const watched = new Set();
 
 	function is_mandatory(frm, df) {
+		if (df.alt_banner_reqd) return true; // see table_missing
 		const expression = df.mandatory_depends_on;
 		if (!expression) return !!df.reqd;
 		try {
@@ -30,11 +31,14 @@
 
 	const is_table = (df) => frappe.model.table_fields.includes(df.fieldtype);
 
-	// a row still lacking a required value of its own (Frappe: "In Sub Bands, ... in every row")
-	function rows_incomplete(frm, df) {
-		if (!is_table(df) || !df.options) return false;
-		return (frm.doc[df.fieldname] || []).some((row) =>
-			frappe.meta
+	// a required table: missing with no row, or a row lacking one of its own required values (Frappe:
+	// "In Sub Bands, ... is required in every row"). A table flagged alt_banner_reqd (asked for by the
+	// server only, e.g. Employee Asset Handover's Assets, whose empty rows are dropped on save):
+	// missing until one row is complete.
+	function table_missing(frm, df) {
+		const rows = frm.doc[df.fieldname] || [];
+		const complete = (row) =>
+			!frappe.meta
 				.get_docfields(df.options, row.name)
 				.some(
 					(child) =>
@@ -42,8 +46,9 @@
 						!child.hidden &&
 						!frappe.model.no_value_type.includes(child.fieldtype) &&
 						!frappe.model.has_value(df.options, row.name, child.fieldname)
-				)
-		);
+				);
+		if (df.alt_banner_reqd && !df.reqd) return !rows.some(complete);
+		return !rows.length || !rows.every(complete);
 	}
 
 	function missing_fields(frm) {
@@ -53,7 +58,7 @@
 			// the copy frm.toggle_reqd / set_df_property change, as check_mandatory reads it
 			const df = frappe.meta.get_docfield(frm.doctype, field.fieldname, frm.docname) || field;
 			if (!is_mandatory(frm, df)) continue;
-			if (frappe.model.has_value(frm.doctype, frm.docname, df.fieldname) && !rows_incomplete(frm, df)) continue;
+			if (is_table(df) ? !table_missing(frm, df) : frappe.model.has_value(frm.doctype, frm.docname, df.fieldname)) continue;
 			const control = frm.fields_dict[df.fieldname];
 			if (!control || df.hidden || df.read_only || control.disp_status === "None") continue;
 			missing.push(__(df.label || frappe.unscrub(df.fieldname), null, frm.doctype));
