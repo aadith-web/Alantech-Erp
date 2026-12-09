@@ -268,9 +268,10 @@
 })();
 
 // Employee list layout (design: header actions, KPI cards, one toolbar, consolidated columns).
-//   Header      Export | Import | Bulk Actions ▾ (Upload Document, uniform registers, Report View) |
-//               + Add Employee. The AlanTech toolbar (alantech_branding pageConfig.js "employee")
-//               adopts these buttons; it shows no view switcher / refresh for this list.
+//   Header      Views ▾ (List / Report / ...) | Export (Report View only) |
+//               Bulk Actions ▾ (Import, Upload Document, uniform registers) | + Add Employee.
+//               The AlanTech toolbar (alantech_branding pageConfig.js "employee") adopts these
+//               buttons and adds the view switcher; no refresh icon for this list.
 //   KPI cards   Total, Active, Suspended, Inactive, Left: counts under the list's other filters;
 //               a click filters by that status; the selected card wears its own colour.
 //   Toolbar     one search box (alantech_branding listSearch.js, fields below), Department / Branch /
@@ -439,8 +440,8 @@
 	const prev_onload = settings.onload;
 	settings.onload = function (listview) {
 		add_style();
-		// header buttons in this order: Export, Import, then the Bulk Actions group (filled by the
-		// Upload Document block above, via prev_onload, and by add_bulk_actions)
+		// header buttons: Export (Report View only), then the Bulk Actions group (Import here, then
+		// the Upload Document block above, via prev_onload, and add_bulk_actions)
 		add_header_actions(listview);
 		if (prev_onload) prev_onload.apply(this, arguments);
 		add_bulk_actions(listview);
@@ -458,7 +459,12 @@
 
 	// ------------------------------------------------------------------ header actions
 	function add_header_actions(listview) {
-		if (frappe.model.can_export(DT)) {
+		// Export only in Report View: the list (and grid) view gets no Export button, and Frappe's
+		// own "Export" in the Actions menu for selected rows is taken out there too
+		if (listview.view_name !== "Report") {
+			const label = encodeURIComponent(__("Export", null, "Button in list view actions menu"));
+			listview.page.actions.find(`.menu-item-label[data-label="${label}"]`).closest("li").remove();
+		} else if (frappe.model.can_export(DT)) {
 			listview.page.add_inner_button(__("Export"), () => {
 				const filters = listview.get_filters_for_args();
 				frappe.require("data_import_tools.bundle.js", () => {
@@ -472,7 +478,8 @@
 		}
 		if (frappe.model.can_import(DT)) {
 			listview.page.add_inner_button(__("Import"), () =>
-				frappe.new_doc("Data Import", { reference_doctype: DT, import_type: "Insert New Records" }));
+				frappe.new_doc("Data Import", { reference_doctype: DT, import_type: "Insert New Records" }),
+				__("Bulk Actions"));
 		}
 	}
 
@@ -486,7 +493,6 @@
 				listview.page.add_inner_button(__("Uniform Deductions"), () => frappe.set_route("List", "Uniform Deduction"), group);
 			}
 		}
-		listview.page.add_inner_button(__("Report View"), () => frappe.set_route("List", DT, "Report"), group);
 	}
 
 	// the chip opens the latest issue; "+ Issue" and a due chip start a new issue. A capture listener
