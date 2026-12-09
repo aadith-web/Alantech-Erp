@@ -1,9 +1,10 @@
 // "Required: ..." banner on every form: the mandatory fields still empty on a saved draft, in the
-// orange block at the top of the form, the same as the Employee form's (employee.js, which keeps its
+// orange block at the top of the form (new and saved drafts), the same as the Employee form's (employee.js, which keeps its
 // own list and is skipped here). It follows the rule Frappe applies on save
 // (frappe.ui.form.check_mandatory): reqd, or mandatory_depends_on true, and no value. Fields the
-// user cannot fill on the form (hidden, read-only) and child table rows are left to Frappe's save
-// check. Updated on refresh and as fields change. Its own block: a form's frm.set_intro stays.
+// user cannot fill on the form (hidden, read-only) are left to Frappe's save check. A required
+// table is listed while it has no row or a row lacks one of its required values. Forms drawn by
+// alantech_branding's global design (class "at-gtd") show that app's banner instead. Updated on refresh and as fields change. Its own block: a form's frm.set_intro stays.
 (() => {
 	if (window.__alt_required_banner) return;
 	window.__alt_required_banner = true;
@@ -27,6 +28,24 @@
 		}
 	}
 
+	const is_table = (df) => frappe.model.table_fields.includes(df.fieldtype);
+
+	// a row still lacking a required value of its own (Frappe: "In Sub Bands, ... in every row")
+	function rows_incomplete(frm, df) {
+		if (!is_table(df) || !df.options) return false;
+		return (frm.doc[df.fieldname] || []).some((row) =>
+			frappe.meta
+				.get_docfields(df.options, row.name)
+				.some(
+					(child) =>
+						child.reqd &&
+						!child.hidden &&
+						!frappe.model.no_value_type.includes(child.fieldtype) &&
+						!frappe.model.has_value(df.options, row.name, child.fieldname)
+				)
+		);
+	}
+
 	function missing_fields(frm) {
 		const missing = [];
 		for (const field of frm.meta.fields || []) {
@@ -34,7 +53,7 @@
 			// the copy frm.toggle_reqd / set_df_property change, as check_mandatory reads it
 			const df = frappe.meta.get_docfield(frm.doctype, field.fieldname, frm.docname) || field;
 			if (!is_mandatory(frm, df)) continue;
-			if (frappe.model.has_value(frm.doctype, frm.docname, df.fieldname)) continue;
+			if (frappe.model.has_value(frm.doctype, frm.docname, df.fieldname) && !rows_incomplete(frm, df)) continue;
 			const control = frm.fields_dict[df.fieldname];
 			if (!control || df.hidden || df.read_only || control.disp_status === "None") continue;
 			missing.push(__(df.label || frappe.unscrub(df.fieldname), null, frm.doctype));
@@ -51,7 +70,7 @@
 		if (
 			SKIP.includes(frm.doctype) ||
 			frm.meta.istable ||
-			frm.is_new() ||
+			$(frm.page?.wrapper).hasClass("at-gtd") ||
 			frm.doc.docstatus !== 0 ||
 			!frm.perm?.[0]?.write
 		) {
@@ -73,15 +92,22 @@
 		if (watched.has(doctype)) return;
 		watched.add(doctype);
 		frappe.model.on(doctype, "*", (fieldname, value, doc) => {
-			if (window.cur_frm && window.cur_frm.doctype === doc.doctype && window.cur_frm.docname === doc.name) update();
+			const frm = window.cur_frm;
+			if (!frm) return;
+			// a field of the form, or of one of its table rows
+			if ((frm.doctype === doc.doctype && frm.docname === doc.name) || (doc.parent === frm.docname && doc.parenttype === frm.doctype)) update();
 		});
 	}
+
+	// rows added or removed: the table field itself does not change
+	$(document).on("grid-row-render", () => update());
 
 	// form-refresh fires before the fields and the doctype's refresh scripts (which may toggle_reqd):
 	// the banner is drawn once those have run
 	$(document).on("form-refresh", (e, frm) => {
 		if (!frm || SKIP.includes(frm.doctype)) return;
 		watch(frm.doctype);
+		(frm.meta.fields || []).filter(is_table).forEach((df) => df.options && watch(df.options));
 		update();
 	});
 })();

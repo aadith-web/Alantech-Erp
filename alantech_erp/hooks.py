@@ -429,7 +429,11 @@ doc_events = {
     # HR's notification for a return request says "asset return request" (ClickUp 14yr2e58t39)
     "Notification Log": {"before_insert": "alantech_erp.setup.employee_profile_assets.notification_before_insert"},
     # Level + Band unique across grades, one row per Sub Band, Gross Amount > 0 (ClickUp 14yr2e586v1)
-    "Employee Grade": {"validate": "alantech_erp.setup.employee_grade.validate"},
+    "Employee Grade": {
+        "validate": "alantech_erp.setup.employee_grade.validate",
+        # a new grade is named by its Grade Code, Level-Band
+        "before_insert": "alantech_erp.setup.employee_grade.before_insert",
+    },
     # Grade / Sub Band / Amount; Amount -> Revised CTC on submit (ClickUp 14yr2e58nc6)
     # Training cost charged to cost centers on Completed: Journal Entry (ClickUp 14yr2e58rxc)
     "Training Event": {
@@ -1016,3 +1020,9 @@ after_migrate = [
 ]
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
 on_login = ["alantech_erp.setup.employee_exit.block_exited_login"]
+
+# Employee Level / Employee Band dropdowns in their Order (L1, L2 ... L10), not text order
+standard_queries = {
+    "Employee Level": "alantech_erp.setup.employee_grade.level_band_query",
+    "Employee Band": "alantech_erp.setup.employee_grade.level_band_query",
+}

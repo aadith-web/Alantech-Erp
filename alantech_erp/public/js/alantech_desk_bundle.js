@@ -1573,13 +1573,17 @@ $(document).on("app_ready", () => {
 //   was, so its sticky header and tab strip stay put (shifting the page up by the scroll offset slid
 //   the tabs over the content). alantech_branding moves its page header / toolbar into the drawer
 //   and leaves a static copy here ([data-at-ghost]); it is removed on close.
-// * Close: click the dimmed area or press Esc, back to the page behind (or the DocType's list when the
-//   form was opened directly). After Save the record is no longer new: it shows as the full page.
+// * Close: the Close button in the drawer's toolbar (after Save) or Esc, back to the page behind (or
+//   the DocType's list when the form was opened directly). A click on the dimmed area does not close
+//   it (half-filled forms were lost by a stray click). The button is added to alantech_branding's
+//   toolbar (or Frappe's page head without it) and put back when the toolbar is redrawn. After Save
+//   the record is no longer new: it shows as the full page.
 (() => {
 	const OPEN = "alt-drawer-open";
 	let base = null; // last page that was not a drawer
 	let behind = null; // page shown behind the open drawer
 	let overlay = null;
+	let watcher = null; // keeps the Close button in the drawer's toolbar
 
 	const drawer = () => (document.body.classList.contains(OPEN) ? document.querySelector(".page-container.alt-drawer") : null);
 
@@ -1609,6 +1613,39 @@ $(document).on("app_ready", () => {
 		}
 		overlay?.remove();
 		overlay = null;
+		watcher?.disconnect();
+		watcher = null;
+	};
+
+	// Close button after the page's actions. Only added when missing, so the observer that calls
+	// this settles at once.
+	const add_controls = () => {
+		const panel = drawer();
+		if (!panel) return;
+		if (!panel.querySelector(".alt-drawer-close")) {
+			const bar = panel.querySelector(".at-pa") || panel.querySelector(".page-head .page-actions");
+			if (bar) {
+				$(`<button type="button" class="btn alt-drawer-close" title="${__("Close")} (Esc)">
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+						stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+					<span>${__("Close")}</span></button>`)
+					.on("click", close)
+					.appendTo(bar);
+			}
+		}
+	};
+
+	let pending = 0;
+	const watch = (panel) => {
+		add_controls();
+		watcher = new MutationObserver(() => {
+			if (pending) return;
+			pending = requestAnimationFrame(() => {
+				pending = 0;
+				add_controls();
+			});
+		});
+		watcher.observe(panel, { childList: true, subtree: true });
 	};
 
 	$(document).on("page-change", () => {
@@ -1636,7 +1673,9 @@ $(document).on("app_ready", () => {
 			$(behind).show();
 			behind.scrollTop = Math.max(0, scroll - above);
 		}
-		overlay = $('<div class="alt-drawer-overlay" title="Close"></div>').on("click", close).appendTo(document.body);
+		// dims the page behind; a click on it does nothing (Close button or Esc)
+		overlay = $('<div class="alt-drawer-overlay"></div>').appendTo(document.body);
+		watch(page);
 	});
 
 	$(document).on("keydown", (e) => {
@@ -2146,11 +2185,12 @@ $(document).on("app_ready", () => {
 
 ;/* ---- required_banner.js ---- */
 // "Required: ..." banner on every form: the mandatory fields still empty on a saved draft, in the
-// orange block at the top of the form, the same as the Employee form's (employee.js, which keeps its
+// orange block at the top of the form (new and saved drafts), the same as the Employee form's (employee.js, which keeps its
 // own list and is skipped here). It follows the rule Frappe applies on save
 // (frappe.ui.form.check_mandatory): reqd, or mandatory_depends_on true, and no value. Fields the
-// user cannot fill on the form (hidden, read-only) and child table rows are left to Frappe's save
-// check. Updated on refresh and as fields change. Its own block: a form's frm.set_intro stays.
+// user cannot fill on the form (hidden, read-only) are left to Frappe's save check. A required
+// table is listed while it has no row or a row lacks one of its required values. Forms drawn by
+// alantech_branding's global design (class "at-gtd") show that app's banner instead. Updated on refresh and as fields change. Its own block: a form's frm.set_intro stays.
 (() => {
 	if (window.__alt_required_banner) return;
 	window.__alt_required_banner = true;
@@ -2174,6 +2214,24 @@ $(document).on("app_ready", () => {
 		}
 	}
 
+	const is_table = (df) => frappe.model.table_fields.includes(df.fieldtype);
+
+	// a row still lacking a required value of its own (Frappe: "In Sub Bands, ... in every row")
+	function rows_incomplete(frm, df) {
+		if (!is_table(df) || !df.options) return false;
+		return (frm.doc[df.fieldname] || []).some((row) =>
+			frappe.meta
+				.get_docfields(df.options, row.name)
+				.some(
+					(child) =>
+						child.reqd &&
+						!child.hidden &&
+						!frappe.model.no_value_type.includes(child.fieldtype) &&
+						!frappe.model.has_value(df.options, row.name, child.fieldname)
+				)
+		);
+	}
+
 	function missing_fields(frm) {
 		const missing = [];
 		for (const field of frm.meta.fields || []) {
@@ -2181,7 +2239,7 @@ $(document).on("app_ready", () => {
 			// the copy frm.toggle_reqd / set_df_property change, as check_mandatory reads it
 			const df = frappe.meta.get_docfield(frm.doctype, field.fieldname, frm.docname) || field;
 			if (!is_mandatory(frm, df)) continue;
-			if (frappe.model.has_value(frm.doctype, frm.docname, df.fieldname)) continue;
+			if (frappe.model.has_value(frm.doctype, frm.docname, df.fieldname) && !rows_incomplete(frm, df)) continue;
 			const control = frm.fields_dict[df.fieldname];
 			if (!control || df.hidden || df.read_only || control.disp_status === "None") continue;
 			missing.push(__(df.label || frappe.unscrub(df.fieldname), null, frm.doctype));
@@ -2198,7 +2256,7 @@ $(document).on("app_ready", () => {
 		if (
 			SKIP.includes(frm.doctype) ||
 			frm.meta.istable ||
-			frm.is_new() ||
+			$(frm.page?.wrapper).hasClass("at-gtd") ||
 			frm.doc.docstatus !== 0 ||
 			!frm.perm?.[0]?.write
 		) {
@@ -2220,15 +2278,22 @@ $(document).on("app_ready", () => {
 		if (watched.has(doctype)) return;
 		watched.add(doctype);
 		frappe.model.on(doctype, "*", (fieldname, value, doc) => {
-			if (window.cur_frm && window.cur_frm.doctype === doc.doctype && window.cur_frm.docname === doc.name) update();
+			const frm = window.cur_frm;
+			if (!frm) return;
+			// a field of the form, or of one of its table rows
+			if ((frm.doctype === doc.doctype && frm.docname === doc.name) || (doc.parent === frm.docname && doc.parenttype === frm.doctype)) update();
 		});
 	}
+
+	// rows added or removed: the table field itself does not change
+	$(document).on("grid-row-render", () => update());
 
 	// form-refresh fires before the fields and the doctype's refresh scripts (which may toggle_reqd):
 	// the banner is drawn once those have run
 	$(document).on("form-refresh", (e, frm) => {
 		if (!frm || SKIP.includes(frm.doctype)) return;
 		watch(frm.doctype);
+		(frm.meta.fields || []).filter(is_table).forEach((df) => df.options && watch(df.options));
 		update();
 	});
 })();

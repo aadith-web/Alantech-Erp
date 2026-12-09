@@ -506,6 +506,39 @@ body.alt-drawer-open .alt-drawer .layout-main-section-wrapper {
 	flex: 1 1 100%;
 	max-width: 100%;
 }
+/* Close button (form_drawer.js add_controls): last in the toolbar, after a divider */
+body.alt-drawer-open .alt-drawer .alt-drawer-close {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-left: 6px;
+	padding: 6px 14px;
+	border: 1px solid #fca5a5 !important;
+	border-radius: 8px;
+	background: #fef2f2 !important;
+	color: #dc2626 !important;
+	font-size: 13px;
+	font-weight: 600;
+	box-shadow: none !important;
+	position: relative;
+}
+body.alt-drawer-open .alt-drawer .alt-drawer-close::before {
+	content: "";
+	position: absolute;
+	left: -10px;
+	top: 4px;
+	bottom: 4px;
+	border-left: 1px solid var(--border-color, #e5e7eb);
+}
+body.alt-drawer-open .alt-drawer .alt-drawer-close:hover {
+	background: #fee2e2 !important;
+	border-color: #f87171 !important;
+}
+html[data-theme="dark"] body.alt-drawer-open .alt-drawer .alt-drawer-close {
+	background: rgba(220, 38, 38, 0.12) !important;
+	border-color: rgba(248, 113, 113, 0.5) !important;
+	color: #fca5a5 !important;
+}
 @keyframes alt-drawer-slide {
 	from { transform: translateX(40px); opacity: 0.6; }
 	to { transform: none; opacity: 1; }
