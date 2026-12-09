@@ -92,7 +92,11 @@
 			// the items are worked out on every open, so they follow the row's current status
 			window.alt_row_menu($cell.find(".alt-emp-dots"), () => {
 				const row = (listview.data || []).find((d) => d.name === name) || { name };
-				return ALT_ROW_ITEMS.filter((item) => item.show(row)).map((item) => ({
+				// Suspended, Inactive and Left employees get View Details plus, for HR, the Account
+				// Status items that apply (none for Left, see their `show`); no HR Actions
+				const items = ALT_ROW_ITEMS.filter((item) => item.show(row) &&
+					(!row.status || row.status === "Active" || item.act === "view" || item.group === G_STATUS));
+				return items.map((item) => ({
 					label: item.label,
 					group: item.group,
 					action: () => alt_row_action(item.act, name, listview),
@@ -289,7 +293,7 @@
 		{ key: "designation", label: __("Designation & Department"), width: 230 },
 		{ key: "grade", label: __("Grade & Type"), width: 160 },
 		{ key: "branch", label: __("Branch & Shift"), width: 210 },
-		{ key: "reports_to", label: __("Reporting To"), width: 180 },
+		{ key: "reports_to", label: __("Reporting To"), width: 210 },
 		{ key: "status", label: __("Status"), fixed: true },
 		{ key: "alt_uniform_status", label: __("Uniform Status & Kit"), width: 240, off: true },
 		{ key: "creation", label: __("Created On"), width: 120 },
@@ -392,19 +396,26 @@
 		!doc.designation && !doc.department ? DASH : two(doc.designation, doc.department);
 	settings.formatters.branch = (value, df, doc) =>
 		!doc.branch && !doc.default_shift ? DASH : two(doc.branch, doc.default_shift);
-	settings.formatters.grade = (value, df, doc) => {
-		if (!doc.grade && !doc.employment_type) return DASH;
-		const text = [doc.grade || "—", doc.employment_type || "—"].map(esc).join(" • ");
-		return `<span class="alt-grade ellipsis" title="${text}">${text}</span>`;
+	settings.formatters.grade = (value, df, doc) =>
+		!doc.grade && !doc.employment_type ? DASH : two(doc.grade, doc.employment_type);
+	// Reporting To: drawn like the Employee cell — initials avatar, the manager's name as a link to
+	// their Employee form (Details tab), and "HR-EMP-00127 (E164)" under it (filled in after render, see fill_reports_to)
+	const people = {}; // employee ID -> { name, number }
+	const emp_id_label = (id) => {
+		const number = people[id] && people[id].number;
+		return number && number !== id ? `${id} (${number})` : id;
 	};
-	// Reporting To: mini avatar + the manager's name (names filled in after render, see fill_reports_to)
-	const names = {};
+	const details_href = (id) => frappe.utils.get_form_link(DT, id);
 	settings.formatters.reports_to = (value) => {
 		if (!value) return DASH;
-		const name = names[value] || value;
-		return `<span class="alt-rt" data-emp="${esc(value)}" title="${esc(name)}">
-			<span class="alt-rt__av alt-av-${tone(name)}">${esc(initials(name))}</span>
-			<span class="alt-rt__name ellipsis">${esc(name)}</span></span>`;
+		const name = (people[value] && people[value].name) || value;
+		return `<span class="alt-rt" data-emp="${esc(value)}">
+			<span class="alt-rt__av alt-av-${tone(name)}" aria-hidden="true">${esc(initials(name))}</span>
+			<span class="alt-rt__text">
+				<a class="alt-rt__name ellipsis" href="${esc(details_href(value))}" data-alt-rt-open="${esc(value)}"
+					title="${esc(__("Open {0}", [name]))}">${esc(name)}</a>
+				<span class="alt-rt__id ellipsis">${esc(emp_id_label(value))}</span>
+			</span></span>`;
 	};
 	settings.formatters.alt_uniform_status = (value, df, doc) => {
 		const status = doc.alt_uniform_status || "Not Issued";
@@ -435,6 +446,7 @@
 		add_bulk_actions(listview);
 		add_cards(listview);
 		bind_uniform_clicks(listview);
+		bind_reports_to_clicks(listview);
 	};
 	const prev_refresh = settings.refresh;
 	settings.refresh = function (listview) {
@@ -498,22 +510,57 @@
 		}, true);
 	}
 
+	// the manager's name opens their Employee form on the Details (first) tab. A capture listener runs
+	// before the list's own row click, which would open the row's employee instead.
+	function bind_reports_to_clicks(listview) {
+		if (listview.__alt_rt_bound) return;
+		listview.__alt_rt_bound = true;
+		listview.$result[0].addEventListener("click", (ev) => {
+			const el = ev.target.closest("[data-alt-rt-open]");
+			if (!el) return;
+			ev.stopPropagation();
+			if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return; // new tab: the browser follows the href
+			ev.preventDefault();
+			open_details(el.dataset.altRtOpen);
+		}, true);
+	}
+
+	function open_details(id) {
+		frappe.set_route("Form", DT, id);
+		// a form opened before comes back on its last tab, so pick the first (Details) tab once it is shown
+		let tries = 0;
+		const timer = setInterval(() => {
+			const frm = window.cur_frm;
+			const ready = frm && frm.doctype === DT && frm.docname === id && frm.layout && (frm.layout.tabs || []).length;
+			if (ready) {
+				clearInterval(timer);
+				const tab = frm.layout.tabs.find((t) => !t.is_hidden());
+				if (tab && !tab.is_active()) tab.set_active();
+			} else if (++tries > 50) {
+				clearInterval(timer);
+			}
+		}, 100);
+	}
+
 	function fill_reports_to(listview) {
-		const ids = [...new Set((listview.data || []).map((d) => d.reports_to).filter((v) => v && !names[v]))];
+		const ids = [...new Set((listview.data || []).map((d) => d.reports_to).filter((v) => v && !people[v]))];
 		const paint = () => listview.$result.find(".alt-rt").each(function () {
-			const name = names[this.dataset.emp];
-			if (!name) return;
-			this.title = name;
-			$(this).find(".alt-rt__name").text(name);
-			$(this).find(".alt-rt__av").text(initials(name))
-				.attr("class", `alt-rt__av alt-av-${tone(name)}`);
+			const id = this.dataset.emp;
+			const person = people[id];
+			if (!person) return;
+			$(this).find(".alt-rt__name").text(person.name)
+				.attr("title", __("Open {0}", [person.name]));
+			$(this).find(".alt-rt__id").text(emp_id_label(id));
+			$(this).find(".alt-rt__av").text(initials(person.name))
+				.attr("class", `alt-rt__av alt-av-${tone(person.name)}`);
 		});
 		if (!ids.length) return paint();
-		frappe.db.get_list(DT, { filters: { name: ["in", ids] }, fields: ["name", "employee_name"], limit: ids.length })
-			.then((rows) => {
-				rows.forEach((r) => (names[r.name] = r.employee_name || r.name));
-				paint();
-			});
+		frappe.db.get_list(DT, {
+			filters: { name: ["in", ids] }, fields: ["name", "employee_name", "employee_number"], limit: ids.length,
+		}).then((rows) => {
+			rows.forEach((r) => (people[r.name] = { name: r.employee_name || r.name, number: r.employee_number }));
+			paint();
+		});
 	}
 
 	// ------------------------------------------------------------------ KPI cards
@@ -838,11 +885,15 @@
 			.alt-two{display:flex;flex-direction:column;min-width:0;line-height:1.35}
 			.alt-two__main{font-weight:600;color:var(--text-color)}
 			.alt-two__sub{font-size:12px;color:var(--text-muted)}
-			.alt-grade{color:var(--text-color)}
-			.alt-rt{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}
-			.alt-rt__av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;
-				border-radius:50%;font-size:10.5px;font-weight:600}
-			.frappe-list .list-row-col:is([data-fieldname="designation"],[data-fieldname="branch"]){overflow:hidden}
+			.alt-rt{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%}
+			.alt-rt__av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;
+				border-radius:50%;font-size:12px;font-weight:600;line-height:1}
+			.alt-rt__text{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+			.frappe-list .alt-rt a.alt-rt__name{color:var(--at-text-strong,var(--text-color));font-weight:600;text-decoration:none}
+			.frappe-list .alt-rt a.alt-rt__name:hover{color:var(--primary,#2490ef);text-decoration:underline}
+			.alt-rt__id{font-size:12px;font-weight:400;color:var(--at-text-muted,var(--text-muted))}
+			.frappe-list .list-row-col[data-fieldname="reports_to"]{overflow:hidden}
+			.frappe-list .list-row-col:is([data-fieldname="designation"],[data-fieldname="branch"],[data-fieldname="grade"]){overflow:hidden}
 			.alt-av-0{background:#e0f2fe;color:#0369a1}.alt-av-1{background:#dcfce7;color:#15803d}
 			.alt-av-2{background:#fef3c7;color:#b45309}.alt-av-3{background:#fce7f3;color:#be185d}
 			.alt-av-4{background:#ede9fe;color:#6d28d9}.alt-av-5{background:#e0e7ff;color:#4338ca}
