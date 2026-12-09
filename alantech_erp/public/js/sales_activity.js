@@ -88,7 +88,7 @@ frappe.provide("alantech.activity");
 			// meeting
 			{ fieldtype: "Section Break", label: __("Meeting"), hidden: type !== "Meeting" },
 			{ fieldname: "meeting_mode", fieldtype: "Select", label: __("Meeting Mode"), options: "In Person\nOnline\nPhone", default: "In Person" },
-			{ fieldname: "location", fieldtype: "Data", label: __("Location / Link") },
+			{ fieldname: "location", fieldtype: "Data", label: __("Location / Link"), description: __("Online meeting with no link: a Teams link is created on save (Outlook must be connected)") },
 			{ fieldtype: "Column Break" },
 			{ fieldname: "attendees", fieldtype: "MultiSelectPills", label: __("Our Attendees"), get_data: (txt) => frappe.db.get_link_options("User", txt) },
 			// details
@@ -122,7 +122,8 @@ frappe.provide("alantech.activity");
 					d.hide();
 					frappe.show_alert({ message: __("{0} saved", [__(type)]), indicator: "green" });
 					alantech.activity.refresh(frm);
-					frm.reload_docinfo && frm.reload_docinfo();
+					// reloads the doc and its docinfo, so the Activities timeline shows the new record
+					frm.reload_doc();
 					return saved;
 				});
 			},

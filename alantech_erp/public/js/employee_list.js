@@ -85,20 +85,18 @@
 			const $cell = $(`
 				<div class="list-row-col alt-emp-actions">
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots"
-						aria-label="${__("Actions")}">&#8943;</button>
+						aria-label="${__("Actions")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
 				</div>`);
 
-			$cell.on("click", ".alt-emp-dots", function (e) {
-				e.preventDefault();
-				e.stopPropagation();
+			// same menu design as the page "..." menu (window.alt_row_menu, list_actions.js);
+			// the items are worked out on every open, so they follow the row's current status
+			window.alt_row_menu($cell.find(".alt-emp-dots"), () => {
 				const row = (listview.data || []).find((d) => d.name === name) || { name };
-				window.alt_actions_popup(
-					$(this),
-					ALT_ROW_ITEMS.filter((item) => item.show(row)).map((item) => ({
-						label: item.label,
-						action: () => alt_row_action(item.act, name, listview),
-					}))
-				);
+				return ALT_ROW_ITEMS.filter((item) => item.show(row)).map((item) => ({
+					label: item.label,
+					group: item.group,
+					action: () => alt_row_action(item.act, name, listview),
+				}));
 			});
 
 			// keep the row click (open form) from firing on the cell
@@ -109,17 +107,18 @@
 		alt_set_actions_width(listview, alt_actions_width);
 	}
 
-	// Row menu items, in order (shown by window.alt_actions_popup, list_actions.js). Each shows
-	// only when it applies to the row and the user may do it.
+	// Row menu items, in order (shown by window.alt_row_menu, list_actions.js), in sections
+	// headed by `group`. Each shows only when it applies to the row and the user may do it.
+	const G_EMP = __("Employee"), G_STATUS = __("Account Status"), G_HR = __("HR Actions");
 	const ALT_ROW_ITEMS = [
 		// View Details opens the employee's details page (Employee form)
-		{ act: "view", label: __("View Details"), show: () => true },
-		{ act: "suspend", label: __("Suspend User"), show: (r) => alt_is_hr() && !["Suspended", "Left"].includes(r.status) },
-		{ act: "deactivate", label: __("Deactivate User"), show: (r) => alt_is_hr() && !["Inactive", "Left"].includes(r.status) },
-		{ act: "activate", label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
-		{ act: "salary", label: __("Create Salary Structure"), show: () => frappe.model.can_create("Salary Structure Assignment") },
-		{ act: "shift", label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
-		{ act: "uniform", label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
+		{ act: "view", group: G_EMP, label: __("View Details"), show: () => true },
+		{ act: "suspend", group: G_STATUS, label: __("Suspend User"), show: (r) => alt_is_hr() && !["Suspended", "Left"].includes(r.status) },
+		{ act: "deactivate", group: G_STATUS, label: __("Deactivate User"), show: (r) => alt_is_hr() && !["Inactive", "Left"].includes(r.status) },
+		{ act: "activate", group: G_STATUS, label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
+		{ act: "salary", group: G_HR, label: __("Create Salary Structure"), show: () => frappe.model.can_create("Salary Structure Assignment") },
+		{ act: "shift", group: G_HR, label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
+		{ act: "uniform", group: G_HR, label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
 	];
 
 	function alt_row_action(act, name, listview) {
@@ -788,7 +787,14 @@
 			html body .page-container .list-page-form:has(.alt-emp-pills) > .filter-section{margin-left:auto;flex:none}
 			html body .page-container .list-page-form .filter-section:has(.alt-emp-tools){gap:8px;align-items:center}
 			html body .page-container .list-page-form:has(.alt-emp-pills){align-content:flex-start}
-			@media (max-width:1199.98px){
+			/* tablet: search | pills | buttons on one row, wrapping only when out of room (no full-width search) */
+			@media (min-width:768px) and (max-width:1199.98px){
+				html body .page-container .list-page-form:has(.alt-emp-pills) > .at-list-search{order:0;flex:0 1 260px;min-width:200px;max-width:300px}
+				html body .page-container .list-page-form:has(.alt-emp-pills) > .alt-emp-pills{order:1;flex-wrap:wrap}
+				html body .page-container .list-page-form:has(.alt-emp-pills) > .filter-section{order:2;margin-left:auto !important}
+			}
+			/* phone: search, then pills, then buttons, each on its own row */
+			@media (max-width:767.98px){
 				html body .page-container .list-page-form:has(.alt-emp-pills) > .at-list-search{order:-1;flex:1 1 100%;max-width:none;min-height:36px}
 				html body .page-container .list-page-form:has(.alt-emp-pills) > .at-list-search .at-list-search__input{height:36px !important}
 				html body .page-container .list-page-form:has(.alt-emp-pills) > .alt-emp-pills{order:1;flex:1 1 100%;flex-wrap:wrap}
@@ -849,7 +855,7 @@
 			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-4{background:#ede9fe !important;color:#6d28d9 !important}
 			html body .page-container .frappe-list :is(.at-subj__avatar,.alt-rt__av).alt-av-5{background:#e0e7ff !important;color:#4338ca !important}
 			html body .page-container .frappe-list .alt-emp-dots{border:0 !important;background:transparent !important;
-				box-shadow:none !important;color:var(--text-muted) !important;font-size:18px;line-height:1;letter-spacing:1px}
+				box-shadow:none !important;color:var(--text-muted) !important}
 			html body .page-container .frappe-list .alt-emp-dots:hover{background:var(--gray-100,#f1f5f9) !important;
 				color:var(--text-color) !important}
 
