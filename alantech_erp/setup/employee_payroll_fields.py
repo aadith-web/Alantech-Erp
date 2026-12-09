@@ -103,6 +103,22 @@ def missing_payroll_fields(employee):
 
 
 @frappe.whitelist()
+def get_payroll_rules():
+    """Employee form: the rules of missing_payroll_fields, so the form's banner follows the values
+    as they are typed (employee.js alt_employee_banner) instead of the last saved ones."""
+    frappe.has_permission("Employee", "read", throw=True)
+    return {
+        "required": list(PAYROLL_REQUIRED),
+        "bank_salary_mode": BANK_SALARY_MODE,
+        "bank_required": list(BANK_REQUIRED),
+        "ifsc_fields": list(IFSC_FIELDS),
+        "ifsc_label": _("IFSC Code"),
+        "contract_employment_type": CONTRACT_EMPLOYMENT_TYPE,
+        "contract_required": ["contract_end_date"],
+    }
+
+
+@frappe.whitelist()
 def get_missing_payroll_fields(employee: str):
     """Employee form: the fields still needed before the first payroll."""
     frappe.has_permission("Employee", "read", employee, throw=True)

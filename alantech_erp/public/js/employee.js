@@ -886,31 +886,91 @@ const alt_missing_required = (frm) => {
 	return missing;
 };
 
-// Fields needed before the first payroll (ClickUp 14yr2e57mhp): listed at the top of a saved,
-// active employee until filled. Salary Structure Assignment / Payroll Entry are refused without
-// them (setup/employee_payroll_fields.py, which also decides the list).
-frappe.ui.form.on("Employee", {
-	refresh(frm) {
-		frm.set_intro("");
-		if (frm.is_new()) return;
-		const required = alt_missing_required(frm);
-		const esc = (list) => list.map((label) => frappe.utils.escape_html(label)).join(", ");
-		const show = (payroll) => {
-			const lines = [];
-			if (required.length) lines.push(__("Required: {0}", [esc(required)]));
-			if (payroll.length) lines.push(__("Needed before the first payroll: {0}", [esc(payroll)]));
-			if (lines.length) frm.set_intro(lines.join("<br>"), "orange");
-		};
-		show([]);
-		if (frm.doc.status !== "Active") return;
-		frappe
-			.xcall("alantech_erp.setup.employee_payroll_fields.get_missing_payroll_fields", {
-				employee: frm.doc.name,
-			})
-			.then((missing) => {
-				if (!missing || !missing.length || frm.doc.__unsaved) return;
-				show(missing);
+// Banner at the top of a saved employee (ClickUp 14yr2e57mhp): "Required: ..." (alt_missing_required)
+// and, for an active employee, "Needed before the first payroll: ...". Salary Structure Assignment /
+// Payroll Entry are refused without the payroll fields (setup/employee_payroll_fields.py, which also
+// decides that list: its rules are fetched once and applied here to the values on the form).
+// Both lists are worked out from the form's current values, on refresh and after every change to any
+// field, so a field leaves the banner as soon as it is filled and comes back when it is cleared,
+// without a save. globalTabDesign.js (alantech_branding) draws the chips, tab counts and readiness
+// from this intro.
+const alt_employee_banner = {
+	rules: null, // employee_payroll_fields.get_payroll_rules, once per session
+	rules_call: null,
+
+	load_rules() {
+		if (this.rules) return Promise.resolve(this.rules);
+		this.rules_call ||= frappe
+			.xcall("alantech_erp.setup.employee_payroll_fields.get_payroll_rules")
+			.then((rules) => (this.rules = rules))
+			.catch(() => {
+				this.rules_call = null; // try again on the next refresh
+				return null;
 			});
+		return this.rules_call;
+	},
+
+	// the same list as employee_payroll_fields.missing_payroll_fields, from frm.doc
+	missing_payroll(frm) {
+		const rules = this.rules;
+		if (!rules || frm.is_new() || frm.doc.status !== "Active") return [];
+		const doc = frm.doc;
+		const filled = (field) => !!String(doc[field] ?? "").trim();
+		const label = (field) =>
+			__(frm.fields_dict[field]?.df.label || frappe.meta.get_label("Employee", field) || field, null, "Employee");
+		const fields = [...rules.required];
+		if (doc.salary_mode === rules.bank_salary_mode) fields.push(...rules.bank_required);
+		if (doc.employment_type === rules.contract_employment_type) fields.push(...rules.contract_required);
+		const missing = fields.filter((field) => !filled(field)).map(label);
+		if (doc.salary_mode === rules.bank_salary_mode && !rules.ifsc_fields.some(filled)) {
+			missing.push(rules.ifsc_label);
+		}
+		return missing;
+	},
+
+	render(frm) {
+		if (!frm || frm.doctype !== "Employee" || !frm.doc) return;
+		const esc = (list) => list.map((label) => frappe.utils.escape_html(label)).join(", ");
+		const required = alt_missing_required(frm);
+		const payroll = this.missing_payroll(frm);
+		const lines = [];
+		if (required.length) lines.push(__("Required: {0}", [esc(required)]));
+		if (payroll.length) lines.push(__("Needed before the first payroll: {0}", [esc(payroll)]));
+		const intro = lines.join("<br>");
+		// unchanged: nothing to redraw (every keystroke comes through here)
+		if (frm._alt_banner_intro === intro && frm._alt_banner_doc === frm.docname) return;
+		frm._alt_banner_intro = intro;
+		frm._alt_banner_doc = frm.docname;
+		frm.set_intro(intro, intro ? "orange" : undefined);
+	},
+
+	refresh(frm) {
+		frm._alt_banner_intro = null; // set_intro("") elsewhere on refresh: always draw again
+		this.render(frm);
+		if (!this.rules && !frm.is_new()) this.load_rules().then(() => this.render(frm));
+	},
+
+	// any field of the open employee: one update once the typing settles
+	install() {
+		if (this.installed) return;
+		this.installed = true;
+		const update = frappe.utils.debounce(() => {
+			const frm = window.cur_frm;
+			if (frm && frm.doctype === "Employee") this.render(frm);
+		}, 150);
+		frappe.model.on("Employee", "*", (fieldname, value, doc) => {
+			const frm = window.cur_frm;
+			if (frm && frm.doctype === doc.doctype && frm.docname === doc.name) update();
+		});
+	},
+};
+
+frappe.ui.form.on("Employee", {
+	setup() {
+		alt_employee_banner.install();
+	},
+	refresh(frm) {
+		alt_employee_banner.refresh(frm);
 	},
 });
 
