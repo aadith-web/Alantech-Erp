@@ -1,0 +1,1453 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "format:LE-{YYYY}-{#####}",
+ "creation": "2026-12-10 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "form_type",
+  "status",
+  "section_contact",
+  "company_name",
+  "first_name",
+  "last_name",
+  "email",
+  "contact_number",
+  "column_break_contact",
+  "address",
+  "city",
+  "state",
+  "country",
+  "section_project",
+  "industry",
+  "project_location",
+  "project_description",
+  "section_daf",
+  "daf_source_of_wastewater",
+  "daf_flow_rate_m3_hr",
+  "daf_tss_mg_l",
+  "daf_tds_mg_l",
+  "daf_cod_mg_l",
+  "daf_bod_mg_l",
+  "daf_ammonia_nitrogen_mg_l",
+  "daf_phosphates_mg_l",
+  "daf_fog_mg_l",
+  "daf_ph_range",
+  "section_anaerobic",
+  "anaerobic_flow_rate_m3_day",
+  "anaerobic_flow_rate_m3_hr",
+  "anaerobic_cod_total_mg_l",
+  "anaerobic_bod_total_mg_l",
+  "anaerobic_tss_mg_l",
+  "anaerobic_temperature_c",
+  "anaerobic_ph",
+  "anaerobic_conductivity_us_cm",
+  "anaerobic_orp_redox_mv",
+  "anaerobic_alkalinity_meq_l",
+  "anaerobic_n_total_mg_l",
+  "anaerobic_n_kjeldahl_mg_l",
+  "anaerobic_nh4_n_mg_l",
+  "anaerobic_no3_n_mg_l",
+  "anaerobic_p_total_mg_l",
+  "anaerobic_po4_p_mg_l",
+  "anaerobic_so4_mg_l",
+  "anaerobic_calcium_mg_l",
+  "anaerobic_magnesium_mg_l",
+  "anaerobic_potassium_mg_l",
+  "anaerobic_sodium_mg_l",
+  "anaerobic_chloride_mg_l",
+  "anaerobic_fat_oil_grease_mg_l",
+  "section_ro",
+  "note_ro",
+  "ro_permeate_volume_per_day_m3",
+  "ro_permeate_volume_per_hour_m3",
+  "ro_operating_hours",
+  "ro_peak_demand_m3",
+  "ro_feed_water_source",
+  "ro_average_water_temperature_c",
+  "ro_feed_water_pressure",
+  "ro_free_chlorine_present",
+  "ro_free_chlorine_ppm",
+  "ro_space_length_m",
+  "ro_space_width_m",
+  "ro_energy_source",
+  "ro_voltage_v",
+  "ro_frequency_hz",
+  "ro_number_of_phases",
+  "ro_temperature_c",
+  "ro_turbidity_ntu",
+  "ro_sdi",
+  "ro_conductivity_us_cm",
+  "ro_tds_mg_l",
+  "ro_toc_mg_l",
+  "ro_tss_mg_l",
+  "ro_ph",
+  "ro_total_hardness_mg_l_caco3",
+  "ro_total_alkalinity_mg_l_caco3",
+  "ro_iron_mg_l",
+  "ro_calcium_mg_l",
+  "ro_carbonates_mg_l",
+  "ro_magnesium_mg_l",
+  "ro_bicarbonates_mg_l",
+  "ro_sodium_mg_l",
+  "ro_sulfates_mg_l",
+  "ro_potassium_mg_l",
+  "ro_chlorides_mg_l",
+  "ro_ammonia_mg_l",
+  "ro_nitrates_mg_l",
+  "ro_strontium_mg_l",
+  "ro_phosphates_mg_l",
+  "ro_barium_mg_l",
+  "ro_boron_mg_l",
+  "ro_co2_mg_l",
+  "ro_bromine_mg_l",
+  "ro_fluorine_mg_l",
+  "ro_silica_sio2_mg_l",
+  "ro_free_residual_chlorine_mg_l",
+  "ro_measuring_unit",
+  "ro_feed_pipe_diameter_mm",
+  "ro_total_storage_volume_m3",
+  "ro_product_water_storage",
+  "section_prefilter",
+  "prefilter_particle_size_distribution_mm",
+  "prefilter_iron_manganese_mg_l",
+  "prefilter_turbidity_ntu",
+  "prefilter_tss_mg_l",
+  "prefilter_source_of_water",
+  "prefilter_target_micron_rating",
+  "prefilter_allowable_pressure_drop_bar",
+  "prefilter_flux_rate_surface_area_m2",
+  "section_ultrafiltration",
+  "ultrafiltration_tss_mg_l",
+  "ultrafiltration_turbidity_ntu",
+  "ultrafiltration_toc_mg_l",
+  "ultrafiltration_water_temperature_range",
+  "ultrafiltration_ph_and_chemical_composition",
+  "ultrafiltration_target_flow_rate",
+  "ultrafiltration_recovery_rate_percent",
+  "ultrafiltration_automation_level",
+  "section_stp",
+  "stp_flow_m3_day_influent",
+  "stp_flow_m3_day_effluent",
+  "stp_temperature_c_influent",
+  "stp_temperature_c_effluent",
+  "stp_ph_influent",
+  "stp_ph_effluent",
+  "stp_bod_mg_l_influent",
+  "stp_bod_mg_l_effluent",
+  "stp_tss_mg_l_influent",
+  "stp_tss_mg_l_effluent",
+  "stp_tkn_mg_l_influent",
+  "stp_tkn_mg_l_effluent",
+  "stp_tn_mg_l_influent",
+  "stp_tn_mg_l_effluent",
+  "stp_tp_mg_l_influent",
+  "stp_tp_mg_l_effluent",
+  "stp_fog_mg_l_influent",
+  "stp_fog_mg_l_effluent",
+  "stp_tph_mg_l_influent",
+  "stp_tph_mg_l_effluent",
+  "stp_power_volts",
+  "stp_power_phase",
+  "stp_power_hz",
+  "section_etp",
+  "etp_flow_m3_day_influent",
+  "etp_flow_m3_day_effluent",
+  "etp_temperature_c_influent",
+  "etp_temperature_c_effluent",
+  "etp_ph_influent",
+  "etp_ph_effluent",
+  "etp_bod_mg_l_influent",
+  "etp_bod_mg_l_effluent",
+  "etp_tss_mg_l_influent",
+  "etp_tss_mg_l_effluent",
+  "etp_tkn_mg_l_influent",
+  "etp_tkn_mg_l_effluent",
+  "etp_tn_mg_l_influent",
+  "etp_tn_mg_l_effluent",
+  "etp_tp_mg_l_influent",
+  "etp_tp_mg_l_effluent",
+  "etp_fog_mg_l_influent",
+  "etp_fog_mg_l_effluent",
+  "etp_tph_mg_l_influent",
+  "etp_tph_mg_l_effluent",
+  "etp_power_volts",
+  "etp_power_phase",
+  "etp_power_hz",
+  "section_grundfos",
+  "note_grundfos",
+  "grundfos_model",
+  "grundfos_part_number",
+  "grundfos_type_of_pump",
+  "grundfos_flow_rate_m3_hr",
+  "grundfos_head_mwc",
+  "grundfos_applications",
+  "section_bottling",
+  "bottling_production_speed_bph",
+  "bottling_product_to_be_filled",
+  "bottling_machine_type",
+  "bottling_production_capacity_bph",
+  "bottling_container_material",
+  "bottling_cap_type_and_material",
+  "bottling_labeling_type",
+  "section_mineral_dosing",
+  "mineral_dosing_inlet_water_tds_mg_l",
+  "mineral_dosing_number_of_minerals",
+  "mineral_dosing_final_tds_mg_l",
+  "mineral_dosing_final_ph",
+  "mineral_dosing_preparation_tank_required",
+  "mineral_dosing_flow_measurement_required",
+  "mineral_dosing_minerals_tank_material",
+  "mineral_dosing_water_flow_rate_m3_hr",
+  "mineral_dosing_level_monitoring_required",
+  "mineral_dosing_agitation_required"
+ ],
+ "fields": [
+  {
+   "fieldname": "form_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Form Type",
+   "options": "DAF\nAnaerobic System\nRO\nPre-filter\nUltrafiltration\nSTP\nETP\nGrundfos\nBottling Machineries\nMineral Dosing",
+   "reqd": 1
+  },
+  {
+   "default": "New",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "New\nContacted\nClosed"
+  },
+  {
+   "fieldname": "section_contact",
+   "fieldtype": "Section Break",
+   "label": "Contact Information"
+  },
+  {
+   "fieldname": "company_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Company Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "first_name",
+   "fieldtype": "Data",
+   "label": "First Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "last_name",
+   "fieldtype": "Data",
+   "label": "Last Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email",
+   "reqd": 1
+  },
+  {
+   "fieldname": "contact_number",
+   "fieldtype": "Data",
+   "label": "Contact Number",
+   "options": "Phone",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_contact",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address"
+  },
+  {
+   "fieldname": "city",
+   "fieldtype": "Data",
+   "label": "City"
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Data",
+   "label": "State"
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_project",
+   "fieldtype": "Section Break",
+   "label": "Project Details"
+  },
+  {
+   "fieldname": "industry",
+   "fieldtype": "Link",
+   "label": "Industry",
+   "options": "Industry Type"
+  },
+  {
+   "fieldname": "project_location",
+   "fieldtype": "Data",
+   "label": "Project Location"
+  },
+  {
+   "fieldname": "project_description",
+   "fieldtype": "Small Text",
+   "label": "Brief Description of Your Project"
+  },
+  {
+   "fieldname": "section_daf",
+   "fieldtype": "Section Break",
+   "label": "Dissolved Air Flotation (DAF)",
+   "depends_on": "eval:doc.form_type==\"DAF\""
+  },
+  {
+   "fieldname": "daf_source_of_wastewater",
+   "label": "Source of Wastewater",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "daf_flow_rate_m3_hr",
+   "label": "Flow rate (m3/hr)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_tss_mg_l",
+   "label": "TSS - Total Suspended Solids (mg/L)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_tds_mg_l",
+   "label": "TDS - Total Dissolved Solids (mg/L)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_cod_mg_l",
+   "label": "COD - Chemical Oxygen Demand (mg/L)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_bod_mg_l",
+   "label": "BOD - Biochemical Oxygen Demand (mg/L)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_ammonia_nitrogen_mg_l",
+   "label": "Ammonia Nitrogen (mg/L)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_phosphates_mg_l",
+   "label": "Phosphates (mg/L)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_fog_mg_l",
+   "label": "FOG / Oil & Grease (mg/L)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "daf_ph_range",
+   "label": "pH (range)",
+   "depends_on": "eval:doc.form_type==\"DAF\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "section_anaerobic",
+   "fieldtype": "Section Break",
+   "label": "Anaerobic Treatment System",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\""
+  },
+  {
+   "fieldname": "anaerobic_flow_rate_m3_day",
+   "label": "Flow Rate (m³/day)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_flow_rate_m3_hr",
+   "label": "Flow Rate (m³/hr)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_cod_total_mg_l",
+   "label": "COD Total (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_bod_total_mg_l",
+   "label": "BOD Total (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_tss_mg_l",
+   "label": "TSS (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_temperature_c",
+   "label": "Temperature (°C)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_ph",
+   "label": "pH",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_conductivity_us_cm",
+   "label": "Conductivity (µS/cm)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_orp_redox_mv",
+   "label": "ORP / Redox (mV)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_alkalinity_meq_l",
+   "label": "Alkalinity (mEq/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_n_total_mg_l",
+   "label": "N-Total (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_n_kjeldahl_mg_l",
+   "label": "N-Kjeldahl (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_nh4_n_mg_l",
+   "label": "NH4-N (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_no3_n_mg_l",
+   "label": "NO3-N (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_p_total_mg_l",
+   "label": "P-Total (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_po4_p_mg_l",
+   "label": "PO4-P (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_so4_mg_l",
+   "label": "SO4 (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_calcium_mg_l",
+   "label": "Calcium (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_magnesium_mg_l",
+   "label": "Magnesium (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_potassium_mg_l",
+   "label": "Potassium (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_sodium_mg_l",
+   "label": "Sodium (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_chloride_mg_l",
+   "label": "Chloride (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "anaerobic_fat_oil_grease_mg_l",
+   "label": "Fat/Oil/Grease (mg/L)",
+   "depends_on": "eval:doc.form_type==\"Anaerobic System\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "section_ro",
+   "fieldtype": "Section Break",
+   "label": "Reverse Osmosis (RO)",
+   "depends_on": "eval:doc.form_type==\"RO\""
+  },
+  {
+   "fieldname": "note_ro",
+   "fieldtype": "HTML",
+   "options": "Form link pending: the sales team is correcting this form.",
+   "depends_on": "eval:doc.form_type==\"RO\""
+  },
+  {
+   "fieldname": "ro_permeate_volume_per_day_m3",
+   "label": "Treated water - Volume per Day (m3)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_permeate_volume_per_hour_m3",
+   "label": "Treated water - Volume per Hour (m3)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_operating_hours",
+   "label": "Hours of Operation of the Unit",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_peak_demand_m3",
+   "label": "Maximum Demand in Peak Hours (m3)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_feed_water_source",
+   "label": "Feed Water Source",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "ro_average_water_temperature_c",
+   "label": "Average Water Temperature",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_feed_water_pressure",
+   "label": "Feed Water Pressure",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_free_chlorine_present",
+   "label": "Presence of Free Chlorine?",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Select",
+   "options": "Yes\nNo"
+  },
+  {
+   "fieldname": "ro_free_chlorine_ppm",
+   "label": "Free Chlorine (PPM)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_space_length_m",
+   "label": "Maximum Space Available - Length (m)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_space_width_m",
+   "label": "Maximum Space Available - Width (m)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_energy_source",
+   "label": "Energy Source",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "ro_voltage_v",
+   "label": "Voltage (V)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_frequency_hz",
+   "label": "Frequency (Hz)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_number_of_phases",
+   "label": "Number of Phases",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_temperature_c",
+   "label": "Temperature - Deg C",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_turbidity_ntu",
+   "label": "Turbidity - NTU",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_sdi",
+   "label": "SDI",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_conductivity_us_cm",
+   "label": "Conductivity (µS/cm)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_tds_mg_l",
+   "label": "TDS (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_toc_mg_l",
+   "label": "Total Organic Carbon - TOC (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_tss_mg_l",
+   "label": "Total Suspended Solids - TSS (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_ph",
+   "label": "pH",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_total_hardness_mg_l_caco3",
+   "label": "Total Hardness (mg/l as CaCO3)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_total_alkalinity_mg_l_caco3",
+   "label": "Total Alkalinity (mg/l as CaCO3)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_iron_mg_l",
+   "label": "Iron (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_calcium_mg_l",
+   "label": "Calcium (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_carbonates_mg_l",
+   "label": "Carbonates (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_magnesium_mg_l",
+   "label": "Magnesium (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_bicarbonates_mg_l",
+   "label": "Bicarbonates (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_sodium_mg_l",
+   "label": "Sodium (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_sulfates_mg_l",
+   "label": "Sulfates (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_potassium_mg_l",
+   "label": "Potassium (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_chlorides_mg_l",
+   "label": "Chlorides (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_ammonia_mg_l",
+   "label": "Ammonia (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_nitrates_mg_l",
+   "label": "Nitrates (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_strontium_mg_l",
+   "label": "Strontium (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_phosphates_mg_l",
+   "label": "Phosphates (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_barium_mg_l",
+   "label": "Barium (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_boron_mg_l",
+   "label": "Boron (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_co2_mg_l",
+   "label": "Carbon dioxide - CO2 (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_bromine_mg_l",
+   "label": "Bromine (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_fluorine_mg_l",
+   "label": "Fluorine (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_silica_sio2_mg_l",
+   "label": "Silica Oxide (SiO2) (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_free_residual_chlorine_mg_l",
+   "label": "Free Residual Chlorine (mg/l)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_measuring_unit",
+   "label": "Measuring Unit (mg/l, ppm, CaCO3, etc.)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "ro_feed_pipe_diameter_mm",
+   "label": "Feed Water Pipe Diameter (mm)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_total_storage_volume_m3",
+   "label": "Total Storage Volume (m3)",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ro_product_water_storage",
+   "label": "Product Water Storage?",
+   "depends_on": "eval:doc.form_type==\"RO\"",
+   "fieldtype": "Select",
+   "options": "Yes\nNo"
+  },
+  {
+   "fieldname": "section_prefilter",
+   "fieldtype": "Section Break",
+   "label": "Pre-Filtration",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\""
+  },
+  {
+   "fieldname": "prefilter_particle_size_distribution_mm",
+   "label": "Particle Size Distribution (mm)",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "prefilter_iron_manganese_mg_l",
+   "label": "Iron and Manganese Levels (mg/l)",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "prefilter_turbidity_ntu",
+   "label": "Turbidity (NTU)",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "prefilter_tss_mg_l",
+   "label": "Total Suspended Solids (mg/l)",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "prefilter_source_of_water",
+   "label": "Source of Water",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "prefilter_target_micron_rating",
+   "label": "Target Micron Rating (micron)",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "prefilter_allowable_pressure_drop_bar",
+   "label": "Allowable Pressure Drop (Bar)",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "prefilter_flux_rate_surface_area_m2",
+   "label": "Flux Rate and Surface Area (m2)",
+   "depends_on": "eval:doc.form_type==\"Pre-filter\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "section_ultrafiltration",
+   "fieldtype": "Section Break",
+   "label": "Ultrafiltration",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\""
+  },
+  {
+   "fieldname": "ultrafiltration_tss_mg_l",
+   "label": "Total Suspended Solids (TSS)",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ultrafiltration_turbidity_ntu",
+   "label": "Turbidity",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ultrafiltration_toc_mg_l",
+   "label": "Total Organic Carbon (TOC)",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ultrafiltration_water_temperature_range",
+   "label": "Water Temperature Range",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "ultrafiltration_ph_and_chemical_composition",
+   "label": "pH and Chemical Composition",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "ultrafiltration_target_flow_rate",
+   "label": "Target Flow Rate",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ultrafiltration_recovery_rate_percent",
+   "label": "Recovery Rate (%)",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "ultrafiltration_automation_level",
+   "label": "Automation Level",
+   "depends_on": "eval:doc.form_type==\"Ultrafiltration\"",
+   "fieldtype": "Select",
+   "options": "Manual\nSemi-automatic\nFully automatic"
+  },
+  {
+   "fieldname": "section_stp",
+   "fieldtype": "Section Break",
+   "label": "STP (Sewage Treatment Plant)",
+   "depends_on": "eval:doc.form_type==\"STP\""
+  },
+  {
+   "fieldname": "stp_flow_m3_day_influent",
+   "label": "Flow - m3/day - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_flow_m3_day_effluent",
+   "label": "Flow - m3/day - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_temperature_c_influent",
+   "label": "Temperature - Deg C - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_temperature_c_effluent",
+   "label": "Temperature - Deg C - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_ph_influent",
+   "label": "pH - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_ph_effluent",
+   "label": "pH - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_bod_mg_l_influent",
+   "label": "BOD - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_bod_mg_l_effluent",
+   "label": "BOD - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tss_mg_l_influent",
+   "label": "TSS - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tss_mg_l_effluent",
+   "label": "TSS - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tkn_mg_l_influent",
+   "label": "TKN (Ammonia + Organic Nitrogen) - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tkn_mg_l_effluent",
+   "label": "TKN (Ammonia + Organic Nitrogen) - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tn_mg_l_influent",
+   "label": "TN - Total Nitrogen - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tn_mg_l_effluent",
+   "label": "TN - Total Nitrogen - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tp_mg_l_influent",
+   "label": "TP - Total Phosphorus - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tp_mg_l_effluent",
+   "label": "TP - Total Phosphorus - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_fog_mg_l_influent",
+   "label": "FOG - Fat, Oil & Grease - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_fog_mg_l_effluent",
+   "label": "FOG - Fat, Oil & Grease - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tph_mg_l_influent",
+   "label": "TPH - Total Petroleum Hydrocarbons - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_tph_mg_l_effluent",
+   "label": "TPH - Total Petroleum Hydrocarbons - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_power_volts",
+   "label": "Power Requirement - Volts",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "stp_power_phase",
+   "label": "Power Requirement - Phase",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Select",
+   "options": "Single\nThree"
+  },
+  {
+   "fieldname": "stp_power_hz",
+   "label": "Power Requirement - Hz",
+   "depends_on": "eval:doc.form_type==\"STP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "section_etp",
+   "fieldtype": "Section Break",
+   "label": "ETP (Effluent Treatment Plant)",
+   "depends_on": "eval:doc.form_type==\"ETP\""
+  },
+  {
+   "fieldname": "etp_flow_m3_day_influent",
+   "label": "Flow - m3/day - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_flow_m3_day_effluent",
+   "label": "Flow - m3/day - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_temperature_c_influent",
+   "label": "Temperature - Deg C - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_temperature_c_effluent",
+   "label": "Temperature - Deg C - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_ph_influent",
+   "label": "pH - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_ph_effluent",
+   "label": "pH - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_bod_mg_l_influent",
+   "label": "BOD - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_bod_mg_l_effluent",
+   "label": "BOD - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tss_mg_l_influent",
+   "label": "TSS - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tss_mg_l_effluent",
+   "label": "TSS - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tkn_mg_l_influent",
+   "label": "TKN (Ammonia + Organic Nitrogen) - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tkn_mg_l_effluent",
+   "label": "TKN (Ammonia + Organic Nitrogen) - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tn_mg_l_influent",
+   "label": "TN - Total Nitrogen - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tn_mg_l_effluent",
+   "label": "TN - Total Nitrogen - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tp_mg_l_influent",
+   "label": "TP - Total Phosphorus - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tp_mg_l_effluent",
+   "label": "TP - Total Phosphorus - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_fog_mg_l_influent",
+   "label": "FOG - Fat, Oil & Grease - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_fog_mg_l_effluent",
+   "label": "FOG - Fat, Oil & Grease - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tph_mg_l_influent",
+   "label": "TPH - Total Petroleum Hydrocarbons - mg/L - Influent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_tph_mg_l_effluent",
+   "label": "TPH - Total Petroleum Hydrocarbons - mg/L - Effluent",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_power_volts",
+   "label": "Power Requirement - Volts",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "etp_power_phase",
+   "label": "Power Requirement - Phase",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Select",
+   "options": "Single\nThree"
+  },
+  {
+   "fieldname": "etp_power_hz",
+   "label": "Power Requirement - Hz",
+   "depends_on": "eval:doc.form_type==\"ETP\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "section_grundfos",
+   "fieldtype": "Section Break",
+   "label": "Grundfos Pump",
+   "depends_on": "eval:doc.form_type==\"Grundfos\""
+  },
+  {
+   "fieldname": "note_grundfos",
+   "fieldtype": "HTML",
+   "options": "For industrial purposes only.",
+   "depends_on": "eval:doc.form_type==\"Grundfos\""
+  },
+  {
+   "fieldname": "grundfos_model",
+   "label": "Model",
+   "depends_on": "eval:doc.form_type==\"Grundfos\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "grundfos_part_number",
+   "label": "Part Number",
+   "depends_on": "eval:doc.form_type==\"Grundfos\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "grundfos_type_of_pump",
+   "label": "Type of Pump",
+   "depends_on": "eval:doc.form_type==\"Grundfos\"",
+   "fieldtype": "Select",
+   "options": "Horizontal\nVertical\nSubmersible"
+  },
+  {
+   "fieldname": "grundfos_flow_rate_m3_hr",
+   "label": "Flow Rate (m3/hour)",
+   "depends_on": "eval:doc.form_type==\"Grundfos\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "grundfos_head_mwc",
+   "label": "Head (MWC)",
+   "depends_on": "eval:doc.form_type==\"Grundfos\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "grundfos_applications",
+   "label": "Applications",
+   "depends_on": "eval:doc.form_type==\"Grundfos\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "section_bottling",
+   "fieldtype": "Section Break",
+   "label": "Bottling Machineries",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\""
+  },
+  {
+   "fieldname": "bottling_production_speed_bph",
+   "label": "Production Speed (BPH)",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "bottling_product_to_be_filled",
+   "label": "Product to be Filled",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "bottling_machine_type",
+   "label": "Machine Type",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "bottling_production_capacity_bph",
+   "label": "Production Capacity (BPH)",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "bottling_container_material",
+   "label": "Container Material",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "bottling_cap_type_and_material",
+   "label": "Cap Type & Material",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "bottling_labeling_type",
+   "label": "Labeling Type",
+   "depends_on": "eval:doc.form_type==\"Bottling Machineries\"",
+   "fieldtype": "Data",
+   "length": 500
+  },
+  {
+   "fieldname": "section_mineral_dosing",
+   "fieldtype": "Section Break",
+   "label": "Mineral Dosing",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\""
+  },
+  {
+   "fieldname": "mineral_dosing_inlet_water_tds_mg_l",
+   "label": "Inlet Water TDS (mg/l)",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "mineral_dosing_number_of_minerals",
+   "label": "Number of Minerals (Nos)",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "mineral_dosing_final_tds_mg_l",
+   "label": "Final TDS Required (mg/l)",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "mineral_dosing_final_ph",
+   "label": "Final pH Required",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "mineral_dosing_preparation_tank_required",
+   "label": "Is Preparation Tank Required?",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Select",
+   "options": "Yes\nNo"
+  },
+  {
+   "fieldname": "mineral_dosing_flow_measurement_required",
+   "label": "Is Flow Measurement Required?",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Select",
+   "options": "Yes\nNo"
+  },
+  {
+   "fieldname": "mineral_dosing_minerals_tank_material",
+   "label": "Minerals Tank Material",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Select",
+   "options": "SS\nPP"
+  },
+  {
+   "fieldname": "mineral_dosing_water_flow_rate_m3_hr",
+   "label": "Water Flow Rate (m3/hour)",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Float"
+  },
+  {
+   "fieldname": "mineral_dosing_level_monitoring_required",
+   "label": "Level Monitoring Required?",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Select",
+   "options": "Yes\nNo"
+  },
+  {
+   "fieldname": "mineral_dosing_agitation_required",
+   "label": "Agitation Required?",
+   "depends_on": "eval:doc.form_type==\"Mineral Dosing\"",
+   "fieldtype": "Select",
+   "options": "Yes\nNo"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-10 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Lead Enquiry",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Sales User",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "company_name",
+ "track_changes": 1
+}
