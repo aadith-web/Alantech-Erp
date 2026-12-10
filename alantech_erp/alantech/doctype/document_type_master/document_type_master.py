@@ -13,6 +13,9 @@ class DocumentTypeMaster(Document):
 			self.issue_date_mandatory = 0
 		if not self.expiry_required:
 			self.expiry_date_mandatory = 0
+		# a mandatory type is listed anyway (as mandatory)
+		if self.mandatory_at_joining:
+			self.show_on_employee_documents = 0
 		# same for the Number: a type without a number has no format and cannot require one
 		if not self.number_required:
 			self.number_mandatory = 0

@@ -29,6 +29,7 @@
   "expiry_date_mandatory",
   "joining_section",
   "mandatory_at_joining",
+  "show_on_employee_documents",
   "column_break_joining",
   "mandatory_for_nationality"
  ],
@@ -74,7 +75,7 @@
    "fieldname": "number_format",
    "fieldtype": "Select",
    "label": "Number Format",
-   "options": "\nAadhaar\nPAN\nIndian Passport\nIndian Driving Licence\nEmirates ID\nCustom Pattern",
+   "options": "\nAadhaar\nPAN\nIndian Passport\nPassport\nIndian Driving Licence\nEmirates ID\nCustom Pattern",
    "description": "Checks the number on documents of this type. Leave empty for no check.",
    "depends_on": "eval:doc.number_required"
   },
@@ -178,6 +179,14 @@
    "description": "Every new employee must upload this document; listed in the Documents section of the Employee until uploaded."
   },
   {
+   "fieldname": "show_on_employee_documents",
+   "fieldtype": "Check",
+   "label": "List on Employee Documents",
+   "default": "0",
+   "depends_on": "eval:!doc.mandatory_at_joining",
+   "description": "Listed in the Documents section of every Employee, as optional (not counted as mandatory), with an Upload button until uploaded."
+  },
+  {
    "fieldname": "column_break_joining",
    "fieldtype": "Column Break"
   },
@@ -193,7 +202,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-20 17:07:36.232227",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlanTech",
  "name": "Document Type Master",

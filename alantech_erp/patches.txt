@@ -46,3 +46,4 @@ alantech_erp.patches.v16.disciplinary_case_reports_to_approval
 alantech_erp.patches.v16.disciplinary_case_clear_and_close
 alantech_erp.patches.v16.remove_employee_hub_page
 alantech_erp.patches.v16.date_format_dd_mm_yyyy
+alantech_erp.patches.v16.passport_on_employee_documents

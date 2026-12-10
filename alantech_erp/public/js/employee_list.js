@@ -273,8 +273,8 @@
 //               Status pills, Advanced Filter (Frappe's Filter popup, with its count), Columns ▾,
 //               List / Grid (Image view).
 //   Columns     Employee (avatar, name, "ID (Emp Number)") | Designation & Department |
-//               Grade & Type | Branch & Shift | Reporting To | Status | Actions. Uniform Status & Kit
-//               can be switched on in Columns ▾. Empty values show a muted "—".
+//               Grade & Type | Branch & Shift | Reporting To | Phone & Email | Status | Actions. Uniform Status & Kit
+//               and Created On can be switched on in Columns ▾. Empty values show a muted "—".
 //   Footer      numbered pages + "10 per page" (alantech_branding nativePager.js, alt_pager below).
 // The uniform values are Employee fields kept in step by setup/employee_uniform_status.py.
 (function alt_employee_list_layout() {
@@ -286,22 +286,24 @@
 
 	// columns after the Employee column; `off` = hidden until switched on in Columns ▾
 	const COLUMNS = [
-		{ key: "designation", label: __("Designation & Department"), width: 230 },
-		{ key: "grade", label: __("Grade & Type"), width: 160 },
-		{ key: "branch", label: __("Branch & Shift"), width: 210 },
-		{ key: "reports_to", label: __("Reporting To"), width: 180 },
+		{ key: "designation", label: __("Designation & Department"), width: 210 },
+		{ key: "grade", label: __("Grade & Type"), width: 140 },
+		{ key: "branch", label: __("Branch & Shift"), width: 160 },
+		{ key: "reports_to", label: __("Reporting To"), width: 160 },
+		{ key: "cell_number", label: __("Phone & Email"), width: 200 },
 		{ key: "status", label: __("Status"), fixed: true },
 		{ key: "alt_uniform_status", label: __("Uniform Status & Kit"), width: 240, off: true },
-		{ key: "creation", label: __("Created On"), width: 120 },
+		// off by default since Phone & Email was added: the row would not fit a desktop screen
+		{ key: "creation", label: __("Created On"), width: 120, off: true },
 	];
 	const UNI_FIELDS = ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty", "alt_uniform_size",
 		"alt_uniform_kit", "alt_uniform_due_date"];
 	settings.add_fields = Array.from(new Set([...(settings.add_fields || []), "employee_name", "employee_number",
 		"reports_to", "branch", "grade", "employment_type", "default_shift", "department", "designation", "image",
-		...UNI_FIELDS]));
+		"cell_number", "company_email", "personal_email", ...UNI_FIELDS]));
 	// alantech_branding listSearch.js / nativePager.js read these
 	settings.alt_search_fields = ["employee_name", "employee_number", "department", "designation", "branch",
-		"grade", "employment_type", "default_shift"];
+		"grade", "employment_type", "default_shift", "cell_number", "company_email", "personal_email"];
 	settings.alt_search_placeholder = __("Search by name, ID, department...");
 	settings.alt_pager = { pages: true, sizes: [10, 20, 50, 100], size: 10 };
 	settings.alt_fit_columns = true; // no sideways scroll on a desktop screen (listGrid.js)
@@ -392,6 +394,11 @@
 		!doc.designation && !doc.department ? DASH : two(doc.designation, doc.department);
 	settings.formatters.branch = (value, df, doc) =>
 		!doc.branch && !doc.default_shift ? DASH : two(doc.branch, doc.default_shift);
+	// Phone & Email: mobile number, then the company email (else the personal one)
+	settings.formatters.cell_number = (value, df, doc) => {
+		const email = doc.company_email || doc.personal_email;
+		return !doc.cell_number && !email ? DASH : two(doc.cell_number, email);
+	};
 	settings.formatters.grade = (value, df, doc) => {
 		if (!doc.grade && !doc.employment_type) return DASH;
 		const text = [doc.grade || "—", doc.employment_type || "—"].map(esc).join(" • ");

@@ -20,6 +20,7 @@ hooks.py override_whitelisted_methods points these methods here.
 import frappe
 from hrms.hr.page.employee_profile.employee_profile import get_profile as hrms_get_profile
 from hrms.hr.page.employee_profile.employee_profile import get_user_employee
+from hrms.hr.page.employee_profile.employee_profile import save_details as hrms_save_details
 from hrms.hr.page.employee_profile.employee_profile import remove_document as hrms_remove_document
 from hrms.hr.page.employee_profile.employee_profile import request_asset as hrms_request_asset
 from hrms.hr.page.employee_profile.employee_profile import (
@@ -69,9 +70,30 @@ def add_mandatory_documents(private: dict, employee: str) -> dict:
 	return private
 
 
+LOCATION_FIELD = "custom_employee_location"
+
+
+def with_office(profile: dict) -> dict:
+	"""Profile card's Office (Employment tab and the card header): "<Branch> - <Location>",
+	or the branch alone when the employee has no Location."""
+	card = profile.get("card") if profile else None
+	if not card or not card.get("id") or not card.get("branch"):
+		return profile
+	location = frappe.db.get_value("Employee", card["id"], LOCATION_FIELD)
+	if location and location != card["branch"]:
+		card["branch"] = f"{card['branch']} - {location}"
+	return profile
+
+
+@frappe.whitelist(methods=["POST"])
+def save_details(values: dict | str, employee: str | None = None) -> dict:
+	"""HRMS save_details; the card it gives back shows the Office the same way (with_office)."""
+	return with_office(hrms_save_details(values=values, employee=employee))
+
+
 @frappe.whitelist()
 def get_profile(employee: str | None = None) -> dict:
-	profile = hrms_get_profile(employee=employee)
+	profile = with_office(hrms_get_profile(employee=employee))
 	private = profile.get("private")
 	if not private:
 		# only those who may read the record see the documents, as in HRMS

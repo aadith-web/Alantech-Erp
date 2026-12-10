@@ -51,6 +51,12 @@ FORMATS = {
 		"pattern": r"[A-Z][1-9][0-9]{6}",
 		"example": "A1234567",
 	},
+	# any country (ICAO 9303: up to 9 letters / digits); an Indian employee's passport is checked
+	# with the Indian Passport rule instead (rules_for)
+	"Passport": {
+		"pattern": r"(?=[A-Z0-9]*[0-9])[A-Z0-9]{6,9}",
+		"example": "A1234567",
+	},
 	"Indian Driving Licence": {
 		# state code, RTO code, year of issue, serial number
 		"pattern": r"[A-Z]{2}[0-9]{2}(19|20)[0-9]{2}[0-9]{7}",
@@ -75,6 +81,24 @@ def get_rules(document_type):
 		["number_required", "number_format", "number_pattern", "number_example", "number_mandatory"],
 		as_dict=True,
 	) or frappe._dict()
+
+
+PASSPORT, INDIAN_PASSPORT, INDIA = "Passport", "Indian Passport", "India"
+
+
+def rules_for(document_type, reference_doctype=None, reference_name=None):
+	"""get_rules, but a Passport document of an Indian employee uses the Indian Passport rule."""
+	rules = get_rules(document_type)
+	if rules.get("number_format") == PASSPORT and reference_doctype == "Employee" and reference_name:
+		if frappe.db.get_value("Employee", reference_name, "alt_nationality") == INDIA:
+			rules.number_format = INDIAN_PASSPORT
+	return rules
+
+
+def passport_rules(nationality):
+	"""Rules for a passport number of an employee of `nationality` (Employee > Passport Number)."""
+	fmt = INDIAN_PASSPORT if nationality == INDIA else PASSPORT
+	return frappe._dict(number_format=fmt, number_required=1)
 
 
 def example_for(rules):
@@ -163,7 +187,7 @@ def duplicate_message(document_type, number, duplicate, reference_doctype=None, 
 def validate_document_number(doc):
 	"""Document.validate: format, mandatory and duplicate checks for card_number. A type without
 	"Show Number" has no Number field: nothing is required (a number saved earlier is kept)."""
-	rules = get_rules(doc.document_type)
+	rules = rules_for(doc.document_type, doc.reference_doctype, doc.reference_name)
 	doc.number_required = cint(rules.get("number_required"))
 	if not doc.number_required:
 		rules.number_mandatory = 0
@@ -195,7 +219,7 @@ def check_number(
 ) -> dict:
 	"""For the form: the number as it will be stored, any error, and the example to show."""
 	frappe.has_permission("Document", "read", throw=True)
-	rules = get_rules(document_type)
+	rules = rules_for(document_type, reference_doctype, reference_name)
 	value, error = clean_number(document_type, number, rules)
 	if value and not error:
 		duplicate = find_duplicate(document_type, value, name)

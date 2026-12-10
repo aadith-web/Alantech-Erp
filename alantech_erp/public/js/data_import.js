@@ -20,8 +20,6 @@ const ALT_REQUIRED_TO_CREATE = [
 const ALT_ONE_EMAIL = ["company_email", "personal_email"];
 // mandatory when Nationality is India (ClickUp 14yr2e57r7k, setup/employee_nationality.py)
 const ALT_INDIA_REQUIRED = ["alt_aadhaar_number", "pan_number"];
-// mandatory when Nationality is United Arab Emirates (ClickUp 14yr2e5945a)
-const ALT_UAE_REQUIRED = ["alt_emirates_id"];
 
 (() => {
 	const patch = (DataExporter) => {
@@ -43,8 +41,6 @@ const ALT_UAE_REQUIRED = ["alt_emirates_id"];
 					option.description = __("{0} (Mandatory)", [option.value]);
 				} else if (ALT_INDIA_REQUIRED.includes(option.value)) {
 					option.description = __("{0} (Mandatory when Nationality is India)", [option.value]);
-				} else if (ALT_UAE_REQUIRED.includes(option.value)) {
-					option.description = __("{0} (Mandatory when Nationality is United Arab Emirates)", [option.value]);
 				} else if (ALT_ONE_EMAIL.includes(option.value)) {
 					option.description = __("{0} (Company or Personal Email mandatory)", [option.value]);
 				}

@@ -101,10 +101,12 @@ CUSTOM_FIELDS = {
             "label": "Emirates ID Number",
             "fieldtype": "Data",
             "insert_after": AADHAAR_FIELD,
-            "depends_on": EMIRATES_ID_SHOWN_WHEN,
-            "mandatory_depends_on": UAE_ON_EDIT,
-            "description": "15 digits starting with 784, e.g. 784-1990-1234567-6. "
-            "Mandatory when Nationality is United Arab Emirates.",
+            # not shown on the Employee form (Personal tab): the number lives on the employee's
+            # Emirates ID documents, which still keep this field filled (employee_numbers.py)
+            "hidden": 1,
+            "depends_on": "",
+            "mandatory_depends_on": "",
+            "description": "15 digits starting with 784, e.g. 784-1990-1234567-6.",
         },
     ],
 }
@@ -121,18 +123,17 @@ def execute():
 
 
 def validate_nationality(doc, method=None):
-    """Employee.validate: Nationality needed on a new employee and never cleared once set."""
+    """Employee.validate: Nationality needed on a new employee. A saved employee is saved as it is
+    (mandatory fields are not checked on edit)."""
     if frappe.flags.in_test and not frappe.flags.alt_check_employee_required:
         return
-    if (doc.get(FIELD) or "").strip():
+    if (doc.get(FIELD) or "").strip() or not doc.is_new():
         return
-    before = None if doc.is_new() else doc.get_doc_before_save()
-    if doc.is_new() or (before and before.get(FIELD)):
-        frappe.throw(
-            _("Citizen is required. Please select Nationality."),
-            frappe.MandatoryError,
-            title=_("Missing Fields"),
-        )
+    frappe.throw(
+        _("Citizen is required. Please select Nationality."),
+        frappe.MandatoryError,
+        title=_("Missing Fields"),
+    )
 
 
 class InvalidIdentityNumberError(frappe.ValidationError):
@@ -250,3 +251,59 @@ def validate_uae_ids(doc, method=None):
             frappe.MandatoryError,
             title=_("Missing Fields"),
         )
+
+
+# --- Passport (Personal tab: Passport Number, Date of Issue, Valid Up To, Place of Issue) --------
+# Same number rules as the Passport documents (document_number.passport_rules: Indian Passport
+# format for Indian nationals, else 6-9 letters / digits), unique across employees, and kept equal
+# to the employee's Passport documents (alantech/doctype/document/employee_numbers.py).
+PASSPORT_FIELD = "passport_number"
+
+
+def check_passport_number(value, nationality=None, employee=None):
+    """Stored value of a passport number for `employee`; throws on a wrong format or a number
+    that belongs to another employee."""
+    from alantech_erp.alantech.doctype.document.document_number import passport_rules
+
+    value, error = clean_number(_("Passport"), value, passport_rules(nationality))
+    if error:
+        frappe.throw(error, InvalidIdentityNumberError, title=_("Invalid Passport Number"))
+    if not value:
+        return value
+    compact = re.sub(r"[\s\-./]", "", value).upper()
+    duplicate = frappe.db.get_value(
+        "Employee",
+        {PASSPORT_FIELD: ["in", list({value, compact})], "name": ["!=", employee or ""]},
+        ["name", "employee_name"],
+        as_dict=True,
+    )
+    if duplicate:
+        frappe.throw(
+            _("{0} {1} already belongs to {2} ({3}).").format(
+                _("Passport Number"), frappe.bold(value), frappe.bold(duplicate.employee_name), duplicate.name
+            ),
+            frappe.DuplicateEntryError,
+            title=_("Duplicate {0}").format(_("Passport Number")),
+        )
+    return value
+
+
+def validate_passport(doc, method=None):
+    """Employee.validate: Passport Number format (new or changed number, or changed Nationality)
+    and unique; Date of Issue not in the future and before Valid Up To."""
+    from frappe.utils import getdate, today
+
+    value = re.sub(r"[\s\-./]", "", doc.get(PASSPORT_FIELD) or "").upper()
+    doc.set(PASSPORT_FIELD, value or None)
+    changed = doc.is_new() or doc.has_value_changed(PASSPORT_FIELD) or doc.has_value_changed(FIELD)
+    if value and changed:
+        check_passport_number(value, doc.get(FIELD), doc.name)
+
+    issued, valid_upto = doc.get("date_of_issue"), doc.get("valid_upto")
+    if issued and (doc.is_new() or doc.has_value_changed("date_of_issue")) and getdate(issued) > getdate(today()):
+        frappe.throw(
+            _("Passport Date of Issue {0} cannot be in the future.").format(frappe.format(issued, "Date")),
+            title=_("Invalid Date of Issue"),
+        )
+    if issued and valid_upto and getdate(valid_upto) <= getdate(issued):
+        frappe.throw(_("Passport Valid Up To must be after the Date of Issue."), title=_("Invalid Valid Up To"))

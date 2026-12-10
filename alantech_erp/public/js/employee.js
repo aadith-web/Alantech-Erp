@@ -136,7 +136,8 @@ function alt_salutation_in_first_name(frm) {
 // The CSS is added here, not in alantech_desk.css: that file is loaded without a version tag,
 // so browsers keep an old copy after a rebuild.
 // Field help texts (descriptions) shown as a tooltip on hover over the field, not under it.
-// The red "... is required." lines (alt_inline_mandatory) still show under the field.
+// The red "... is required." lines (alt_inline_mandatory) and red errors (Passport Number) still
+// show under the field.
 const alt_help_tooltips = {
 	apply(frm) {
 		this.add_style();
@@ -155,7 +156,10 @@ const alt_help_tooltips = {
 	add_style() {
 		if (document.getElementById("alt-help-tooltip-style")) return;
 		$("<style id='alt-help-tooltip-style'>")
-			.text(".alt-help-as-tooltip .form-layout .frappe-control .help-box { display: none !important; }")
+			// an error written under a field (red text, e.g. a wrong Passport Number) stays visible
+			.text(
+				".alt-help-as-tooltip .form-layout .frappe-control .help-box:not(:has(.text-danger)) { display: none !important; }"
+			)
 			.appendTo(document.head);
 	},
 };
@@ -281,7 +285,8 @@ const alt_employee_docs = {
 	},
 
 	// One table: the mandatory document types first (Document Type Master > Mandatory at Joining,
-	// ClickUp 14yr2e57mhp) with their documents, or a "Missing" row with Upload; then the other
+	// ClickUp 14yr2e57mhp) with their documents, or a "Missing" row with Upload; then the optional
+	// listed types (List on Employee Documents, e.g. Passport: "Not Uploaded" row); then the other
 	// uploaded documents.
 	load(frm, $list, $toolbar) {
 		$list.html(`<p class="text-muted">${__("Loading...")}</p>`);
@@ -304,6 +309,7 @@ const alt_employee_docs = {
 		const mandatory = frappe
 			.xcall("alantech_erp.alantech.doctype.document.document.get_mandatory_documents", {
 				employee: frm.doc.name,
+				include_optional: 1, // e.g. Passport: listed, not mandatory
 			})
 			.catch(() => []);
 
@@ -366,6 +372,7 @@ const alt_employee_docs = {
 
 	summary(rows, required) {
 		const count = __("{0} document(s)", [rows.length]);
+		required = required.filter((r) => !r.optional);
 		if (!required.length) return count;
 		const done = required.filter((r) => ["Approved", "Pending Approval"].includes(r.status)).length;
 		const colour = done === required.length ? "text-success" : "text-danger";
@@ -383,13 +390,14 @@ const alt_employee_docs = {
 		required.forEach((req) => {
 			const docs = rows.filter((r) => r.document_type === req.document_type);
 			const reupload = req.status === "Rejected";
+			const mandatory = !req.optional;
 			if (!docs.length) {
-				out.push({ document_type: req.document_type, mandatory: true, missing: true });
+				out.push({ document_type: req.document_type, mandatory, missing: true });
 				return;
 			}
 			docs.forEach((d, i) => {
 				shown.add(d.name);
-				out.push({ ...d, mandatory: true, reupload: reupload && i === 0 });
+				out.push({ ...d, mandatory, reupload: reupload && i === 0 });
 			});
 		});
 		rows.filter((r) => !shown.has(r.name)).forEach((r) => out.push(r));
@@ -417,7 +425,9 @@ const alt_employee_docs = {
 				if (r.missing) {
 					return `<tr>
 						<td>${type}</td><td></td><td></td><td></td><td></td>
-						<td><span class="indicator-pill red" style="white-space:nowrap;">${__("Missing")}</span></td>
+						<td>${r.mandatory
+							? `<span class="indicator-pill red" style="white-space:nowrap;">${__("Missing")}</span>`
+							: `<span class="indicator-pill gray" style="white-space:nowrap;">${__("Not Uploaded")}</span>`}</td>
 						<td></td>
 						<td><span class="text-muted">${__("No file")}</span></td>
 						<td style="white-space:nowrap;">${upload_btn(r.document_type)}</td>
@@ -624,6 +634,9 @@ const alt_inline_mandatory = {
 		const wrapped = function (frm) {
 			if (!frm || frm.doctype !== "Employee") return inner.apply(this, arguments);
 			alt_inline_mandatory.clear(frm);
+			// editing a saved employee: saved with whatever is filled in, mandatory fields still
+			// empty included (the server does not check them on edit either, employee_validation.py)
+			if (!frm.is_new()) return true;
 			const missing = alt_inline_mandatory.missing(frm);
 
 			const msgprint = frappe.msgprint;
@@ -668,8 +681,8 @@ const alt_inline_mandatory = {
 		this.add_style();
 	},
 
-	// Opening or reloading a saved employee marks its empty mandatory fields right away (a new
-	// one is not marked until Save: nothing is mandatory while it is being created).
+	// No field is marked when a form opens: a new employee is marked on Save only, a saved one
+	// never (it is saved even with mandatory fields still empty).
 	on_load(frm) {
 		// Frappe reuses the form's fields for New Employee: drop the marks the employee opened
 		// before left behind, so the new form starts clean. Frappe's own red "missing" mark too:
@@ -682,12 +695,8 @@ const alt_inline_mandatory = {
 				.removeClass("has-error has-error-mandatory has-error-invalid");
 			return;
 		}
-		// after the other refresh scripts have set which fields are mandatory
-		setTimeout(() => {
-			if (frm.is_new() || frm.doc.name !== cur_frm?.doc?.name) return;
-			this.clear(frm);
-			this.show(frm, this.missing(frm));
-		}, 0);
+		// a saved employee is not marked: it is saved even with mandatory fields still empty
+		this.clear(frm);
 	},
 
 	// mandatory fields of the employee that are empty, in form order
@@ -966,6 +975,81 @@ frappe.ui.form.on("Employee", {
 	pan_number(frm) {
 		const upper = (frm.doc.pan_number || "").toUpperCase();
 		if (frm.doc.pan_number && frm.doc.pan_number !== upper) frm.set_value("pan_number", upper);
+	},
+});
+
+// Passport Number (Personal tab): capitals, no spaces, checked while typing with the same rules as
+// the Passport documents (document_number.passport_rules): Indian Passport (A1234567) for Indian
+// nationals, else 6-9 letters / digits. The server checks it again, and that it is not another
+// employee's (employee_nationality.validate_passport); it is kept equal to the Passport documents.
+const alt_passport = {
+	error(frm, value) {
+		const number = (value || "").replace(/[\s\-./]/g, "").toUpperCase();
+		if (!number) return null;
+		const indian = frm.doc.alt_nationality === "India";
+		const ok = indian ? /^[A-Z][1-9][0-9]{6}$/.test(number) : /^(?=[A-Z0-9]*[0-9])[A-Z0-9]{6,9}$/.test(number);
+		if (ok) return null;
+		const bold = (v) => `<strong>${frappe.utils.escape_html(v)}</strong>`;
+		return indian
+			? __("{0} is not a valid Indian passport number. It should look like {1}.", [bold(number), bold("A1234567")])
+			: __("{0} is not a valid passport number: 6 to 9 letters and digits, e.g. {1}.", [bold(number), bold("A1234567")]);
+	},
+	show(frm, value) {
+		const field = frm.get_field("passport_number");
+		if (!field) return;
+		const error = alt_passport.error(frm, value);
+		field.df.invalid = !!error;
+		field.set_invalid?.();
+		field.set_description(
+			error
+				? `<span class="text-danger">${error}</span>`
+				: frm.doc.alt_nationality === "India"
+				? __("Format: {0}", ["A1234567"])
+				: ""
+		);
+	},
+	bind(frm) {
+		const $input = frm.get_field("passport_number")?.$input;
+		if (!$input || $input.data("alt-passport")) return;
+		$input.data("alt-passport", true);
+		$input.css("text-transform", "uppercase");
+		$input.on("input", function () {
+			const clean = this.value.replace(/[\s\-./]/g, "").toUpperCase();
+			if (this.value !== clean) {
+				const pos = this.value.slice(0, this.selectionStart).replace(/[\s\-./]/g, "").length;
+				this.value = clean;
+				this.setSelectionRange(pos, pos);
+			}
+			alt_passport.show(frm, clean);
+		});
+	},
+};
+
+frappe.ui.form.on("Employee", {
+	refresh(frm) {
+		alt_passport.bind(frm);
+		alt_passport.show(frm, frm.doc.passport_number);
+	},
+	alt_nationality: (frm) => alt_passport.show(frm, frm.doc.passport_number),
+	passport_number(frm) {
+		const clean = (frm.doc.passport_number || "").replace(/[\s\-./]/g, "").toUpperCase();
+		if (frm.doc.passport_number && clean !== frm.doc.passport_number) {
+			frm.set_value("passport_number", clean);
+			return;
+		}
+		alt_passport.show(frm, clean);
+	},
+	validate(frm) {
+		const error = alt_passport.error(frm, frm.doc.passport_number);
+		if (error) frappe.throw({ title: __("Invalid Passport Number"), message: error, indicator: "red" });
+		const { date_of_issue: issued, valid_upto: valid } = frm.doc;
+		if (issued && valid && valid <= issued) {
+			frappe.throw({
+				title: __("Invalid Valid Up To"),
+				message: __("Passport Valid Up To must be after the Date of Issue."),
+				indicator: "red",
+			});
+		}
 	},
 });
 
@@ -1740,3 +1824,21 @@ function alt_uniform_deduction(frm) {
 			}
 		});
 }
+
+// Profile tab (HRMS employee_profile island): it loads the profile only when the employee changes,
+// so after a Save (or a reload of the record) it kept showing the old values until the page was
+// reloaded. Mounted again whenever the saved record changes (its "modified" time).
+frappe.ui.form.on("Employee", {
+	refresh(frm) {
+		const control = frm.fields_dict.employee_profile;
+		if (!control || frm.is_new()) return;
+		const stamp = `${frm.doc.name}|${frm.doc.modified}`;
+		const previous = control.__alt_profile_stamp;
+		control.__alt_profile_stamp = stamp;
+		// first load, or another employee: the island loads it itself
+		if (!previous || previous.split("|")[0] !== frm.doc.name || previous === stamp) return;
+		if (!control.island) return;
+		control.unmount();
+		control.refresh_input();
+	},
+});
