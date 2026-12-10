@@ -74,6 +74,37 @@ frappe.ui.form.on("Customer", {
 		alt_apply_tax_type(frm);
 	},
 
+	// Mobile No / Email ID already held by another customer: Yes moves it to this customer, No cancels the save
+	async before_save(frm) {
+		if (!frm.doc.mobile_no && !frm.doc.email_id) return;
+		const { message: conflicts } = await frappe.call({
+			method: "alantech_erp.sales.customer_unique.find_contact_conflicts",
+			args: { customer: frm.is_new() ? "" : frm.doc.name, mobile_no: frm.doc.mobile_no, email_id: frm.doc.email_id },
+		});
+		if (!conflicts || !conflicts.length) return;
+
+		const lines = conflicts
+			.map((c) => {
+				const label = c.field === "mobile_no" ? __("Mobile No") : __("Email ID");
+				return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with customer")} <b>${frappe.utils.escape_html(c.customer_name || c.customer)}</b></li>`;
+			})
+			.join("");
+		const message = `<ul>${lines}</ul>${__("Move it to this customer? Yes removes it from the customer above and gives that customer another value from its contact (if it has none, saving stops); No cancels saving.")}`;
+
+		const yes = await new Promise((resolve) =>
+			frappe.confirm(message, () => resolve(true), () => resolve(false))
+		);
+		if (!yes) {
+			frappe.validated = false;
+			return;
+		}
+		await frappe.call({
+			method: "alantech_erp.sales.customer_unique.release_contact_values",
+			args: { customer: frm.is_new() ? "" : frm.doc.name, mobile_no: frm.doc.mobile_no, email_id: frm.doc.email_id },
+			freeze: true,
+		});
+	},
+
 	after_save(frm) {
 		// a new Local customer without an address from the quick entry or its Lead: add it now
 		const problem = frm.doc.__onload && frm.doc.__onload.alt_address_problem;
