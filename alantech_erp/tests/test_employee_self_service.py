@@ -16,13 +16,16 @@ try:  # v16
 except ImportError:  # v15
 	from frappe.tests.utils import FrappeTestCase as IntegrationTestCase
 
+from frappe.utils import add_days, date_diff, flt, get_first_day, today
+
+from alantech_erp.employee_self_service import dashboard
 from alantech_erp.employee_self_service.boot import extend_bootinfo
 from alantech_erp.setup import employee_self_service as ess
 
 SHELL = "Employee Self Service"
 SLUG = "employee-self-service"
 MENU = [
-	"Home", "My Profile", "Attendance", "Leaves", "Expense Claims", "Documents", "Payroll", "Training",
+	"Dashboard", "My Profile", "Attendance", "Leaves", "Expense Claims", "Documents", "Payroll", "Training",
 	"Performance", "HR Policies", "Announcements", "Self Service", "Apply Leave", "Submit Expense",
 	"Update Profile", "Upload Document",
 ]
@@ -238,3 +241,78 @@ class TestPortalSelfAppraisal(IntegrationTestCase):
 			text = f.read()
 		self.assertIn("ess_appraisal.js", text)
 		self.assertIn("alt_list_row_hooks", text)
+
+
+class TestPortalDashboard(IntegrationTestCase):
+	"""The portal's Home: page ess-dashboard (employee_self_service/dashboard.py)."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		self.emp = frappe.db.get_value(
+			"Employee", {"status": "Active", "user_id": ("is", "set")}, ["name", "user_id"], as_dict=True
+		)
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+
+	def as_employee(self):
+		if not self.emp:
+			self.skipTest("needs an active Employee with a user")
+		frappe.set_user(self.emp.user_id)
+
+	def test_home_is_the_dashboard_page(self):
+		home = frappe.get_doc("Sidebar", SHELL).items[0]
+		self.assertEqual((home.label, home.link_type, home.link_to), ("Dashboard", "Page", "ess-dashboard"))
+		page = frappe.get_doc("Page", "ess-dashboard")
+		self.assertEqual(page.module, SHELL)
+		self.assertFalse(page.roles)
+		bundle = frappe.get_app_path("alantech_erp", "public", "js", "alantech_desk_bundle.js")
+		with open(bundle) as f:
+			self.assertIn('AT_PAGE_EXCLUDE.push("ess-dashboard")', f.read())
+
+	def test_no_employee_no_data(self):
+		self.assertEqual(dashboard.get_dashboard(), {"employee": None})
+		self.assertEqual(dashboard.get_month_view(), {"employee": None})
+
+	def test_dashboard_is_about_my_employee(self):
+		self.as_employee()
+		data = dashboard.get_dashboard()
+		self.assertEqual(data["employee"]["name"], self.emp.name)
+		for key in ("attendance", "leave_balance", "documents_expiring", "pending_leaves", "announcements", "holidays"):
+			self.assertIn(key, data)
+		self.assertEqual(data["month_view"]["month"], today()[:7])
+		self.assertEqual(data["leave_total"], flt(sum(r["balance"] for r in data["leave_balance"]), 1))
+
+	def test_working_days_skip_holidays(self):
+		self.as_employee()
+		start = get_first_day(today())
+		holidays = len(dashboard._holidays(self.emp.name, start, today()))
+		a = dashboard.attendance_this_month(self.emp.name)
+		self.assertEqual(a["working"], date_diff(today(), start) + 1 - holidays)
+		self.assertTrue(0 <= a["pct"] <= 100 or not a["working"])
+
+	def test_documents_expiring_only_mine_next_10_days(self):
+		doc = frappe.db.get_value("Document", {"employee": ("is", "set")}, ["name", "employee"], as_dict=True)
+		if not doc:
+			self.skipTest("needs a Document with an employee")
+		frappe.db.set_value("Document", doc.name, "expiry_date", add_days(today(), 5))
+		mine = {r.name: r.days_left for r in dashboard.documents_expiring(doc.employee)}
+		self.assertEqual(mine.get(doc.name), 5)
+		other = frappe.db.get_value("Employee", {"name": ("!=", doc.employee), "status": "Active"})
+		self.assertNotIn(doc.name, {r.name for r in dashboard.documents_expiring(other)})
+		frappe.db.set_value("Document", doc.name, "expiry_date", add_days(today(), 30))
+		self.assertNotIn(doc.name, {r.name for r in dashboard.documents_expiring(doc.employee)})
+
+	def test_month_view(self):
+		self.as_employee()
+		view = dashboard.get_month_view("2026-02")
+		self.assertEqual(view["month"], "2026-02")
+		self.assertTrue(all(k.startswith("2026-02") for k in view["days"]))
+		s = view["summary"]
+		self.assertEqual(s["total"], s["present"] + s["absent"] + s["on_leave"] + s["half_day"])
+		self.assertRaises(frappe.ValidationError, dashboard.get_month_view, "nonsense")
+
+	def test_leave_type_abbreviation(self):
+		self.assertEqual(dashboard._abbr("Casual Leave"), "CL")
+		self.assertEqual(dashboard._abbr("Sick Leave"), "SL")
+		self.assertEqual(dashboard._abbr("Leave Without Pay"), "LWP")

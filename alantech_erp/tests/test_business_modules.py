@@ -21,7 +21,7 @@ from alantech_erp.setup import business_modules as bm
 
 SIDEBARS = {"HR & Payroll": "HR and Payroll", "Sales & CRM": "Sales and CRM"}
 # Sections that are lists of masters / settings / reports, with no dashboard of their own
-NO_DASHBOARD = {"Dashboards", "Master Data", "Settings", "Reports", "Setup & Settings"}
+NO_DASHBOARD = {"Dashboards", "Master Data", "Settings", "Reports", "Setup & Settings", "Shift"}
 LINK_DOCTYPE = {"DocType": "DocType", "Report": "Report", "Dashboard": "Dashboard", "Page": "Page", "Workspace": "Workspace"}
 
 
@@ -108,7 +108,7 @@ class TestBusinessModuleSidebars(IntegrationTestCase):
 
 	def test_workbook_sections_in_order(self):
 		hr = [label for label, _rows in sections("HR & Payroll")[1:]]
-		self.assertEqual(hr[:3], ["Dashboards", "Employee", "Attendance & Shifts"])
+		self.assertEqual(hr[:3], ["Dashboards", "Employee", "Attendance"])
 		self.assertEqual(hr[-2:], ["Master Data", "Settings"])
 		crm = [label for label, _rows in sections("Sales & CRM")[1:]]
 		self.assertEqual(crm[:3], ["Dashboards", "Lead Enquiry", "Leads & Customers"])

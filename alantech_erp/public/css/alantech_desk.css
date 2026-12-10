@@ -983,6 +983,7 @@ html body .form-grid.alt-rv .grid-row > .row > .col:last-child:not(.grid-data-la
 	cursor: pointer;
 }
 .form-grid.alt-rv .btn-open-row.alt-rv-actions a:hover { color: var(--alt-rv-text); }
+.form-grid.alt-rv.alt-rv-readonly .btn-open-row.alt-rv-actions .alt-rv-pencil { display: none; }
 .form-grid.alt-rv .grid-body .data-row:not(.editable-row) .grid-static-col { cursor: pointer; }
 .form-grid.alt-rv .grid-static-col .alt-rv-badge { height: 22px; }
 
@@ -1198,3 +1199,12 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .alt-rv-label-row,
 body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .alt-rv-totals {
 	display: none !important;
 }
+
+/* Employee Self Service portal (ess_attendance.js): body.alt-ess-portal under /desk/employee-self-service/.
+   HR-only buttons (Mark Attendance) hidden there; portal-only buttons (Check In / Check Out) hidden elsewhere. */
+body.alt-ess-portal .alt-ess-hide,
+body:not(.alt-ess-portal) .alt-ess-only { display: none !important; }
+
+/* sidebar header with no menu rows left (sidebar_header_menu.js): no arrow, no pointer */
+.sidebar-header.alt-no-menu .drop-icon { display: none !important; }
+.sidebar-header.alt-no-menu { cursor: default; }

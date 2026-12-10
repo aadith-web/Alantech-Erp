@@ -1,6 +1,6 @@
 // Child tables on a form: a "Row #n Details" view, a reworked "Editing Row #n" editor and row actions.
 // For every Table field of a form (not tables inside dialogs, not in_place_edit tables):
-//   table    eye (view) + pencil (edit) on each row; a click on a row opens its details view
+//   table    eye (view) + pencil (edit, only while the table is editable) on each row; a click on a row opens its details view
 //            (no inline editing on click); "{n} items" + "+ Add Row" at the top (the bottom Add Row
 //            is hidden); "Click any row..." hint beside the table label; totals under the table
 //            (Total Quantity when the row has a qty field, plus the child DocType's own totals)
@@ -438,6 +438,8 @@
 		grid.wrapper.find(".alt-rv-count").text(n === 1 ? __("1 item") : __("{0} items", [n]));
 		$top.find(".alt-rv-add").toggle(can_add);
 		$grid.closest(".frappe-control").toggleClass("alt-rv-top-add", can_add);
+		// read-only table (submitted doc, read-only field, disabled form): no pencil, the eye stays
+		$grid.toggleClass("alt-rv-readonly", !grid.is_editable());
 
 		render_totals(grid);
 	}

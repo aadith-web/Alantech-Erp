@@ -2200,7 +2200,7 @@ $(document).on("app_ready", () => {
 ;/* ---- grid_row_views.js ---- */
 // Child tables on a form: a "Row #n Details" view, a reworked "Editing Row #n" editor and row actions.
 // For every Table field of a form (not tables inside dialogs, not in_place_edit tables):
-//   table    eye (view) + pencil (edit) on each row; a click on a row opens its details view
+//   table    eye (view) + pencil (edit, only while the table is editable) on each row; a click on a row opens its details view
 //            (no inline editing on click); "{n} items" + "+ Add Row" at the top (the bottom Add Row
 //            is hidden); "Click any row..." hint beside the table label; totals under the table
 //            (Total Quantity when the row has a qty field, plus the child DocType's own totals)
@@ -2638,6 +2638,8 @@ $(document).on("app_ready", () => {
 		grid.wrapper.find(".alt-rv-count").text(n === 1 ? __("1 item") : __("{0} items", [n]));
 		$top.find(".alt-rv-add").toggle(can_add);
 		$grid.closest(".frappe-control").toggleClass("alt-rv-top-add", can_add);
+		// read-only table (submitted doc, read-only field, disabled form): no pencil, the eye stays
+		$grid.toggleClass("alt-rv-readonly", !grid.is_editable());
 
 		render_totals(grid);
 	}
@@ -3076,6 +3078,20 @@ frappe.provide("alantech");
 (function () {
 	const SLUG = "employee-self-service";
 
+	// the portal's Home (page ess-dashboard) draws its own header: no alantech_branding toolbar on it
+	window.AT_PAGE_EXCLUDE = window.AT_PAGE_EXCLUDE || [];
+	if (!window.AT_PAGE_EXCLUDE.includes("ess-dashboard")) window.AT_PAGE_EXCLUDE.push("ess-dashboard");
+
+	// the old landing workspace (bookmarks, /desk/employee-self-service) opens the new Home page
+	function toHome() {
+		const route = frappe.get_route ? frappe.get_route() : [];
+		if (route[0] === "Workspaces" && route[1] === "Employee Self Service") {
+			frappe.route_flags.replace_route = true;
+			frappe.set_route(`/desk/${SLUG}/ess-dashboard`);
+		}
+	}
+	$(document).on("page-change", toHome);
+
 	function inPortal() {
 		return window.location.pathname.startsWith(`/desk/${SLUG}/`);
 	}
@@ -3172,9 +3188,11 @@ frappe.provide("alantech");
 
 	frappe.ui.form.on(DOCTYPE, {
 		refresh(frm) {
-			if (!inPortal() || frm.is_new()) return;
+			if (!inPortal()) return restoreForm(frm);
+			if (frm.is_new()) return;
 			frm.disable_form();
 			frm.disable_save();
+			showEmptyFields(frm);
 			// the workflow's own buttons would submit without the dialog: replaced by ours
 			setTimeout(() => {
 				frm.page.clear_actions_menu && frm.page.clear_actions_menu();
@@ -3187,6 +3205,46 @@ frappe.provide("alantech");
 			}, 0);
 		},
 	});
+
+	// disable_form makes every field read-only, and Frappe hides empty read-only fields: the Self
+	// Appraisal tab (ratings, reflections, still empty before the self appraisal) came up blank.
+	// The fields HR can fill are shown read-only even when empty, so the tabs match HR & Payroll's.
+	function showEmptyFields(frm) {
+		const editable = new Set(
+			(frm.meta.fields || []).filter((df) => !df.read_only && !df.hidden).map((df) => df.fieldname)
+		);
+		(frm.fields || []).forEach((control) => {
+			const df = control.df;
+			if (!df || !editable.has(df.fieldname) || df.__altEssShown) return;
+			df.__altEssShown = true;
+			df.get_status = () =>
+				df.hidden ||
+				frappe.perm.get_field_display_status(df, frm.doc, frm.perm) === "None"
+					? "None"
+					: "Read";
+		});
+		frm.refresh_fields();
+	}
+
+	// Frappe keeps a document's field settings between routes: the same appraisal opened next
+	// from HR & Payroll gets its fields back as the doctype defines them
+	function restoreForm(frm) {
+		const meta = {};
+		(frm.meta.fields || []).forEach((df) => (meta[df.fieldname] = df));
+		let changed = false;
+		(frm.fields || []).forEach((control) => {
+			const df = control.df;
+			if (!df || !df.__altEssShown) return;
+			delete df.get_status;
+			delete df.__altEssShown;
+			df.read_only = meta[df.fieldname] ? meta[df.fieldname].read_only : df.read_only;
+			changed = true;
+		});
+		if (changed) {
+			frm.perm = frappe.perm.get_perm(frm.doctype, frm.doc);
+			frm.refresh_fields();
+		}
+	}
 
 	function ratingOptions() {
 		return ["", "1", "2", "3", "4", "5"].join("\n");
@@ -3217,6 +3275,16 @@ frappe.provide("alantech");
 			group("KPIs (rate 1 to 5)", data.kpis, "alt_kpis", "Select");
 			group("Competence Objectives (rate 1 to 5)", data.competences, "alt_competences", "Select");
 			group("Criteria", data.criteria, "self_ratings", "Rating");
+			// nothing to rate: the appraisal has no template criteria / KPIs saved yet (HR sets them)
+			if (!data.kpis.length && !data.competences.length && !data.criteria.length) {
+				fields.push({
+					fieldtype: "HTML",
+					fieldname: "no_ratings",
+					options: `<div class="alert alert-warning" style="margin:0">${__(
+						"No rating criteria, KPIs or competences on this appraisal yet. Ask HR to set the Appraisal Template, or submit your reflections only."
+					)}</div>`,
+				});
+			}
 			fields.push({ fieldtype: "Section Break", label: __("Reflections") });
 			fields.push({ fieldname: "reflections", fieldtype: "Text Editor", default: data.reflections || "" });
 
@@ -3259,5 +3327,252 @@ frappe.provide("alantech");
 			dialog.show();
 		});
 	}
+})();
+
+;/* ---- ess_announcements.js ---- */
+// Employee Self Service portal (/desk/employee-self-service/note): Note is shown as
+// "Announcements" and is read-only there.
+//   - no "Add Note" / "Create": announcements are posted by HR (frappe.model.can_create is false);
+//     the same for Training Event (Training): HR schedules the training, the employee only sees it;
+//   - the page title is "Announcements" (alantech_branding's window.alt_page_overrides) and the
+//     doctype name reads "Announcement" in the list's texts (empty state, count, breadcrumb).
+// Outside the portal Note keeps its own name and buttons.
+(function () {
+	const DOCTYPE = "Note";
+	const SINGULAR = "Announcement";
+	const NO_CREATE = [DOCTYPE, "Training Event"]; // no Add in the portal
+
+	function inPortal() {
+		return window.location.pathname.startsWith("/desk/employee-self-service/");
+	}
+
+	function patchCanCreate() {
+		if (!frappe.model || !frappe.model.can_create) return setTimeout(patchCanCreate, 50);
+		const original = frappe.model.can_create;
+		if (original.__altEssNote) return;
+		const patched = function (doctype) {
+			if (NO_CREATE.includes(doctype) && inPortal()) return false;
+			return original.apply(this, arguments);
+		};
+		Object.assign(patched, original, { __altEssNote: true });
+		frappe.model.can_create = patched;
+	}
+	patchCanCreate();
+
+	function patchTranslate() {
+		const original = window.__;
+		if (typeof original !== "function") return setTimeout(patchTranslate, 50);
+		if (original.__altEssNote) return;
+		const patched = function (txt) {
+			if (txt === DOCTYPE && inPortal()) return __orig(SINGULAR);
+			return original.apply(this, arguments);
+		};
+		const __orig = (t) => original(t);
+		Object.assign(patched, original, { __altEssNote: true });
+		window.__ = patched;
+	}
+	patchTranslate();
+
+	// a list view is made once and reused from HR & Payroll to the portal: Frappe stores
+	// can_create on it when it is made, so it is asked again each time (empty-state "Create")
+	function patchListCanCreate() {
+		const Base = frappe.views && frappe.views.BaseList;
+		if (!Base) return setTimeout(patchListCanCreate, 50);
+		if (Object.getOwnPropertyDescriptor(Base.prototype, "can_create")) return;
+		Object.defineProperty(Base.prototype, "can_create", {
+			configurable: true,
+			get() {
+				return !!this.__alt_can_create && frappe.model.can_create(this.doctype);
+			},
+			set(value) {
+				this.__alt_can_create = value;
+			},
+		});
+	}
+	patchListCanCreate();
+
+	window.alt_page_overrides = window.alt_page_overrides || {};
+	window.alt_page_overrides[DOCTYPE] = () =>
+		inPortal()
+			? { title: __("Announcements"), subtitle: __("Company announcements and notices") }
+			: null;
+})();
+
+;/* ---- ess_attendance.js ---- */
+// Employee Self Service portal (/desk/employee-self-service/attendance), Attendance:
+//   - no "Add Attendance" / "Create" and no "Mark Attendance" (HRMS's bulk marking): attendance
+//     comes from the employee's check-ins (Session Log) or from HR;
+//   - a "Check In" / "Check Out" button instead: one Employee Checkin for the signed-in user's
+//     employee, now. The next punch type comes from api.checkin_reminder.get_current_employee and
+//     the IN/OUT sequence rules stay on the server (setup/checkin_validation.py), as for the home
+//     page reminder (checkin_reminder.js).
+// Outside the portal the Attendance list is unchanged (HR keeps Add and Mark Attendance).
+(function () {
+	const DOCTYPE = "Attendance";
+	const API = "alantech_erp.api.checkin_reminder.";
+	const PORTAL_CLASS = "alt-ess-portal";
+
+	function inPortal() {
+		return window.location.pathname.startsWith("/desk/employee-self-service/");
+	}
+
+	// HR-only buttons hidden in the portal, portal-only ones outside it. Frappe's "hide" class:
+	// alantech_branding's toolbar shows every adopted button but those with .hide / [hidden].
+	function markBody() {
+		const portal = inPortal();
+		if (document.body) document.body.classList.toggle(PORTAL_CLASS, portal);
+		document.querySelectorAll(".alt-ess-hide").forEach((b) => b.classList.toggle("hide", portal));
+		document.querySelectorAll(".alt-ess-only").forEach((b) => b.classList.toggle("hide", !portal));
+	}
+
+	function patchCanCreate() {
+		if (!frappe.model || !frappe.model.can_create) return setTimeout(patchCanCreate, 50);
+		const original = frappe.model.can_create;
+		if (original.__altEssAttendance) return;
+		const patched = function (doctype) {
+			if (doctype === DOCTYPE && inPortal()) return false;
+			return original.apply(this, arguments);
+		};
+		Object.assign(patched, original, { __altEssAttendance: true });
+		frappe.model.can_create = patched;
+	}
+
+	// HRMS adds "Mark Attendance" once, when the list is made (attendance_list.js onload): the button
+	// is tagged here so it can be hidden in the portal and shown again in HR & Payroll
+	const HR_ONLY = ["Mark Attendance"];
+	function patchInnerButton() {
+		const Page = frappe.ui && frappe.ui.Page;
+		if (!Page) return setTimeout(patchInnerButton, 50);
+		if (Page.prototype.add_inner_button.__altEss) return;
+		const original = Page.prototype.add_inner_button;
+		Page.prototype.add_inner_button = function (label) {
+			const $btn = original.apply(this, arguments);
+			if ($btn && $btn.addClass && HR_ONLY.map((l) => __(l)).includes(label)) {
+				$btn.addClass("alt-ess-hide").toggleClass("hide", inPortal());
+			}
+			return $btn;
+		};
+		Page.prototype.add_inner_button.__altEss = true;
+	}
+
+	function setButton(list, tries = 0) {
+		markBody();
+		if (!inPortal() || !frappe.boot.alantech_employee) return;
+		// the first show() runs inside the list's constructor, before its page is made
+		if (!list.page) return tries < 40 && setTimeout(() => setButton(list, tries + 1), 100);
+		frappe.xcall(API + "get_current_employee").then((emp) => {
+			if (!emp) return;
+			const label = emp.log_type === "OUT" ? __("Check Out") : __("Check In");
+			if (list.__alt_punch_btn) list.__alt_punch_btn.remove();
+			list.__alt_punch_btn = list.page
+				.add_inner_button(label, () => punch(list, emp))
+				.addClass("alt-ess-only btn-primary");
+			markBody();
+		});
+	}
+
+	function punch(list, emp) {
+		const label = emp.log_type === "OUT" ? __("Check Out") : __("Check In");
+		const now = frappe.datetime.now_datetime();
+		frappe.confirm(__("{0} now ({1})?", [label, frappe.datetime.str_to_user(now)]), () => {
+			frappe
+				.xcall("frappe.client.insert", {
+					doc: { doctype: "Employee Checkin", employee: emp.employee, log_type: emp.log_type, time: now },
+				})
+				.then(() => {
+					frappe.show_alert({
+						message: emp.log_type === "OUT" ? __("Checked out") : __("Checked in"),
+						indicator: "green",
+					});
+					setButton(list);
+					list.refresh();
+				});
+		});
+	}
+
+	function patchList() {
+		const ListView = frappe.views && frappe.views.ListView;
+		if (!ListView) return setTimeout(patchList, 50);
+		if (ListView.prototype.__altEssAttendance) return;
+		ListView.prototype.__altEssAttendance = true;
+		const show = ListView.prototype.show;
+		ListView.prototype.show = function (...args) {
+			const out = show.apply(this, args);
+			markBody();
+			if (this.doctype === DOCTYPE) setButton(this);
+			return out;
+		};
+	}
+
+	patchCanCreate();
+	patchInnerButton();
+	patchList();
+	markBody();
+	$(document).on("page-change", markBody);
+	window.addEventListener("popstate", markBody);
+})();
+
+;/* ---- sidebar_header_menu.js ---- */
+// Sidebar header menu (the module name at the top of the sidebar, Frappe's SidebarHeader): no
+// "Modules", "Edit Sidebar" or "Help" rows, for every user. Modules are opened from the desk home /
+// app launcher; sidebars are arranged by the app's files, not per user. Whatever else the menu
+// carries (Navbar Settings rows, "Apps") stays. When nothing is left the header shows no drop-down
+// arrow and a click opens nothing.
+(function () {
+	const HIDDEN = new Set(["switch-module", "edit-sidebar", "help"]);
+
+	const visible = (rows) =>
+		(rows || []).filter((row) => row && !HIDDEN.has(row.name) && (!row.condition || row.condition()));
+
+	function patch() {
+		const Header = frappe.ui && frappe.ui.SidebarHeader;
+		if (!Header) return setTimeout(patch, 50);
+		const proto = Header.prototype;
+		if (proto.__altMenu) return;
+		proto.__altMenu = true;
+
+		const menu_items = proto.menu_items;
+		proto.menu_items = function () {
+			return (menu_items.call(this) || [])
+				.map((group) => ({ ...group, options: (group.options || []).filter((row) => !HIDDEN.has(row.name)) }))
+				.filter((group) => group.options.length);
+		};
+		proto.alt_has_menu = function () {
+			return this.menu_items().some((group) => visible(group.options).length);
+		};
+
+		// no rows: no arrow, and the click is swallowed before the dropdown opens an empty panel
+		const sync = (header) => {
+			const empty = !header.alt_has_menu();
+			header.wrapper && header.wrapper.toggleClass("alt-no-menu", empty);
+		};
+		for (const name of ["make", "refresh"]) {
+			const original = proto[name];
+			proto[name] = function (...args) {
+				const out = original.apply(this, args);
+				try {
+					sync(this);
+				} catch (e) {
+					console.error("Sidebar header menu", e);
+				}
+				return out;
+			};
+		}
+		document.addEventListener(
+			"click",
+			(e) => {
+				const header = e.target instanceof Element && e.target.closest(".sidebar-header.alt-no-menu");
+				if (header) {
+					e.stopPropagation();
+					e.preventDefault();
+				}
+			},
+			true
+		);
+		// a header made before this ran
+		const current = frappe.app && frappe.app.sidebar && frappe.app.sidebar.sidebar_header;
+		if (current) sync(current);
+	}
+	patch();
 })();
 

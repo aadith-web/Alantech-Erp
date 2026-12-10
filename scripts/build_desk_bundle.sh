@@ -27,6 +27,9 @@ FILES=(
   ess_my_profile.js
   ess_own_records.js
   ess_appraisal.js
+  ess_announcements.js
+  ess_attendance.js
+  sidebar_header_menu.js
 )
 OUT=alantech_desk_bundle.js
 {

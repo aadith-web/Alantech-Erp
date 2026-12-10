@@ -8,6 +8,20 @@
 (function () {
 	const SLUG = "employee-self-service";
 
+	// the portal's Home (page ess-dashboard) draws its own header: no alantech_branding toolbar on it
+	window.AT_PAGE_EXCLUDE = window.AT_PAGE_EXCLUDE || [];
+	if (!window.AT_PAGE_EXCLUDE.includes("ess-dashboard")) window.AT_PAGE_EXCLUDE.push("ess-dashboard");
+
+	// the old landing workspace (bookmarks, /desk/employee-self-service) opens the new Home page
+	function toHome() {
+		const route = frappe.get_route ? frappe.get_route() : [];
+		if (route[0] === "Workspaces" && route[1] === "Employee Self Service") {
+			frappe.route_flags.replace_route = true;
+			frappe.set_route(`/desk/${SLUG}/ess-dashboard`);
+		}
+	}
+	$(document).on("page-change", toHome);
+
 	function inPortal() {
 		return window.location.pathname.startsWith(`/desk/${SLUG}/`);
 	}

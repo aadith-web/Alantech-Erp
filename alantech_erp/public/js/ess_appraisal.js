@@ -41,9 +41,11 @@
 
 	frappe.ui.form.on(DOCTYPE, {
 		refresh(frm) {
-			if (!inPortal() || frm.is_new()) return;
+			if (!inPortal()) return restoreForm(frm);
+			if (frm.is_new()) return;
 			frm.disable_form();
 			frm.disable_save();
+			showEmptyFields(frm);
 			// the workflow's own buttons would submit without the dialog: replaced by ours
 			setTimeout(() => {
 				frm.page.clear_actions_menu && frm.page.clear_actions_menu();
@@ -56,6 +58,46 @@
 			}, 0);
 		},
 	});
+
+	// disable_form makes every field read-only, and Frappe hides empty read-only fields: the Self
+	// Appraisal tab (ratings, reflections, still empty before the self appraisal) came up blank.
+	// The fields HR can fill are shown read-only even when empty, so the tabs match HR & Payroll's.
+	function showEmptyFields(frm) {
+		const editable = new Set(
+			(frm.meta.fields || []).filter((df) => !df.read_only && !df.hidden).map((df) => df.fieldname)
+		);
+		(frm.fields || []).forEach((control) => {
+			const df = control.df;
+			if (!df || !editable.has(df.fieldname) || df.__altEssShown) return;
+			df.__altEssShown = true;
+			df.get_status = () =>
+				df.hidden ||
+				frappe.perm.get_field_display_status(df, frm.doc, frm.perm) === "None"
+					? "None"
+					: "Read";
+		});
+		frm.refresh_fields();
+	}
+
+	// Frappe keeps a document's field settings between routes: the same appraisal opened next
+	// from HR & Payroll gets its fields back as the doctype defines them
+	function restoreForm(frm) {
+		const meta = {};
+		(frm.meta.fields || []).forEach((df) => (meta[df.fieldname] = df));
+		let changed = false;
+		(frm.fields || []).forEach((control) => {
+			const df = control.df;
+			if (!df || !df.__altEssShown) return;
+			delete df.get_status;
+			delete df.__altEssShown;
+			df.read_only = meta[df.fieldname] ? meta[df.fieldname].read_only : df.read_only;
+			changed = true;
+		});
+		if (changed) {
+			frm.perm = frappe.perm.get_perm(frm.doctype, frm.doc);
+			frm.refresh_fields();
+		}
+	}
 
 	function ratingOptions() {
 		return ["", "1", "2", "3", "4", "5"].join("\n");
@@ -86,6 +128,16 @@
 			group("KPIs (rate 1 to 5)", data.kpis, "alt_kpis", "Select");
 			group("Competence Objectives (rate 1 to 5)", data.competences, "alt_competences", "Select");
 			group("Criteria", data.criteria, "self_ratings", "Rating");
+			// nothing to rate: the appraisal has no template criteria / KPIs saved yet (HR sets them)
+			if (!data.kpis.length && !data.competences.length && !data.criteria.length) {
+				fields.push({
+					fieldtype: "HTML",
+					fieldname: "no_ratings",
+					options: `<div class="alert alert-warning" style="margin:0">${__(
+						"No rating criteria, KPIs or competences on this appraisal yet. Ask HR to set the Appraisal Template, or submit your reflections only."
+					)}</div>`,
+				});
+			}
 			fields.push({ fieldtype: "Section Break", label: __("Reflections") });
 			fields.push({ fieldname: "reflections", fieldtype: "Text Editor", default: data.reflections || "" });
 
