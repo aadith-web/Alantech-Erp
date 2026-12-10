@@ -13,11 +13,14 @@
 		keep_department_tree_filter(listview);
 		if (!frappe.model.can_create(DOC)) return;
 
-		// in the Bulk Actions menu of the list header (see alt_employee_list_layout below)
-		listview.page.add_inner_button(__("Upload Document"), () => {
-			const selected = listview.get_checked_items(true);
-			alt_upload_document(selected.length === 1 ? selected[0] : null);
-		}, __("Bulk Actions"));
+		// in the Bulk Actions menu of the list header (see alt_employee_list_layout below); Report View
+		// has no Bulk Actions menu
+		if (listview.view_name !== "Report") {
+			listview.page.add_inner_button(__("Upload Document"), () => {
+				const selected = listview.get_checked_items(true);
+				alt_upload_document(selected.length === 1 ? selected[0] : null);
+			}, __("Bulk Actions"));
+		}
 
 		listview.page.add_actions_menu_item(
 			__("Upload Document"),
@@ -90,14 +93,7 @@
 
 			// same menu design as the page "..." menu (window.alt_row_menu, list_actions.js);
 			// the items are worked out on every open, so they follow the row's current status
-			window.alt_row_menu($cell.find(".alt-emp-dots"), () => {
-				const row = (listview.data || []).find((d) => d.name === name) || { name };
-				return ALT_ROW_ITEMS.filter((item) => item.show(row)).map((item) => ({
-					label: item.label,
-					group: item.group,
-					action: () => alt_row_action(item.act, name, listview),
-				}));
-			});
+			window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_menu_items(name, listview));
 
 			// keep the row click (open form) from firing on the cell
 			$cell.on("click", (e) => e.stopPropagation());
@@ -120,6 +116,20 @@
 		{ act: "shift", group: G_HR, label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
 		{ act: "uniform", group: G_HR, label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
 	];
+
+	// the items of one row's menu, worked out on every open so they follow the row's current status.
+	// Suspended, Inactive and Left employees get View Details plus, for HR, the Account Status items
+	// that apply (none for Left, see their `show`); no HR Actions.
+	function alt_row_menu_items(name, listview) {
+		const row = (listview.data || []).find((d) => d.name === name) || { name };
+		const items = ALT_ROW_ITEMS.filter((item) => item.show(row) &&
+			(!row.status || row.status === "Active" || item.act === "view" || item.group === G_STATUS));
+		return items.map((item) => ({
+			label: item.label,
+			group: item.group,
+			action: () => alt_row_action(item.act, name, listview),
+		}));
+	}
 
 	function alt_row_action(act, name, listview) {
 		const row = (listview.data || []).find((d) => d.name === name) || { name };
@@ -264,18 +274,23 @@
 })();
 
 // Employee list layout (design: header actions, KPI cards, one toolbar, consolidated columns).
-//   Header      Export | Import | Bulk Actions ▾ (Upload Document, uniform registers, Report View) |
-//               + Add Employee. The AlanTech toolbar (alantech_branding pageConfig.js "employee")
-//               adopts these buttons; it shows no view switcher / refresh for this list.
+//   Header      Views ▾ (List / Report / ...) | Export (Report View only) |
+//               Bulk Actions ▾ (Upload Document, uniform registers) | + Add Employee.
+//               The AlanTech toolbar (alantech_branding pageConfig.js "employee") adopts these
+//               buttons and adds the view switcher; no refresh icon for this list.
 //   KPI cards   Total, Active, Suspended, Inactive, Left: counts under the list's other filters;
 //               a click filters by that status; the selected card wears its own colour.
 //   Toolbar     one search box (alantech_branding listSearch.js, fields below), Department / Branch /
 //               Status pills, Advanced Filter (Frappe's Filter popup, with its count), Columns ▾,
 //               List / Grid (Image view).
 //   Columns     Employee (avatar, name, "ID (Emp Number)") | Designation & Department |
-//               Grade & Type | Branch & Shift | Reporting To | Phone & Email | Status | Actions. Uniform Status & Kit
-//               and Created On can be switched on in Columns ▾. Empty values show a muted "—".
+//               Grade & Type | Branch & Shift | Reporting To | Phone & Email | Status | Created On | Actions (always last, pinned
+//               right). Uniform Status & Kit is off until switched on in Columns ▾. Empty values show a muted "—".
 //   Footer      numbered pages + "10 per page" (alantech_branding nativePager.js, alt_pager below).
+//   Report View the same header (view switcher, Export) without Bulk Actions or Add Employee, no KPI
+//               cards, no List / Grid; its datatable keeps Frappe's own columns and values (ID, Full Name,
+//               Image, Department, ...), with the list's row height, header band and pager. Columns ▾
+//               there lists the report table's columns (open_report_columns).
 // The uniform values are Employee fields kept in step by setup/employee_uniform_status.py.
 (function alt_employee_list_layout() {
 	const DT = "Employee";
@@ -292,9 +307,9 @@
 		{ key: "reports_to", label: __("Reporting To"), width: 160 },
 		{ key: "cell_number", label: __("Phone & Email"), width: 200 },
 		{ key: "status", label: __("Status"), fixed: true },
+		// off by default (switch it on in Columns ▾); a choice saved there wins over `off`
 		{ key: "alt_uniform_status", label: __("Uniform Status & Kit"), width: 240, off: true },
-		// off by default since Phone & Email was added: the row would not fit a desktop screen
-		{ key: "creation", label: __("Created On"), width: 120, off: true },
+		{ key: "creation", label: __("Created On"), width: 120 },
 	];
 	const UNI_FIELDS = ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty", "alt_uniform_size",
 		"alt_uniform_kit", "alt_uniform_due_date"];
@@ -311,6 +326,9 @@
 	// cards and toolbar are this file's own: the shared list design (alantech_branding listDesign.js)
 	// only adds the Created On column formatter
 	settings.alt_own_list_layout = true;
+	// Created On is one of COLUMNS here (shown or hidden from Columns ▾): listDesign.js must not
+	// add a second one, which would stay in the table after it is switched off
+	settings.alt_created_column = false;
 
 	const prefs = () => {
 		try {
@@ -399,19 +417,26 @@
 		const email = doc.company_email || doc.personal_email;
 		return !doc.cell_number && !email ? DASH : two(doc.cell_number, email);
 	};
-	settings.formatters.grade = (value, df, doc) => {
-		if (!doc.grade && !doc.employment_type) return DASH;
-		const text = [doc.grade || "—", doc.employment_type || "—"].map(esc).join(" • ");
-		return `<span class="alt-grade ellipsis" title="${text}">${text}</span>`;
+	settings.formatters.grade = (value, df, doc) =>
+		!doc.grade && !doc.employment_type ? DASH : two(doc.grade, doc.employment_type);
+	// Reporting To: drawn like the Employee cell — initials avatar, the manager's name as a link to
+	// their Employee form (Details tab), and "HR-EMP-00127 (E164)" under it (filled in after render, see fill_reports_to)
+	const people = {}; // employee ID -> { name, number }
+	const emp_id_label = (id) => {
+		const number = people[id] && people[id].number;
+		return number && number !== id ? `${id} (${number})` : id;
 	};
-	// Reporting To: mini avatar + the manager's name (names filled in after render, see fill_reports_to)
-	const names = {};
+	const details_href = (id) => frappe.utils.get_form_link(DT, id);
 	settings.formatters.reports_to = (value) => {
 		if (!value) return DASH;
-		const name = names[value] || value;
-		return `<span class="alt-rt" data-emp="${esc(value)}" title="${esc(name)}">
-			<span class="alt-rt__av alt-av-${tone(name)}">${esc(initials(name))}</span>
-			<span class="alt-rt__name ellipsis">${esc(name)}</span></span>`;
+		const name = (people[value] && people[value].name) || value;
+		return `<span class="alt-rt" data-emp="${esc(value)}">
+			<span class="alt-rt__av alt-av-${tone(name)}" aria-hidden="true">${esc(initials(name))}</span>
+			<span class="alt-rt__text">
+				<a class="alt-rt__name ellipsis" href="${esc(details_href(value))}" data-alt-rt-open="${esc(value)}"
+					title="${esc(__("Open {0}", [name]))}">${esc(name)}</a>
+				<span class="alt-rt__id ellipsis">${esc(emp_id_label(value))}</span>
+			</span></span>`;
 	};
 	settings.formatters.alt_uniform_status = (value, df, doc) => {
 		const status = doc.alt_uniform_status || "Not Issued";
@@ -435,13 +460,20 @@
 	const prev_onload = settings.onload;
 	settings.onload = function (listview) {
 		add_style();
-		// header buttons in this order: Export, Import, then the Bulk Actions group (filled by the
-		// Upload Document block above, via prev_onload, and by add_bulk_actions)
+		// header buttons: Export (Report View only), then the Bulk Actions group (the Upload Document
+		// block above, via prev_onload, and add_bulk_actions)
 		add_header_actions(listview);
 		if (prev_onload) prev_onload.apply(this, arguments);
-		add_bulk_actions(listview);
-		add_cards(listview);
+		// Report View: the table and its toolbar only (no Bulk Actions, Add Employee, KPI cards,
+		// Columns / List / Grid tools)
+		if (listview.view_name === "Report") {
+			hide_add_button(listview);
+		} else {
+			add_bulk_actions(listview);
+			add_cards(listview);
+		}
 		bind_uniform_clicks(listview);
+		bind_reports_to_clicks(listview);
 	};
 	const prev_refresh = settings.refresh;
 	settings.refresh = function (listview) {
@@ -453,7 +485,12 @@
 
 	// ------------------------------------------------------------------ header actions
 	function add_header_actions(listview) {
-		if (frappe.model.can_export(DT)) {
+		// Export only in Report View: the list (and grid) view gets no Export button, and Frappe's
+		// own "Export" in the Actions menu for selected rows is taken out there too
+		if (listview.view_name !== "Report") {
+			const label = encodeURIComponent(__("Export", null, "Button in list view actions menu"));
+			listview.page.actions.find(`.menu-item-label[data-label="${label}"]`).closest("li").remove();
+		} else if (frappe.model.can_export(DT)) {
 			listview.page.add_inner_button(__("Export"), () => {
 				const filters = listview.get_filters_for_args();
 				frappe.require("data_import_tools.bundle.js", () => {
@@ -465,10 +502,15 @@
 				});
 			});
 		}
-		if (frappe.model.can_import(DT)) {
-			listview.page.add_inner_button(__("Import"), () =>
-				frappe.new_doc("Data Import", { reference_doctype: DT, import_type: "Insert New Records" }));
-		}
+	}
+
+	// Frappe draws "Add Employee" before onload and again whenever the row selection is cleared
+	// (toggle_actions_menu_button): this view never draws it
+	function hide_add_button(listview) {
+		listview.set_primary_action = function () {
+			this.page.clear_primary_action();
+		};
+		listview.page.clear_primary_action();
 	}
 
 	function add_bulk_actions(listview) {
@@ -481,7 +523,6 @@
 				listview.page.add_inner_button(__("Uniform Deductions"), () => frappe.set_route("List", "Uniform Deduction"), group);
 			}
 		}
-		listview.page.add_inner_button(__("Report View"), () => frappe.set_route("List", DT, "Report"), group);
 	}
 
 	// the chip opens the latest issue; "+ Issue" and a due chip start a new issue. A capture listener
@@ -505,22 +546,57 @@
 		}, true);
 	}
 
+	// the manager's name opens their Employee form on the Details (first) tab. A capture listener runs
+	// before the list's own row click, which would open the row's employee instead.
+	function bind_reports_to_clicks(listview) {
+		if (listview.__alt_rt_bound) return;
+		listview.__alt_rt_bound = true;
+		listview.$result[0].addEventListener("click", (ev) => {
+			const el = ev.target.closest("[data-alt-rt-open]");
+			if (!el) return;
+			ev.stopPropagation();
+			if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button !== 0) return; // new tab: the browser follows the href
+			ev.preventDefault();
+			open_details(el.dataset.altRtOpen);
+		}, true);
+	}
+
+	function open_details(id) {
+		frappe.set_route("Form", DT, id);
+		// a form opened before comes back on its last tab, so pick the first (Details) tab once it is shown
+		let tries = 0;
+		const timer = setInterval(() => {
+			const frm = window.cur_frm;
+			const ready = frm && frm.doctype === DT && frm.docname === id && frm.layout && (frm.layout.tabs || []).length;
+			if (ready) {
+				clearInterval(timer);
+				const tab = frm.layout.tabs.find((t) => !t.is_hidden());
+				if (tab && !tab.is_active()) tab.set_active();
+			} else if (++tries > 50) {
+				clearInterval(timer);
+			}
+		}, 100);
+	}
+
 	function fill_reports_to(listview) {
-		const ids = [...new Set((listview.data || []).map((d) => d.reports_to).filter((v) => v && !names[v]))];
+		const ids = [...new Set((listview.data || []).map((d) => d.reports_to).filter((v) => v && !people[v]))];
 		const paint = () => listview.$result.find(".alt-rt").each(function () {
-			const name = names[this.dataset.emp];
-			if (!name) return;
-			this.title = name;
-			$(this).find(".alt-rt__name").text(name);
-			$(this).find(".alt-rt__av").text(initials(name))
-				.attr("class", `alt-rt__av alt-av-${tone(name)}`);
+			const id = this.dataset.emp;
+			const person = people[id];
+			if (!person) return;
+			$(this).find(".alt-rt__name").text(person.name)
+				.attr("title", __("Open {0}", [person.name]));
+			$(this).find(".alt-rt__id").text(emp_id_label(id));
+			$(this).find(".alt-rt__av").text(initials(person.name))
+				.attr("class", `alt-rt__av alt-av-${tone(person.name)}`);
 		});
 		if (!ids.length) return paint();
-		frappe.db.get_list(DT, { filters: { name: ["in", ids] }, fields: ["name", "employee_name"], limit: ids.length })
-			.then((rows) => {
-				rows.forEach((r) => (names[r.name] = r.employee_name || r.name));
-				paint();
-			});
+		frappe.db.get_list(DT, {
+			filters: { name: ["in", ids] }, fields: ["name", "employee_name", "employee_number"], limit: ids.length,
+		}).then((rows) => {
+			rows.forEach((r) => (people[r.name] = { name: r.employee_name || r.name, number: r.employee_number }));
+			paint();
+		});
 	}
 
 	// ------------------------------------------------------------------ KPI cards
@@ -643,20 +719,23 @@
 		const $label = listview.filter_area?.filter_button?.find(".es-button__label");
 		if ($label && $label.length && $label.text() !== __("Advanced Filter")) $label.text(__("Advanced Filter"));
 
-		// Columns ▾ and List / Grid, inside the filter section, after Advanced Filter (one row at any width)
+		// Columns ▾ and List / Grid, inside the filter section, after Advanced Filter (one row at any width).
+		// Report View: Columns ▾ only, listing the report table's own columns (open_report_columns).
+		const report = listview.view_name === "Report";
 		const section = form.querySelector(":scope > .filter-section");
 		let $tools = $(form).find(".alt-emp-tools").first();
 		if (!$tools.length) {
 			$tools = $(`<div class="alt-emp-tools">
 				<button type="button" class="alt-emp-tool alt-emp-columns">${icon("columns", 16)}
 					<span>${__("Columns")}</span>${icon("chevron", 14)}</button>
-				<div class="alt-emp-views" role="group" aria-label="${__("View")}">
+				${report ? "" : `<div class="alt-emp-views" role="group" aria-label="${__("View")}">
 					<button type="button" class="alt-emp-view" data-view="List" title="${__("List View")}" aria-pressed="false">${icon("list", 16)}</button>
 					<button type="button" class="alt-emp-view" data-view="Image" title="${__("Grid View")}" aria-pressed="false">${icon("grid", 16)}</button>
-				</div></div>`);
+				</div>`}</div>`);
 			$tools.on("click", ".alt-emp-columns", function (e) {
 				e.stopPropagation();
-				open_columns(listview, this);
+				if (report) open_report_columns(listview, this);
+				else open_columns(listview, this);
 			});
 			$tools.on("click", ".alt-emp-view", function () {
 				const view = this.dataset.view;
@@ -759,6 +838,92 @@
 		});
 	}
 
+	// Report View: Columns ▾ lists the columns of the report table itself (ID, Full Name, Image,
+	// Department, ...), each with a checkbox. Unticking removes the column and ticking puts it back in
+	// its old place, through Frappe's own Report View column calls, which also keep the choice in this
+	// user's Report View settings. Columns once in the table stay in the menu (REPORT_COLS_KEY) so a
+	// removed one can come back; a column added with Frappe's "Pick Columns" joins the menu. The ID
+	// column cannot be removed (Frappe refuses it), so it shows ticked and disabled.
+	const REPORT_COLS_KEY = "alt_employee_report_columns";
+	// never in the Employee Report View table (or its Columns ▾), whatever the saved Report View settings hold
+	const REPORT_NO_COLS = ["creation"];
+
+	const ReportView = frappe.views && frappe.views.ReportView;
+	if (ReportView && !ReportView.prototype.__alt_employee_no_cols) {
+		const set_fields = ReportView.prototype.set_fields;
+		ReportView.prototype.set_fields = function () {
+			const out = set_fields.apply(this, arguments);
+			// a saved custom report (/view/report/<name>) keeps its own columns
+			if (this.doctype === DT && !this.report_name) {
+				this.fields = (this.fields || []).filter((f) => !(REPORT_NO_COLS.includes(f[0]) && (f[1] || DT) === DT));
+			}
+			return out;
+		};
+		ReportView.prototype.__alt_employee_no_cols = true;
+	}
+	function report_menu_columns(listview) {
+		let known = [];
+		try {
+			known = JSON.parse(localStorage.getItem(REPORT_COLS_KEY) || "[]") || [];
+		} catch (e) {
+			known = [];
+		}
+		known = known.filter((k) => !(REPORT_NO_COLS.includes(k.field) && k.doctype === DT));
+		const key = (c) => `${c.doctype}:${c.field}`;
+		const current = (listview.columns || [])
+			.filter((c) => c.docfield && c.field && !String(c.field).startsWith("_") &&
+				!(REPORT_NO_COLS.includes(c.field) && (c.docfield.parent || DT) === DT))
+			.map((c) => ({ field: c.field, doctype: c.docfield.parent || DT, label: c.name || c.content || c.field }));
+		// the table's order first, then the removed ones where they were
+		const out = [];
+		const seen = new Set();
+		let at = 0;
+		known.forEach((k) => {
+			const i = current.findIndex((c) => key(c) === key(k));
+			if (i === -1) {
+				if (!seen.has(key(k))) out.push(k), seen.add(key(k));
+				return;
+			}
+			for (; at <= i; at++) if (!seen.has(key(current[at]))) out.push(current[at]), seen.add(key(current[at]));
+		});
+		current.forEach((c) => !seen.has(key(c)) && (out.push(c), seen.add(key(c))));
+		localStorage.setItem(REPORT_COLS_KEY, JSON.stringify(out));
+		return out;
+	}
+
+	function open_report_columns(listview, anchor) {
+		open_menu(anchor, (menu) => {
+			menu.classList.add("alt-emp-pick--columns");
+			const cols = report_menu_columns(listview);
+			const in_table = (c) => (listview.fields || []).some((f) => f[0] === c.field && (f[1] || DT) === c.doctype);
+			menu.innerHTML = `<div class="alt-emp-pick__title">${__("Show columns")}</div>` +
+				cols.map((c, i) => `<label class="alt-emp-pick__check">
+					<input type="checkbox" data-i="${i}" ${in_table(c) ? "checked" : ""} ${c.field === "name" ? "disabled" : ""}>
+					${esc(c.label)}</label>`).join("");
+			menu.addEventListener("change", (e) => {
+				const c = cols[cint(e.target.dataset.i)];
+				if (!c || c.field === "name") return;
+				if (!e.target.checked) {
+					const column = (listview.columns || []).find((col) => col.field === c.field && (col.docfield?.parent || DT) === c.doctype);
+					if (column) listview.remove_column_from_datatable(column);
+					return;
+				}
+				if (in_table(c)) return;
+				// back in its old place: after the nearest column before it that is still in the table
+				let index = 0;
+				for (let i = cols.indexOf(c) - 1; i >= 0; i--) {
+					const prev = cols[i];
+					const at = listview.fields.findIndex((f) => f[0] === prev.field && (f[1] || DT) === prev.doctype);
+					if (at !== -1) {
+						index = at + 1;
+						break;
+					}
+				}
+				listview.add_column_to_datatable(c.field, c.doctype, index);
+			});
+		});
+	}
+
 	function add_style() {
 		if (document.getElementById("alt-emp-list-style")) return;
 		$(`<style id="alt-emp-list-style">
@@ -845,11 +1010,15 @@
 			.alt-two{display:flex;flex-direction:column;min-width:0;line-height:1.35}
 			.alt-two__main{font-weight:600;color:var(--text-color)}
 			.alt-two__sub{font-size:12px;color:var(--text-muted)}
-			.alt-grade{color:var(--text-color)}
-			.alt-rt{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%}
-			.alt-rt__av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;
-				border-radius:50%;font-size:10.5px;font-weight:600}
-			.frappe-list .list-row-col:is([data-fieldname="designation"],[data-fieldname="branch"]){overflow:hidden}
+			.alt-rt{display:flex;align-items:center;gap:12px;min-width:0;max-width:100%}
+			.alt-rt__av{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;
+				border-radius:50%;font-size:12px;font-weight:600;line-height:1}
+			.alt-rt__text{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+			.frappe-list .alt-rt a.alt-rt__name{color:var(--at-text-strong,var(--text-color));font-weight:600;text-decoration:none}
+			.frappe-list .alt-rt a.alt-rt__name:hover{color:var(--primary,#2490ef);text-decoration:underline}
+			.alt-rt__id{font-size:12px;font-weight:400;color:var(--at-text-muted,var(--text-muted))}
+			.frappe-list .list-row-col[data-fieldname="reports_to"]{overflow:hidden}
+			.frappe-list .list-row-col:is([data-fieldname="designation"],[data-fieldname="branch"],[data-fieldname="grade"]){overflow:hidden}
 			.alt-av-0{background:#e0f2fe;color:#0369a1}.alt-av-1{background:#dcfce7;color:#15803d}
 			.alt-av-2{background:#fef3c7;color:#b45309}.alt-av-3{background:#fce7f3;color:#be185d}
 			.alt-av-4{background:#ede9fe;color:#6d28d9}.alt-av-5{background:#e0e7ff;color:#4338ca}
