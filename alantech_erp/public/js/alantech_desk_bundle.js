@@ -1445,6 +1445,15 @@ $(document).on("app_ready", () => {
     return r;
   };
 
+  // Per-doctype changes to a row's menu: window.alt_list_row_hooks[doctype](items, { lv, name, row })
+  // returns the items to show (e.g. ess_appraisal.js: Submit Self Appraisal in the ESS portal).
+  function alt_row_items(lv, name, items) {
+    const hook = (window.alt_list_row_hooks || {})[lv.doctype];
+    if (!hook) return items;
+    const row = (lv.data || []).find((d) => d.name === name) || {};
+    return hook(items, { lv, name, row }) || items;
+  }
+
   function alt_add_view_details(lv) {
     if (lv.view !== "List" || EXCLUDE.includes(lv.doctype)) return;
 
@@ -1464,7 +1473,7 @@ $(document).on("app_ready", () => {
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots" aria-label="${__("Actions")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
 				</div>`);
 
-      window.alt_row_menu($cell.find(".alt-emp-dots"), () => [
+      window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
           { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
           ...(frappe.model.can_write(lv.doctype)
             ? [{
@@ -1478,7 +1487,7 @@ $(document).on("app_ready", () => {
               },
             }]
             : []),
-      ]);
+      ]));
 
       $cell.on("click", (e) => e.stopPropagation());
       $row.find(".level-left").first().append($cell);
@@ -2956,5 +2965,255 @@ frappe.provide("alantech");
 
 		$select.prop("disabled", !frm.get_perm(0, "write") || !!field.df.read_only);
 	};
+})();
+
+;/* ---- ess_my_profile.js ---- */
+// Employee Self Service > My Profile: the sidebar row links the Employee DocType (so the Employee
+// form stays inside the ESS sidebar), but in the portal it opens the signed-in user's own record
+// instead of the Employee list. `frappe.boot.alantech_employee` comes from
+// alantech_erp/employee_self_service/boot.py; a user without an Employee keeps the list.
+(function () {
+	const SLUG = "employee-self-service";
+
+	function myEmployee() {
+		return (window.frappe && frappe.boot && frappe.boot.alantech_employee) || "";
+	}
+
+	// Only the portal's own URL: the Employee list opened from HR & Payroll is left alone.
+	function inPortal() {
+		return window.location.pathname.startsWith(`/desk/${SLUG}/`);
+	}
+
+	function openMine() {
+		frappe.route_flags.replace_route = true;
+		frappe.route_options = null;
+		frappe.set_route("Form", "Employee", myEmployee());
+	}
+
+	// The sidebar row: go straight to the form, no list in between.
+	document.addEventListener(
+		"click",
+		(e) => {
+			const a = e.target.closest && e.target.closest("a[href]");
+			if (!a || !myEmployee() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+			const url = new URL(a.href, window.location.origin);
+			if (url.pathname.replace(/\/$/, "") !== `/desk/${SLUG}/employee`) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			openMine();
+		},
+		true
+	);
+
+	// The same list reached another way (typed URL, reload, Back): replace it with the form.
+	function onRoute() {
+		const route = frappe.get_route();
+		if (route[0] === "List" && route[1] === "Employee" && myEmployee() && inPortal()) openMine();
+	}
+
+	function bind() {
+		if (window.frappe && frappe.router && frappe.router.on) {
+			frappe.router.on("change", onRoute);
+		} else {
+			setTimeout(bind, 50);
+		}
+	}
+	bind();
+})();
+
+;/* ---- ess_own_records.js ---- */
+// Employee Self Service portal (/desk/employee-self-service/...): every list shows the signed-in
+// user's own records only, for every role (HR included; HR sees everyone from HR & Payroll).
+// The filter is added to what the list sends to the server (get_filters_for_args), so the rows,
+// the count and the summary cards above the list (alantech_branding listDesign.js) all agree; it
+// is not a filter chip the user can remove. Lists of DocTypes with no employee (HR Policies,
+// Announcements) are left as they are. A new record opened in the portal is for the user too.
+// `frappe.boot.alantech_employee`: alantech_erp/employee_self_service/boot.py.
+(function () {
+	const SLUG = "employee-self-service";
+
+	function inPortal() {
+		return window.location.pathname.startsWith(`/desk/${SLUG}/`);
+	}
+
+	function me() {
+		return (frappe.boot && frappe.boot.alantech_employee) || "";
+	}
+
+	// [doctype, field, "=", employee] for the user's own records, or null: not personal data
+	function ownFilter(doctype) {
+		if (doctype === "Employee") return ["Employee", "name", "=", me()];
+		const meta = frappe.get_meta(doctype);
+		if (!meta) return null;
+		const field = meta.fields.find((df) => df.fieldname === "employee" && df.fieldtype === "Link");
+		if (field) return [doctype, "employee", "=", me()];
+		// Training Event: the employee sits in its attendees table
+		const table = meta.fields.find((df) => {
+			if (df.fieldtype !== "Table") return false;
+			const child = frappe.get_meta(df.options);
+			return child && child.fields.some((f) => f.fieldname === "employee" && f.options === "Employee");
+		});
+		return table ? [table.options, "employee", "=", me()] : null;
+	}
+
+	function patchList() {
+		const BaseList = frappe.views && frappe.views.BaseList;
+		if (!BaseList) return setTimeout(patchList, 50);
+		const original = BaseList.prototype.get_filters_for_args;
+		if (original.__altEss) return;
+		const patched = function () {
+			const filters = original.apply(this, arguments);
+			if (!inPortal() || !this.doctype) return filters;
+			const own = ownFilter(this.doctype);
+			if (!own) return filters;
+			// a user without an Employee sees nothing rather than everybody
+			if (!own[3]) own[3] = "__no_employee__";
+			return [...filters.filter((f) => !(f[0] === own[0] && f[1] === own[1])), own];
+		};
+		patched.__altEss = true;
+		BaseList.prototype.get_filters_for_args = patched;
+	}
+
+	patchList();
+
+	$(document).on("form-refresh", (e, frm) => {
+		if (!frm || !frm.is_new() || !inPortal() || !me()) return;
+		if (frm.fields_dict.employee && !frm.doc.employee && frm.doc.doctype !== "Employee") {
+			frm.set_value("employee", me());
+		}
+	});
+})();
+
+;/* ---- ess_appraisal.js ---- */
+// Employee Self Service portal (/desk/employee-self-service/...), Appraisal:
+//   - no "Add Appraisal": appraisals are created by HR (frappe.model.can_create is false there);
+//   - the appraisal cannot be edited in the portal: no Edit in the row menu, the form read-only;
+//   - an appraisal in "Self Appraisal": "Submit Self Appraisal" in the row menu (and on the form)
+//     opens a dialog with the self ratings (KPIs, Competence Objectives 1-5, criteria stars) and
+//     reflections; Submit saves them and moves the appraisal to Manager Review in one step.
+// Server: alantech_erp.employee_self_service.api.get_self_appraisal / submit_self_appraisal.
+(function () {
+	const DOCTYPE = "Appraisal";
+	const SELF = "Self Appraisal";
+	const NO_CREATE = [DOCTYPE];
+	const API = "alantech_erp.employee_self_service.api.";
+
+	function inPortal() {
+		return window.location.pathname.startsWith("/desk/employee-self-service/");
+	}
+
+	// no Add button in the portal (alantech_branding's toolbar and Frappe's own both ask this)
+	function patchCanCreate() {
+		if (!frappe.model || !frappe.model.can_create) return setTimeout(patchCanCreate, 50);
+		const original = frappe.model.can_create;
+		if (original.__altEss) return;
+		const patched = function (doctype) {
+			if (inPortal() && NO_CREATE.includes(doctype)) return false;
+			return original.apply(this, arguments);
+		};
+		patched.__altEss = true;
+		frappe.model.can_create = patched;
+	}
+	patchCanCreate();
+
+	window.alt_list_row_hooks = window.alt_list_row_hooks || {};
+	window.alt_list_row_hooks[DOCTYPE] = (items, { lv, name, row }) => {
+		if (!inPortal()) return items;
+		const out = items.filter((i) => i.label !== __("Edit"));
+		if (row.workflow_state === SELF) {
+			out.push({ label: __("Submit Self Appraisal"), action: () => openSelfAppraisal(name, () => lv.refresh()) });
+		}
+		return out;
+	};
+
+	frappe.ui.form.on(DOCTYPE, {
+		refresh(frm) {
+			if (!inPortal() || frm.is_new()) return;
+			frm.disable_form();
+			frm.disable_save();
+			// the workflow's own buttons would submit without the dialog: replaced by ours
+			setTimeout(() => {
+				frm.page.clear_actions_menu && frm.page.clear_actions_menu();
+				frm.page.clear_primary_action && frm.page.clear_primary_action();
+				if (frm.doc.workflow_state === SELF && frm.doc.employee === frappe.boot.alantech_employee) {
+					frm.page.set_primary_action(__("Submit Self Appraisal"), () =>
+						openSelfAppraisal(frm.doc.name, () => frm.reload_doc())
+					);
+				}
+			}, 0);
+		},
+	});
+
+	function ratingOptions() {
+		return ["", "1", "2", "3", "4", "5"].join("\n");
+	}
+
+	function openSelfAppraisal(name, done) {
+		frappe.xcall(API + "get_self_appraisal", { appraisal: name }).then((data) => {
+			const fields = [];
+			const keys = { alt_kpis: [], alt_competences: [], self_ratings: [] };
+			const esc = frappe.utils.escape_html;
+			const group = (label, rows, table, fieldtype) => {
+				if (!rows.length) return;
+				fields.push({ fieldtype: "Section Break", label: __(label) });
+				rows.forEach((r, i) => {
+					const fieldname = `${table}_${i}`;
+					keys[table].push([fieldname, r.row]);
+					const bits = [r.weight ? __("Weight {0}%", [flt(r.weight)]) : "", r.target ? __("Target: {0}", [r.target]) : ""];
+					fields.push({
+						fieldname,
+						fieldtype,
+						label: r.label,
+						options: fieldtype === "Select" ? ratingOptions() : undefined,
+						default: fieldtype === "Select" ? (r.rating ? String(r.rating) : "") : r.rating || 0,
+						description: esc(bits.filter(Boolean).join(" · ") || r.description || ""),
+					});
+				});
+			};
+			group("KPIs (rate 1 to 5)", data.kpis, "alt_kpis", "Select");
+			group("Competence Objectives (rate 1 to 5)", data.competences, "alt_competences", "Select");
+			group("Criteria", data.criteria, "self_ratings", "Rating");
+			fields.push({ fieldtype: "Section Break", label: __("Reflections") });
+			fields.push({ fieldname: "reflections", fieldtype: "Text Editor", default: data.reflections || "" });
+
+			const dialog = new frappe.ui.Dialog({
+				title: __("Submit Self Appraisal") + (data.cycle ? ` · ${data.cycle}` : ""),
+				size: "large",
+				fields,
+				primary_action_label: __("Submit Self Appraisal"),
+				primary_action(values) {
+					const ratings = { alt_kpis: {}, alt_competences: {}, self_ratings: {} };
+					let missing = 0;
+					Object.entries(keys).forEach(([table, pairs]) =>
+						pairs.forEach(([fieldname, row]) => {
+							const value = table === "self_ratings" ? flt(values[fieldname]) : cint(values[fieldname]);
+							if (!value) missing += 1;
+							ratings[table][row] = value;
+						})
+					);
+					if (missing) {
+						frappe.msgprint({
+							title: __("Self Ratings Missing"),
+							message: __("Give every self rating before submitting ({0} missing).", [missing]),
+							indicator: "orange",
+						});
+						return;
+					}
+					frappe
+						.xcall(API + "submit_self_appraisal", {
+							appraisal: name,
+							ratings,
+							reflections: values.reflections || "",
+						})
+						.then((state) => {
+							dialog.hide();
+							frappe.show_alert({ message: __("Self appraisal submitted: now in {0}", [__(state)]), indicator: "green" });
+							done && done();
+						});
+				},
+			});
+			dialog.show();
+		});
+	}
 })();
 

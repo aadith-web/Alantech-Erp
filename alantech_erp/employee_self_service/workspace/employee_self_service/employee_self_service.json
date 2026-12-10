@@ -1,0 +1,94 @@
+{
+ "app": "alantech_erp",
+ "charts": [],
+ "content": "[{\"id\": \"esshead01\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>My Overview</b></span>\", \"col\": 12}}, {\"id\": \"esscard00\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"My Attendance (This Month)\", \"col\": 4}}, {\"id\": \"esscard01\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"My Absent Days (This Month)\", \"col\": 4}}, {\"id\": \"esscard02\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"My Pending Leave Requests\", \"col\": 4}}, {\"id\": \"esscard03\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"My Documents Expiring (Next 10 Days)\", \"col\": 4}}, {\"id\": \"esscard04\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"My Pending Expense Claims\", \"col\": 4}}, {\"id\": \"esshead02\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Quick Actions</b></span>\", \"col\": 12}}, {\"id\": \"essshort00\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Apply Leave\", \"col\": 4}}, {\"id\": \"essshort01\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Submit Expense Claim\", \"col\": 4}}, {\"id\": \"essshort02\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Upload Document\", \"col\": 4}}, {\"id\": \"essshort03\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"View Payslip\", \"col\": 4}}, {\"id\": \"essshort04\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"My Attendance\", \"col\": 4}}, {\"id\": \"essshort05\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"HR Policies\", \"col\": 4}}]",
+ "creation": "2026-12-10 18:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 1,
+ "icon": "user",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Employee Self Service",
+ "links": [],
+ "modified": "2026-12-10 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Employee Self Service",
+ "name": "Employee Self Service",
+ "number_cards": [
+  {
+   "label": "My Attendance (This Month)",
+   "number_card_name": "My Attendance (This Month)"
+  },
+  {
+   "label": "My Absent Days (This Month)",
+   "number_card_name": "My Absent Days (This Month)"
+  },
+  {
+   "label": "My Pending Leave Requests",
+   "number_card_name": "My Pending Leave Requests"
+  },
+  {
+   "label": "My Documents Expiring (Next 10 Days)",
+   "number_card_name": "My Documents Expiring (Next 10 Days)"
+  },
+  {
+   "label": "My Pending Expense Claims",
+   "number_card_name": "My Pending Expense Claims"
+  }
+ ],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 1.0,
+ "shortcuts": [
+  {
+   "color": "Blue",
+   "doc_view": "New",
+   "label": "Apply Leave",
+   "link_to": "Leave Application",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "doc_view": "New",
+   "label": "Submit Expense Claim",
+   "link_to": "Expense Claim",
+   "type": "DocType"
+  },
+  {
+   "color": "Purple",
+   "doc_view": "New",
+   "label": "Upload Document",
+   "link_to": "Document",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "View Payslip",
+   "link_to": "Salary Slip",
+   "type": "DocType"
+  },
+  {
+   "color": "Cyan",
+   "doc_view": "List",
+   "label": "My Attendance",
+   "link_to": "Attendance",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "label": "HR Policies",
+   "link_to": "employee-policies",
+   "type": "Page"
+  }
+ ],
+ "standard": 1,
+ "title": "Employee Self Service",
+ "type": "Workspace"
+}

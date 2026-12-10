@@ -9,7 +9,9 @@
  "field_order": [
   "category_name",
   "category_description",
-  "enabled"
+  "enabled",
+  "action_label",
+  "action_doctype"
  ],
  "fields": [
   {
@@ -30,12 +32,26 @@
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enabled"
+  },
+  {
+   "fieldname": "action_label",
+   "fieldtype": "Data",
+   "label": "Action Label",
+   "description": "Button under the policies of this category in Employee Self Service, e.g. \"Apply for leave\"."
+  },
+  {
+   "fieldname": "action_doctype",
+   "fieldtype": "Link",
+   "label": "Action Opens New",
+   "options": "DocType",
+   "depends_on": "action_label",
+   "description": "The button opens a new record of this DocType, e.g. Leave Application."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-02 17:30:00.486583",
+ "modified": "2026-12-10 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlanTech",
  "name": "Policy Category",

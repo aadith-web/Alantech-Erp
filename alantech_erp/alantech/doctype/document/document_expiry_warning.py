@@ -87,9 +87,10 @@ def warning_for(doc, window=None, user=None):
 
 
 @frappe.whitelist()
-def get_expiry_warnings(reference_doctype=None, reference_name=None):
+def get_expiry_warnings(reference_doctype=None, reference_name=None, employee=None):
 	"""Warnings for the documents the user can see (list permission rules), expired first, then the
-	soonest. Optionally only one record's documents (the Employee form)."""
+	soonest. Optionally only one record's documents (the Employee form), or one employee's (the
+	Employee Self Service portal: the signed-in user's own, HR included)."""
 	windows = {
 		t.name: cint(t.alert_days_before) or DEFAULT_ALERT_DAYS
 		for t in frappe.get_all("Document Type Master", fields=["name", "alert_days_before"])
@@ -98,6 +99,8 @@ def get_expiry_warnings(reference_doctype=None, reference_name=None):
 	filters = {"expiry_date": ["<=", horizon], "approval_status": ["!=", REJECTED]}
 	if reference_doctype and reference_name:
 		filters.update({"reference_doctype": reference_doctype, "reference_name": reference_name})
+	if employee:
+		filters["employee"] = employee
 	rows = frappe.get_list(
 		DOCTYPE,
 		filters=filters,

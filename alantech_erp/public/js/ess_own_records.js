@@ -1,0 +1,61 @@
+// Employee Self Service portal (/desk/employee-self-service/...): every list shows the signed-in
+// user's own records only, for every role (HR included; HR sees everyone from HR & Payroll).
+// The filter is added to what the list sends to the server (get_filters_for_args), so the rows,
+// the count and the summary cards above the list (alantech_branding listDesign.js) all agree; it
+// is not a filter chip the user can remove. Lists of DocTypes with no employee (HR Policies,
+// Announcements) are left as they are. A new record opened in the portal is for the user too.
+// `frappe.boot.alantech_employee`: alantech_erp/employee_self_service/boot.py.
+(function () {
+	const SLUG = "employee-self-service";
+
+	function inPortal() {
+		return window.location.pathname.startsWith(`/desk/${SLUG}/`);
+	}
+
+	function me() {
+		return (frappe.boot && frappe.boot.alantech_employee) || "";
+	}
+
+	// [doctype, field, "=", employee] for the user's own records, or null: not personal data
+	function ownFilter(doctype) {
+		if (doctype === "Employee") return ["Employee", "name", "=", me()];
+		const meta = frappe.get_meta(doctype);
+		if (!meta) return null;
+		const field = meta.fields.find((df) => df.fieldname === "employee" && df.fieldtype === "Link");
+		if (field) return [doctype, "employee", "=", me()];
+		// Training Event: the employee sits in its attendees table
+		const table = meta.fields.find((df) => {
+			if (df.fieldtype !== "Table") return false;
+			const child = frappe.get_meta(df.options);
+			return child && child.fields.some((f) => f.fieldname === "employee" && f.options === "Employee");
+		});
+		return table ? [table.options, "employee", "=", me()] : null;
+	}
+
+	function patchList() {
+		const BaseList = frappe.views && frappe.views.BaseList;
+		if (!BaseList) return setTimeout(patchList, 50);
+		const original = BaseList.prototype.get_filters_for_args;
+		if (original.__altEss) return;
+		const patched = function () {
+			const filters = original.apply(this, arguments);
+			if (!inPortal() || !this.doctype) return filters;
+			const own = ownFilter(this.doctype);
+			if (!own) return filters;
+			// a user without an Employee sees nothing rather than everybody
+			if (!own[3]) own[3] = "__no_employee__";
+			return [...filters.filter((f) => !(f[0] === own[0] && f[1] === own[1])), own];
+		};
+		patched.__altEss = true;
+		BaseList.prototype.get_filters_for_args = patched;
+	}
+
+	patchList();
+
+	$(document).on("form-refresh", (e, frm) => {
+		if (!frm || !frm.is_new() || !inPortal() || !me()) return;
+		if (frm.fields_dict.employee && !frm.doc.employee && frm.doc.doctype !== "Employee") {
+			frm.set_value("employee", me());
+		}
+	});
+})();

@@ -142,6 +142,16 @@ class IntegrationTestExpiryWarning(IntegrationTestCase):
 		self.assertTrue({mine.name, soon.name, other.name} <= names)
 		self.assertNotIn(later.name, names)
 
+	def test_self_service_portal_warnings_only_own_for_hr(self):
+		"""The portal passes the signed-in user's employee: HR sees only their own there."""
+		mine = self.make_doc(-2)
+		other = self.make_doc(5, employee=self.other_emp)
+		frappe.set_user(self.hr_manager)
+		names = {w["name"] for w in get_expiry_warnings(employee=self.other_emp)}
+		self.assertIn(other.name, names)
+		self.assertNotIn(mine.name, names)
+		self.assertFalse(get_expiry_warnings(employee="__no_employee__"))
+
 	def test_employee_form_warnings_for_one_employee(self):
 		mine = self.make_doc(-2)
 		other = self.make_doc(5, employee=self.other_emp)
