@@ -182,6 +182,21 @@ function rowDocumentType(button) {
 						}
 					}
 				}
+				// India Compliance sets Customer Type from the 6th character of the GSTIN (C = Company,
+				// F = Partnership, else Individual). Keep the type the user chose (Company by default).
+				for (const df of fields) {
+					if (df.fieldname !== "_gstin" || !df.onchange) continue;
+					const original = df.onchange;
+					const self = this;
+					df.onchange = function () {
+						const dialog = self.dialog;
+						const type_field = `${self.doctype.toLowerCase()}_type`;
+						const before = dialog && dialog.get_value(type_field);
+						const result = original.apply(this, arguments);
+						if (dialog && before) dialog.set_value(type_field, before);
+						return result;
+					};
+				}
 				return fields;
 			}
 
@@ -261,6 +276,35 @@ function rowDocumentType(button) {
 			current = wrap(value);
 		},
 	});
+})();
+
+;/* ---- contact_quick_entry.js ---- */
+// Contact quick entry opened from a Customer (Address & Contact tab, "+ Contact"): for a Company
+// customer the Company Name is filled with the customer's name. An Individual is left as it is.
+// frappe.dynamic_link is set by the Customer form just before the dialog opens (address_and_contact.js).
+(() => {
+	frappe.provide("frappe.ui.form");
+
+	function wrap(Base) {
+		if (!Base || Base.__alt_company_name) return Base;
+
+		class AltContactQuickEntryForm extends Base {
+			render_dialog() {
+				super.render_dialog();
+				const link = frappe.dynamic_link;
+				const customer = link && link.doctype === "Customer" ? link.doc : null;
+				if (!customer || customer.customer_type === "Individual" || !customer.customer_name) return;
+				if (!this.dialog || !this.dialog.fields_dict.company_name) return;
+				if (!this.dialog.get_value("company_name")) {
+					this.dialog.set_value("company_name", customer.customer_name);
+				}
+			}
+		}
+		AltContactQuickEntryForm.__alt_company_name = true;
+		return AltContactQuickEntryForm;
+	}
+
+	frappe.ui.form.ContactQuickEntryForm = wrap(frappe.ui.form.ContactQuickEntryForm || frappe.ui.form.QuickEntryForm);
 })();
 
 ;/* ---- checkin_reminder.js ---- */

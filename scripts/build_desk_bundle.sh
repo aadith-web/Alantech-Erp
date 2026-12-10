@@ -8,6 +8,7 @@ FILES=(
   employee_profile_upload.js
   phone_control.js
   customer_quick_entry.js
+  contact_quick_entry.js
   checkin_reminder.js
   notification_read.js
   employee_company_policy_list.js
