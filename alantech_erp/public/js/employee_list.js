@@ -297,8 +297,9 @@
 //               right). Uniform Status & Kit is off until switched on in Columns ▾. Empty values show a muted "—".
 //   Footer      numbered pages + "10 per page" (alantech_branding nativePager.js, alt_pager below).
 //   Report View the same header (view switcher, Export) without Bulk Actions or Add Employee, no KPI
-//               cards, no List / Grid; its datatable keeps Frappe's own columns and values (ID, Full Name,
-//               Image, Department, ...), with the list's row height, header band and pager. Columns ▾
+//               cards, no List / Grid; its datatable keeps Frappe's own cell values. Default columns:
+//               ID, Full Name, Image, Department, Employment Type, Designation, Branch, Status, Created On
+//               (REPORT_DEFAULT_FIELDS), stretched to the card's width (fit_report_columns). Columns ▾
 //               there lists the report table's columns (open_report_columns).
 // The uniform values are Employee fields kept in step by setup/employee_uniform_status.py.
 (function alt_employee_list_layout() {
@@ -519,6 +520,7 @@
 		update_cards(listview);
 		fill_reports_to(listview);
 		add_toolbar(listview);
+		schedule_fit(listview);
 	};
 
 	// ------------------------------------------------------------------ header actions
@@ -883,21 +885,127 @@
 	// removed one can come back; a column added with Frappe's "Pick Columns" joins the menu. The ID
 	// column cannot be removed (Frappe refuses it), so it shows ticked and disabled.
 	const REPORT_COLS_KEY = "alt_employee_report_columns";
-	// never in the Employee Report View table (or its Columns ▾), whatever the saved Report View settings hold
-	const REPORT_NO_COLS = ["creation"];
+	// Report View default columns, in this order. Applied once per user (marker below) over whatever
+	// columns their Report View settings held; after that their own Columns ▾ choices are kept.
+	// Bump REPORT_DEFAULTS_VERSION to put every user back on a changed default set.
+	const REPORT_DEFAULT_FIELDS = ["name", "employee_name", "image", "department", "employment_type",
+		"designation", "branch", "status", "creation"];
+	const REPORT_DEFAULTS_VERSION = 1;
 
 	const ReportView = frappe.views && frappe.views.ReportView;
-	if (ReportView && !ReportView.prototype.__alt_employee_no_cols) {
+	if (ReportView && !ReportView.prototype.__alt_employee_report_cols) {
 		const set_fields = ReportView.prototype.set_fields;
 		ReportView.prototype.set_fields = function () {
 			const out = set_fields.apply(this, arguments);
 			// a saved custom report (/view/report/<name>) keeps its own columns
-			if (this.doctype === DT && !this.report_name) {
-				this.fields = (this.fields || []).filter((f) => !(REPORT_NO_COLS.includes(f[0]) && (f[1] || DT) === DT));
+			const us = this.view_user_settings || {};
+			if (this.doctype === DT && !this.report_name && us.alt_default_cols !== REPORT_DEFAULTS_VERSION) {
+				const keep = (this.fields || []).filter((f) => f[0] === "docstatus");
+				this.fields = [...REPORT_DEFAULT_FIELDS.map((f) => [f, DT]), ...keep];
+				// a copy: view_user_settings is frappe.model.user_settings' own object, and changing it in
+				// place would make the save below see "no change" and never reach the server
+				this.view_user_settings = { ...us, fields: this.fields, alt_default_cols: REPORT_DEFAULTS_VERSION };
+				this.save_view_user_settings({ fields: this.fields, alt_default_cols: REPORT_DEFAULTS_VERSION });
+				localStorage.removeItem(REPORT_COLS_KEY);
 			}
 			return out;
 		};
-		ReportView.prototype.__alt_employee_no_cols = true;
+		// ID: "HR-EMP-00075" over the employee's name, in a narrow column; Image: a small round
+		// thumbnail instead of the file path
+		const build_column = ReportView.prototype.build_column;
+		ReportView.prototype.build_column = function (c) {
+			const col = build_column.apply(this, arguments);
+			if (!col || this.doctype !== DT || this.report_name || (c[1] && c[1] !== DT)) return col;
+			if (col.field === "name") {
+				col.format = (value, row, column, data) => {
+					if (!value) return "";
+					const cell = Array.isArray(row) && row.find((r) => r && r.column && r.column.field === "employee_name");
+					const name = (cell && cell.content) || (data && data.employee_name) ||
+						(frappe.utils.get_link_title && frappe.utils.get_link_title(DT, value)) || "";
+					return `<div class="alt-rv-id"><a class="alt-rv-id__no" href="${frappe.utils.get_form_link(DT, value)}">${esc(value)}</a>` +
+						(name && name !== value ? `<span class="alt-rv-id__name">${esc(name)}</span>` : "") + "</div>";
+				};
+			} else if (col.field === "image") {
+				col.format = (value) => value
+					? `<img class="alt-rv-img" src="${esc(value)}" alt="" loading="lazy">`
+					: `<span class="alt-dash">—</span>`;
+			}
+			return col;
+		};
+		ReportView.prototype.__alt_employee_report_cols = true;
+	}
+
+	// Report View layout: every column as wide as its header label (ID a little wider for
+	// "HR-EMP-00075"), then whatever room the card has left is shared out, so the table fills the
+	// card without scrolling sideways. Image keeps its thumbnail width; a column the user resized by
+	// hand keeps that width. On a screen too narrow for the header widths the table scrolls.
+	const RV_MIN = { name: 108, image: 40, employee_name: 110, status: 64, creation: 92 };
+	const RV_NO_GROW = ["image"];
+	function header_need(dt, col) {
+		const host = dt.header.querySelector(`.dt-cell__content--header-${col.colIndex}`);
+		if (!host) return 0;
+		const range = document.createRange();
+		let w = 0;
+		host.childNodes.forEach((n) => {
+			if (n.nodeType === 1 && n.matches(".dt-dropdown, .dt-cell__resize-handle, .sort-indicator")) return;
+			if (n.nodeType === 1 && n.matches(".at-alpha-trigger")) {
+				w += n.offsetWidth + 8; // alphaFilter.js: label -> button gap
+				return;
+			}
+			range.selectNodeContents(n);
+			w += range.getBoundingClientRect().width;
+		});
+		return Math.ceil(w) + 4;
+	}
+	function fit_report_columns(listview) {
+		const dt = listview.datatable;
+		if (!dt || !dt.datamanager || !dt.style || !dt.datatableWrapper || !dt.header) return;
+		const head_row = dt.header.querySelector(".dt-row");
+		if (!head_row || !dt.datatableWrapper.clientWidth) return;
+		const cols = dt.datamanager.getColumns().filter((c) => !["_checkbox", "_rowIndex"].includes(c.id));
+		if (!cols.length) return;
+		const resized = (c) => !!(dt.resizedColumnWidths && dt.resizedColumnWidths.has && dt.resizedColumnWidths.has(c.id));
+		// what the row takes besides the columns' content widths: checkbox column, cell padding
+		const cells = Array.from(head_row.children).reduce((s, el) => s + el.offsetWidth, 0);
+		const overhead = cells - cols.reduce((s, c) => s + (c.width || 0), 0);
+		const avail = dt.datatableWrapper.clientWidth - overhead - 2;
+
+		const base = cols.map((c) => resized(c) ? c.width : Math.max(RV_MIN[c.field] || 60, header_need(dt, c)));
+		const grow = cols.map((c) => !resized(c) && !RV_NO_GROW.includes(c.field));
+		const grow_total = base.reduce((s, w, i) => s + (grow[i] ? w : 0), 0);
+		let extra = Math.max(0, avail - base.reduce((s, w) => s + w, 0));
+		const last = grow.lastIndexOf(true);
+		const widths = base.map((w, i) => {
+			if (!grow[i] || !grow_total) return w;
+			const add = i === last ? extra : Math.floor((avail - base.reduce((s, b) => s + b, 0)) * w / grow_total);
+			const a = Math.max(0, Math.min(add, extra));
+			extra -= a;
+			return w + a;
+		});
+		let changed = false;
+		cols.forEach((c, i) => {
+			if (c.width !== widths[i]) {
+				dt.datamanager.updateColumn(c.colIndex, { width: widths[i] });
+				changed = true;
+			}
+		});
+		if (!changed) return;
+		dt.style.refreshColumnWidth();
+		dt.style.setBodyStyle();
+	}
+	function schedule_fit(listview) {
+		if (listview.view_name !== "Report" || listview.doctype !== DT || listview.report_name) return;
+		requestAnimationFrame(() => requestAnimationFrame(() => fit_report_columns(listview)));
+		// once more after alphaFilter.js has put its "All ▾" button in the Full Name header
+		setTimeout(() => fit_report_columns(listview), 400);
+		if (!listview.__alt_fit_resize) {
+			listview.__alt_fit_resize = true;
+			let t;
+			$(window).on("resize.alt_emp_report", () => {
+				clearTimeout(t);
+				t = setTimeout(() => cur_list === listview && fit_report_columns(listview), 150);
+			});
+		}
 	}
 	function report_menu_columns(listview) {
 		let known = [];
@@ -906,11 +1014,9 @@
 		} catch (e) {
 			known = [];
 		}
-		known = known.filter((k) => !(REPORT_NO_COLS.includes(k.field) && k.doctype === DT));
 		const key = (c) => `${c.doctype}:${c.field}`;
 		const current = (listview.columns || [])
-			.filter((c) => c.docfield && c.field && !String(c.field).startsWith("_") &&
-				!(REPORT_NO_COLS.includes(c.field) && (c.docfield.parent || DT) === DT))
+			.filter((c) => c.docfield && c.field && !String(c.field).startsWith("_"))
 			.map((c) => ({ field: c.field, doctype: c.docfield.parent || DT, label: c.name || c.content || c.field }));
 		// the table's order first, then the removed ones where they were
 		const out = [];
@@ -1044,6 +1150,13 @@
 			.alt-emp-pick__check:hover{background:var(--gray-100,#f1f5f9)}
 
 			/* cells */
+			/* Report View: ID over name, image thumbnail */
+			.alt-rv-id{display:flex;flex-direction:column;justify-content:center;min-width:0;line-height:1.3}
+			.alt-rv-id > *{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+			.datatable a.alt-rv-id__no{font-weight:600;color:var(--text-color);text-decoration:none}
+			.datatable a.alt-rv-id__no:hover{color:var(--primary,#2490ef);text-decoration:underline}
+			.alt-rv-id__name{font-size:12px;color:var(--text-muted)}
+			.alt-rv-img{display:block;width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--gray-100,#f1f5f9)}
 			.alt-dash{color:var(--text-light,#94a3b8)}
 			.alt-two{display:flex;flex-direction:column;min-width:0;line-height:1.35}
 			.alt-two__main{font-weight:600;color:var(--text-color)}
