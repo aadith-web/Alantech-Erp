@@ -355,6 +355,110 @@ def contact_on_update(doc, method=None):
 			frappe.db.set_value("Customer", customer, values, update_modified=False)
 
 
+# --------------------------------------------------------------------------- Yes / No before save
+def _conflicts_for(customer, mobile_no=None, email_id=None):
+	"""Mobile No / Email ID that another customer (or one of its contacts) already has."""
+	if not _has_keys():
+		return []
+	found = []
+	mkey = mobile_key(mobile_no) if mobile_no else None
+	ekey = email_key(email_id) if email_id else None
+	if mkey:
+		found += [
+			{"field": "mobile_no", "value": mobile_no, "customer": c[0], "customer_name": c[1]}
+			for c in customers_with_mobile(mkey, customer)
+		]
+	if ekey:
+		found += [
+			{"field": "email_id", "value": email_id, "customer": c[0], "customer_name": c[1]}
+			for c in customers_with_email(ekey, customer)
+		]
+	return found
+
+
+@frappe.whitelist()
+def find_contact_conflicts(customer=None, mobile_no=None, email_id=None):
+	"""Shown as Yes / No before a customer is saved with a Mobile No / Email ID held by another customer."""
+	frappe.has_permission("Customer", "read", throw=True)
+	return _conflicts_for(customer or None, mobile_no, email_id)
+
+
+@frappe.whitelist()
+def release_contact_values(customer=None, mobile_no=None, email_id=None):
+	"""Yes in the prompt: take the Mobile No / Email ID off the other customers (and their contacts),
+	so the customer being saved can have it. Each other customer gets another number / email from its
+	contacts in its place; if it has none, nothing is changed and the save is stopped with a message."""
+	frappe.has_permission("Customer", "write", throw=True)
+	mkey = mobile_key(mobile_no) if mobile_no else None
+	ekey = email_key(email_id) if email_id else None
+	names = sorted({c["customer"] for c in _conflicts_for(customer or None, mobile_no, email_id)})
+
+	# check every customer first, so nothing changes unless all of them can stay valid
+	plans = [_release_plan(name, mkey, ekey) for name in names]
+	for plan in plans:
+		_apply_release(plan, mkey, ekey)
+	return names
+
+
+def _release_plan(name, mkey, ekey):
+	contact_names = frappe.get_all(
+		"Dynamic Link",
+		filters={"parenttype": "Contact", "link_doctype": "Customer", "link_name": name},
+		pluck="parent",
+	)
+	contacts = [frappe.get_doc("Contact", c) for c in sorted(set(contact_names))]
+	current = frappe.db.get_value("Customer", name, ["mobile_no", "email_id"], as_dict=True) or {}
+	plan = {"name": name, "contacts": contacts, "new_mobile": None, "new_email": None}
+
+	def replacement(rows, field, key_of, key):
+		return next(
+			(getattr(r, field) for c in contacts for r in c.get(rows) or []
+				if getattr(r, field) and key_of(getattr(r, field)) != key),
+			None,
+		)
+
+	if mkey and mobile_key(current.get("mobile_no")) == mkey:
+		plan["new_mobile"] = replacement("phone_nos", "phone", mobile_key, mkey)
+		if not plan["new_mobile"]:
+			frappe.throw(
+				_("Customer {0} has no other Mobile No. Add a new Mobile No to it first, then save this customer.").format(
+					get_link_to_form("Customer", name)
+				),
+				title=_("Cannot Move Mobile No"),
+			)
+	if ekey and email_key(current.get("email_id")) == ekey:
+		plan["new_email"] = replacement("email_ids", "email_id", email_key, ekey)
+		if not plan["new_email"]:
+			frappe.throw(
+				_("Customer {0} has no other Email ID. Add a new Email ID to it first, then save this customer.").format(
+					get_link_to_form("Customer", name)
+				),
+				title=_("Cannot Move Email ID"),
+			)
+	return plan
+
+
+def _apply_release(plan, mkey, ekey):
+	for contact in plan["contacts"]:
+		contact.set("phone_nos", [r for r in contact.phone_nos if not (mkey and mobile_key(r.phone) == mkey)])
+		contact.set("email_ids", [r for r in contact.email_ids if not (ekey and email_key(r.email_id) == ekey)])
+		if mkey and mobile_key(contact.mobile_no) == mkey:
+			contact.mobile_no = plan["new_mobile"] or ""
+		if ekey and email_key(contact.email_id) == ekey:
+			contact.email_id = plan["new_email"] or ""
+		contact.save(ignore_permissions=True)
+
+	values = {}
+	if plan["new_mobile"]:
+		values["mobile_no"] = plan["new_mobile"]
+		values[MOBILE_KEY_FIELD] = mobile_key(plan["new_mobile"])
+	if plan["new_email"]:
+		values["email_id"] = plan["new_email"]
+		values[EMAIL_KEY_FIELD] = email_key(plan["new_email"])
+	if values:
+		frappe.db.set_value("Customer", plan["name"], values, update_modified=False)
+
+
 # --------------------------------------------------------------------------- setup (after_migrate)
 KEY_FIELDS = [
 	{
