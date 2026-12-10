@@ -201,22 +201,30 @@ const alt_doc = {
 			});
 	},
 
-	// New Aadhaar / PAN document for an employee: the number saved on the Employee, written the
-	// document's way; saving an approved one updates the Employee (employee_numbers.py)
+	// New Aadhaar / PAN / Emirates ID / Passport document for an employee: the number saved on the
+	// Employee, written the document's way (a passport also its Date of Issue, Valid Up To and Place
+	// of Issue from the Personal tab); saving an approved one updates the Employee (employee_numbers.py)
 	fill_from_employee(frm) {
-		const { document_type, reference_doctype, reference_name, card_number } = frm.doc;
-		if (!frm.is_new() || card_number || !document_type || reference_doctype !== "Employee" || !reference_name) {
-			return;
-		}
+		const { document_type, reference_doctype, reference_name } = frm.doc;
+		if (!frm.is_new() || !document_type || reference_doctype !== "Employee" || !reference_name) return;
 		frappe
-			.xcall("alantech_erp.alantech.doctype.document.employee_numbers.get_employee_number", {
+			.xcall("alantech_erp.alantech.doctype.document.employee_numbers.get_employee_values", {
 				employee: reference_name,
 				document_type,
 			})
-			.then((number) => {
+			.then((values) => {
 				const same = frm.doc.document_type === document_type && frm.doc.reference_name === reference_name;
-				if (!number || !same || frm.doc.card_number) return;
-				frm.set_value("card_number", number).then(() => alt_doc.check_number(frm, "blur"));
+				if (!same || !values) return;
+				const today = frappe.datetime.get_today();
+				const blank = {};
+				for (const [field, value] of Object.entries(values)) {
+					if (frm.doc[field]) continue;
+					// an expired passport's date is not copied: a new document cannot expire in the past
+					if (field === "expiry_date" && value < today) continue;
+					blank[field] = value;
+				}
+				if (!Object.keys(blank).length) return;
+				frm.set_value(blank).then(() => blank.card_number && alt_doc.check_number(frm, "blur"));
 			});
 	},
 

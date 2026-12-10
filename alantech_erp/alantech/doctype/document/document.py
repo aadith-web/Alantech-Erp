@@ -557,15 +557,26 @@ def mandatory_document_types(nationality=None):
 	return [t.name for t in types if not t.mandatory_for_nationality or t.mandatory_for_nationality == nationality]
 
 
-def mandatory_document_status(employee):
-	"""[{document_type, status, document}] for each mandatory type: Missing, or the status of the
+def listed_document_types(nationality=None):
+	"""Enabled types listed on every Employee as optional (Document Type Master > List on Employee
+	Documents, e.g. Passport), except those already mandatory for `nationality`."""
+	mandatory = set(mandatory_document_types(nationality))
+	types = frappe.get_all(
+		"Document Type Master",
+		filters={"disabled": 0, "show_on_employee_documents": 1},
+		pluck="name",
+		order_by="name asc",
+	)
+	return [t for t in types if t not in mandatory]
+
+
+def document_status(employee, document_types):
+	"""[{document_type, status, document}] for each type: Missing, or the status of the
 	employee's best document of that type (Approved > Pending Approval > Rejected)."""
-	nationality = frappe.db.get_value("Employee", employee, "alt_nationality")
-	required = mandatory_document_types(nationality)
 	best = {}
 	for doc in frappe.get_all(
 		DOCTYPE,
-		filters={"reference_doctype": "Employee", "reference_name": employee, "document_type": ["in", required or [""]]},
+		filters={"reference_doctype": "Employee", "reference_name": employee, "document_type": ["in", document_types or [""]]},
 		fields=["name", "document_type", "approval_status"],
 		order_by="creation desc",
 	):
@@ -574,7 +585,7 @@ def mandatory_document_status(employee):
 		if rank > best.get(doc.document_type, (0, None))[0]:
 			best[doc.document_type] = (rank, doc)
 	rows = []
-	for document_type in required:
+	for document_type in document_types:
 		doc = best.get(document_type, (0, None))[1]
 		rows.append(
 			{
@@ -586,8 +597,19 @@ def mandatory_document_status(employee):
 	return rows
 
 
+def mandatory_document_status(employee):
+	"""document_status of each type mandatory at joining for this employee."""
+	nationality = frappe.db.get_value("Employee", employee, "alt_nationality")
+	return document_status(employee, mandatory_document_types(nationality))
+
+
 @frappe.whitelist()
-def get_mandatory_documents(employee: str):
-	"""Employee Documents section: the mandatory documents and whether each is uploaded."""
+def get_mandatory_documents(employee: str, include_optional: int | bool = 0):
+	"""Employee Documents section: the mandatory documents and whether each is uploaded. With
+	include_optional, then the types listed as optional (e.g. Passport), with "optional": 1."""
 	frappe.has_permission("Employee", "read", employee, throw=True)
-	return mandatory_document_status(employee)
+	rows = mandatory_document_status(employee)
+	if cint(include_optional):
+		nationality = frappe.db.get_value("Employee", employee, "alt_nationality")
+		rows += [{**row, "optional": 1} for row in document_status(employee, listed_document_types(nationality))]
+	return rows

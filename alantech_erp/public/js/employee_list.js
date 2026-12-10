@@ -284,8 +284,8 @@
 //               Status pills, Advanced Filter (Frappe's Filter popup, with its count), Columns ▾,
 //               List / Grid (Image view).
 //   Columns     Employee (avatar, name, "ID (Emp Number)") | Designation & Department |
-//               Grade & Type | Branch & Shift | Reporting To | Status | Actions. Uniform Status & Kit
-//               can be switched on in Columns ▾. Empty values show a muted "—".
+//               Grade & Type | Branch & Shift | Reporting To | Phone & Email | Status | Actions. Uniform Status & Kit
+//               and Created On can be switched on in Columns ▾. Empty values show a muted "—".
 //   Footer      numbered pages + "10 per page" (alantech_branding nativePager.js, alt_pager below).
 //   Report View the same header (view switcher, Export) without Bulk Actions or Add Employee, no KPI
 //               cards, no List / Grid; its datatable keeps Frappe's own columns and values (ID, Full Name,
@@ -301,22 +301,24 @@
 
 	// columns after the Employee column; `off` = hidden until switched on in Columns ▾
 	const COLUMNS = [
-		{ key: "designation", label: __("Designation & Department"), width: 230 },
-		{ key: "grade", label: __("Grade & Type"), width: 160 },
-		{ key: "branch", label: __("Branch & Shift"), width: 210 },
-		{ key: "reports_to", label: __("Reporting To"), width: 210 },
+		{ key: "designation", label: __("Designation & Department"), width: 210 },
+		{ key: "grade", label: __("Grade & Type"), width: 140 },
+		{ key: "branch", label: __("Branch & Shift"), width: 160 },
+		{ key: "reports_to", label: __("Reporting To"), width: 160 },
+		{ key: "cell_number", label: __("Phone & Email"), width: 200 },
 		{ key: "status", label: __("Status"), fixed: true },
 		{ key: "alt_uniform_status", label: __("Uniform Status & Kit"), width: 240, off: true },
-		{ key: "creation", label: __("Created On"), width: 120 },
+		// off by default since Phone & Email was added: the row would not fit a desktop screen
+		{ key: "creation", label: __("Created On"), width: 120, off: true },
 	];
 	const UNI_FIELDS = ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty", "alt_uniform_size",
 		"alt_uniform_kit", "alt_uniform_due_date"];
 	settings.add_fields = Array.from(new Set([...(settings.add_fields || []), "employee_name", "employee_number",
 		"reports_to", "branch", "grade", "employment_type", "default_shift", "department", "designation", "image",
-		...UNI_FIELDS]));
+		"cell_number", "company_email", "personal_email", ...UNI_FIELDS]));
 	// alantech_branding listSearch.js / nativePager.js read these
 	settings.alt_search_fields = ["employee_name", "employee_number", "department", "designation", "branch",
-		"grade", "employment_type", "default_shift"];
+		"grade", "employment_type", "default_shift", "cell_number", "company_email", "personal_email"];
 	settings.alt_search_placeholder = __("Search by name, ID, department...");
 	settings.alt_pager = { pages: true, sizes: [10, 20, 50, 100], size: 10 };
 	settings.alt_fit_columns = true; // no sideways scroll on a desktop screen (listGrid.js)
@@ -407,14 +409,15 @@
 		!doc.designation && !doc.department ? DASH : two(doc.designation, doc.department);
 	settings.formatters.branch = (value, df, doc) =>
 		!doc.branch && !doc.default_shift ? DASH : two(doc.branch, doc.default_shift);
-	settings.formatters.grade = (value, df, doc) =>
-		!doc.grade && !doc.employment_type ? DASH : two(doc.grade, doc.employment_type);
-	// Reporting To: drawn like the Employee cell — initials avatar, the manager's name as a link to
-	// their Employee form (Details tab), and "HR-EMP-00127 (E164)" under it (filled in after render, see fill_reports_to)
-	const people = {}; // employee ID -> { name, number }
-	const emp_id_label = (id) => {
-		const number = people[id] && people[id].number;
-		return number && number !== id ? `${id} (${number})` : id;
+	// Phone & Email: mobile number, then the company email (else the personal one)
+	settings.formatters.cell_number = (value, df, doc) => {
+		const email = doc.company_email || doc.personal_email;
+		return !doc.cell_number && !email ? DASH : two(doc.cell_number, email);
+	};
+	settings.formatters.grade = (value, df, doc) => {
+		if (!doc.grade && !doc.employment_type) return DASH;
+		const text = [doc.grade || "—", doc.employment_type || "—"].map(esc).join(" • ");
+		return `<span class="alt-grade ellipsis" title="${text}">${text}</span>`;
 	};
 	const details_href = (id) => frappe.utils.get_form_link(DT, id);
 	settings.formatters.reports_to = (value) => {

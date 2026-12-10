@@ -18,7 +18,8 @@
   "number_format": "Aadhaar",
   "number_mandatory": 1,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -39,7 +40,8 @@
   "number_format": "PAN",
   "number_mandatory": 1,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -60,7 +62,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -81,7 +84,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -102,7 +106,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -123,7 +128,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -144,7 +150,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -165,7 +172,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 180,
@@ -180,13 +188,14 @@
   "issue_date_required": 1,
   "mandatory_at_joining": 0,
   "mandatory_for_nationality": null,
-  "modified": "2026-11-18 14:02:52.630596",
+  "modified": "2026-12-09 12:00:00.000000",
   "name": "Passport",
-  "number_example": null,
-  "number_format": "",
+  "number_example": "A1234567",
+  "number_format": "Passport",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 1
  },
  {
   "alert_days_before": 60,
@@ -207,7 +216,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 60,
@@ -228,7 +238,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 60,
@@ -249,7 +260,8 @@
   "number_format": "Emirates ID",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 30,
@@ -270,7 +282,8 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  },
  {
   "alert_days_before": 60,
@@ -291,6 +304,7 @@
   "number_format": "",
   "number_mandatory": 0,
   "number_pattern": null,
-  "number_required": 1
+  "number_required": 1,
+  "show_on_employee_documents": 0
  }
 ]

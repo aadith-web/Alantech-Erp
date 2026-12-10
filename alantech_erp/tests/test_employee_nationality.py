@@ -101,14 +101,13 @@ class TestEmployeeNationality(TestCase):
 		doc.set(FIELD, "India")
 		validate_nationality(doc)
 
-	def test_cannot_be_cleared_on_edit(self):
+	def test_not_checked_on_edit(self):
+		# a saved employee is saved as it is: mandatory fields are not checked on edit
 		doc = new_employee("Edit", **{FIELD: "India"}).insert(ignore_permissions=True)
 		self.check_on()
 		doc.reload()
 		doc.set(FIELD, None)
-		with self.assertRaises(frappe.MandatoryError) as raised:
-			doc.save(ignore_permissions=True)
-		self.assertIn(MESSAGE, str(raised.exception))
+		doc.save(ignore_permissions=True)
 		doc.reload()
 		doc.update({FIELD: UAE, EMIRATES_ID_FIELD: EMIRATES_ID})
 		doc.save(ignore_permissions=True)
@@ -195,21 +194,20 @@ class TestIndianIds(TestCase):
 	def test_other_nationality_optional(self):
 		validate_indian_ids(new_employee("Emirati", **{FIELD: "United Arab Emirates"}))
 
-	def test_changing_to_india_or_clearing_refused(self):
+	def test_changing_to_india_or_clearing_saved_on_edit(self):
 		frappe.flags.alt_check_employee_required = None
 		doc = new_employee("Change", **{FIELD: "United Arab Emirates"}).insert(ignore_permissions=True)
 		frappe.flags.alt_check_employee_required = True
 		doc.reload()
 		doc.set(FIELD, "India")
-		with self.assertRaises(frappe.MandatoryError):
-			doc.save(ignore_permissions=True)
+		doc.save(ignore_permissions=True)  # not checked on edit: Aadhaar / PAN may still be empty
 		doc.reload()
 		doc.update({FIELD: "India", AADHAAR_FIELD: AADHAAR, "pan_number": PAN})
 		doc.save(ignore_permissions=True)
 		doc.reload()
 		doc.pan_number = None
-		with self.assertRaises(frappe.MandatoryError):
-			doc.save(ignore_permissions=True)
+		doc.save(ignore_permissions=True)
+		self.assertIsNone(frappe.db.get_value("Employee", doc.name, "pan_number"))
 
 	def test_unchanged_older_indian_still_saved(self):
 		frappe.flags.alt_check_employee_required = None
@@ -301,14 +299,15 @@ class TestUaeIds(TestCase):
 		df = frappe.get_meta("Employee").get_field(EMIRATES_ID_FIELD)
 		self.assertEqual((df.fieldtype, df.label), ("Data", "Emirates ID Number"))
 		self.assertEqual(df.insert_after, AADHAAR_FIELD)
-		self.assertEqual(df.mandatory_depends_on, "eval:doc.alt_nationality == 'United Arab Emirates' && !doc.__islocal")
+		self.assertTrue(df.hidden)  # not shown on the Employee form; kept from the Emirates ID documents
+		self.assertFalse(df.mandatory_depends_on)
 		self.assertTrue(df.in_import_template)
 
 	def test_shown_for_their_nationality_only(self):
-		# Aadhaar for India, Emirates ID for the UAE, on the form
+		# Aadhaar for India on the form; Emirates ID is not shown at all
 		meta = frappe.get_meta("Employee")
 		self.assertEqual(meta.get_field(AADHAAR_FIELD).depends_on, "eval:doc.alt_nationality == 'India'")
-		self.assertEqual(meta.get_field(EMIRATES_ID_FIELD).depends_on, f"eval:doc.alt_nationality == '{UAE}'")
+		self.assertTrue(meta.get_field(EMIRATES_ID_FIELD).hidden)
 
 	def test_new_emirati_needs_emirates_id(self):
 		doc = new_employee("Emirati New", **{FIELD: UAE})
@@ -331,20 +330,17 @@ class TestUaeIds(TestCase):
 	def test_indian_does_not_need_emirates_id_nor_emirati_aadhaar(self):
 		validate_indian_ids(new_employee("Emirati Aadhaar", **{FIELD: UAE, EMIRATES_ID_FIELD: EMIRATES_ID}))
 
-	def test_changing_to_uae_or_clearing_refused(self):
+	def test_changing_to_uae_or_clearing_saved_on_edit(self):
 		doc = self.insert_without_rules("Change UAE", **{FIELD: "Germany"})
 		doc.set(FIELD, UAE)
-		with self.assertRaises(frappe.MandatoryError) as raised:
-			doc.save(ignore_permissions=True)
-		self.assertIn(UAE_MESSAGE, str(raised.exception))
+		doc.save(ignore_permissions=True)  # not checked on edit: Emirates ID may still be empty
 		doc.reload()
 		doc.update({FIELD: UAE, EMIRATES_ID_FIELD: EMIRATES_ID})
 		doc.save(ignore_permissions=True)
 		self.assertEqual(frappe.db.get_value("Employee", doc.name, EMIRATES_ID_FIELD), EMIRATES_ID_SHOWN)
 		doc.reload()
 		doc.set(EMIRATES_ID_FIELD, None)
-		with self.assertRaises(frappe.MandatoryError):
-			doc.save(ignore_permissions=True)
+		doc.save(ignore_permissions=True)
 
 	def test_unchanged_older_emirati_still_saved(self):
 		doc = self.insert_without_rules("Older Emirati", **{FIELD: UAE})
