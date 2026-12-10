@@ -414,10 +414,14 @@
 		const email = doc.company_email || doc.personal_email;
 		return !doc.cell_number && !email ? DASH : two(doc.cell_number, email);
 	};
-	settings.formatters.grade = (value, df, doc) => {
-		if (!doc.grade && !doc.employment_type) return DASH;
-		const text = [doc.grade || "—", doc.employment_type || "—"].map(esc).join(" • ");
-		return `<span class="alt-grade ellipsis" title="${text}">${text}</span>`;
+	settings.formatters.grade = (value, df, doc) =>
+		!doc.grade && !doc.employment_type ? DASH : two(doc.grade, doc.employment_type);
+	// Reporting To: drawn like the Employee cell — initials avatar, the manager's name as a link to
+	// their Employee form (Details tab), and "HR-EMP-00127 (E164)" under it (filled in after render, see fill_reports_to)
+	const people = {}; // employee ID -> { name, number }
+	const emp_id_label = (id) => {
+		const number = people[id] && people[id].number;
+		return number && number !== id ? `${id} (${number})` : id;
 	};
 	const details_href = (id) => frappe.utils.get_form_link(DT, id);
 	settings.formatters.reports_to = (value) => {
