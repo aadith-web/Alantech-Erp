@@ -284,8 +284,8 @@
 //               Status pills, Advanced Filter (Frappe's Filter popup, with its count), Columns ▾,
 //               List / Grid (Image view).
 //   Columns     Employee (avatar, name, "ID (Emp Number)") | Designation & Department |
-//               Grade & Type | Branch & Shift | Reporting To | Phone & Email | Status | Actions. Uniform Status & Kit
-//               and Created On can be switched on in Columns ▾. Empty values show a muted "—".
+//               Grade & Type | Branch & Shift | Reporting To | Phone & Email | Status | Created On | Actions (always last, pinned
+//               right). Uniform Status & Kit is off until switched on in Columns ▾. Empty values show a muted "—".
 //   Footer      numbered pages + "10 per page" (alantech_branding nativePager.js, alt_pager below).
 //   Report View the same header (view switcher, Export) without Bulk Actions or Add Employee, no KPI
 //               cards, no List / Grid; its datatable keeps Frappe's own columns and values (ID, Full Name,
@@ -307,9 +307,9 @@
 		{ key: "reports_to", label: __("Reporting To"), width: 160 },
 		{ key: "cell_number", label: __("Phone & Email"), width: 200 },
 		{ key: "status", label: __("Status"), fixed: true },
+		// off by default (switch it on in Columns ▾); a choice saved there wins over `off`
 		{ key: "alt_uniform_status", label: __("Uniform Status & Kit"), width: 240, off: true },
-		// off by default since Phone & Email was added: the row would not fit a desktop screen
-		{ key: "creation", label: __("Created On"), width: 120, off: true },
+		{ key: "creation", label: __("Created On"), width: 120 },
 	];
 	const UNI_FIELDS = ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty", "alt_uniform_size",
 		"alt_uniform_kit", "alt_uniform_due_date"];
@@ -326,6 +326,9 @@
 	// cards and toolbar are this file's own: the shared list design (alantech_branding listDesign.js)
 	// only adds the Created On column formatter
 	settings.alt_own_list_layout = true;
+	// Created On is one of COLUMNS here (shown or hidden from Columns ▾): listDesign.js must not
+	// add a second one, which would stay in the table after it is switched off
+	settings.alt_created_column = false;
 
 	const prefs = () => {
 		try {
