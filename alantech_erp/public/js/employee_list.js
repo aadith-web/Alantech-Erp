@@ -58,10 +58,14 @@
 
 	function alt_add_actions_column(listview) {
 		// header cell + resize handle
-		const $head = listview.$result.find(".list-row-head .level-left").first();
+		// Actions is always the last column, whichever columns are shown (Columns ▾): an existing
+		// header cell / row cell is moved back to the end of its row on every refresh
+		const $head = listview.$result.find(".list-row-head .level-left:not(.checkbox-actions)").first();
 		if ($head.length && !$head.find(".alt-emp-actions-head").length) {
 			$head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
 		}
+		const head_cell = $head.children(".alt-emp-actions-head")[0];
+		if (head_cell && head_cell !== $head[0].lastElementChild) $head[0].appendChild(head_cell);
 		const $h = listview.$result.find(".alt-emp-actions-head").first();
 		if ($h.length && !$h.find(".alt-emp-resize").length) {
 			$h.append('<span class="alt-emp-resize"></span>');
@@ -81,7 +85,12 @@
 		// one popup menu per row
 		listview.$result.find(".list-row").not(".list-row-head").each(function () {
 			const $row = $(this);
-			if ($row.find(".alt-emp-actions").length) return;
+			const $own = $row.find(".alt-emp-actions");
+			if ($own.length) {
+				const left = $own[0].parentElement;
+				if (left && $own[0] !== left.lastElementChild) left.appendChild($own[0]);
+				return;
+			}
 			const name = $row.find(".list-row-checkbox").data("name");
 			if (!name) return;
 
@@ -339,6 +348,18 @@
 	};
 	const shown = (col) => col.fixed || (prefs()[col.key] ?? !col.off);
 
+	// Each page load starts with Uniform Status & Kit unticked and Created On ticked, whatever
+	// was chosen last time; a choice in Columns ▾ holds until the page is reloaded.
+	// The other columns keep their saved choice.
+	try {
+		const p = prefs();
+		p.alt_uniform_status = false;
+		p.creation = true;
+		localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+	} catch (e) {
+		/* storage unavailable: COLUMNS' defaults apply */
+	}
+
 	// Columns: Employee (the Subject column, on the name) and the visible ones above
 	const ListView = frappe.views && frappe.views.ListView;
 	if (ListView && !ListView.prototype.__alt_employee_columns) {
@@ -384,6 +405,23 @@
 				/* keep the cell as drawn */
 			}
 			return div;
+		};
+		// Each time the list view opens: the Active card selected and newest first (Created On),
+		// whatever filter / sort was saved last. The other saved filters (department, branch, ...)
+		// stay; a link that opens the list with its own filters (route options) still wins.
+		const setup_defaults = ListView.prototype.setup_defaults;
+		ListView.prototype.setup_defaults = function (...args) {
+			const ret = setup_defaults.apply(this, args);
+			if (this.doctype !== DT || (this.view_name && this.view_name !== "List")) return ret;
+			return Promise.resolve(ret).then((value) => {
+				this.filters = [
+					...(this.filters || []).filter((f) => f[1] !== "status"),
+					[DT, "status", "=", "Active"],
+				];
+				this.sort_by = "creation";
+				this.sort_order = "desc";
+				return value;
+			});
 		};
 		ListView.prototype.__alt_employee_columns = true;
 	}
