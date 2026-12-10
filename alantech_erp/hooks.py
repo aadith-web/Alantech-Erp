@@ -1016,6 +1016,9 @@ after_migrate = [
     "alantech_erp.setup.loan_accounts.execute",
     # Loan Product: Product Code generated (LP-0001 ...), read-only on the form
     "alantech_erp.setup.loan_product_code.execute",
+    # HR & Payroll / Sales & CRM sidebars: each section's dashboard, home cards open the new
+    # sidebars (ClickUp 14yr2e597br)
+    "alantech_erp.setup.business_modules.execute",
         "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
