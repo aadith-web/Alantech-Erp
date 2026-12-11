@@ -980,10 +980,25 @@ const alt_employee_banner = {
 		frm.set_intro(intro, intro ? "orange" : undefined);
 	},
 
+	// frm._alt_readiness_pending: the intro is about to change (payroll rules loading, or a field
+	// change waiting for the debounce). globalTabDesign.js (alantech_branding) keeps the readiness
+	// ring on its last correct number meanwhile, and redraws on the set_intro that follows.
+	settle(frm) {
+		frm._alt_readiness_pending = false;
+		frm._alt_banner_intro = null; // set_intro even when unchanged: the ring redraws on it
+		this.render(frm);
+	},
+
 	refresh(frm) {
 		frm._alt_banner_intro = null; // set_intro("") elsewhere on refresh: always draw again
-		this.render(frm);
-		if (!this.rules && !frm.is_new()) this.load_rules().then(() => this.render(frm));
+		if (!this.rules && !frm.is_new()) {
+			frm._alt_readiness_pending = true;
+			this.render(frm);
+			this.load_rules().then(() => this.settle(frm));
+		} else {
+			frm._alt_readiness_pending = false;
+			this.render(frm);
+		}
 	},
 
 	// any field of the open employee: one update once the typing settles
@@ -992,11 +1007,14 @@ const alt_employee_banner = {
 		this.installed = true;
 		const update = frappe.utils.debounce(() => {
 			const frm = window.cur_frm;
-			if (frm && frm.doctype === "Employee") this.render(frm);
+			if (frm && frm.doctype === "Employee") this.settle(frm);
 		}, 150);
 		frappe.model.on("Employee", "*", (fieldname, value, doc) => {
 			const frm = window.cur_frm;
-			if (frm && frm.doctype === doc.doctype && frm.docname === doc.name) update();
+			if (frm && frm.doctype === doc.doctype && frm.docname === doc.name) {
+				frm._alt_readiness_pending = true;
+				update();
+			}
 		});
 	},
 };
