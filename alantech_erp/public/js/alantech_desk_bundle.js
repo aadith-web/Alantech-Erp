@@ -1656,6 +1656,9 @@ $(document).on("app_ready", () => {
 	const teardown = () => {
 		document.body.classList.remove(OPEN);
 		document.querySelectorAll(".alt-drawer").forEach((p) => p.classList.remove("alt-drawer"));
+		// After Save the same form page stays as the full page: drop the drawer's Close button, which
+		// would otherwise stay in its toolbar and do nothing (close() only acts on an open drawer).
+		document.querySelectorAll(".alt-drawer-close").forEach((b) => b.remove());
 		if (behind) {
 			behind.classList.remove("alt-drawer-behind");
 			behind.style.removeProperty("top");
