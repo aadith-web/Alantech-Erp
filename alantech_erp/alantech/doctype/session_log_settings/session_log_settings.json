@@ -13,7 +13,8 @@
     "auto_submit_attendance",
     "auto_submit_overtime",
     "lock_after_processing",
-    "auto_create_missing_checkout"
+    "auto_create_missing_checkout",
+    "mark_absent_without_checkin"
   ],
   "fields": [
     {
@@ -76,13 +77,20 @@
       "fieldname": "auto_create_missing_checkout",
       "fieldtype": "Check",
       "label": "Auto Checkout"
+    },
+    {
+      "default": "1",
+      "description": "Every day: an employee with a shift and no check-in on a working day (not a holiday / weekly off, no approved leave, no attendance yet) gets a Session Log and an Absent Attendance.",
+      "fieldname": "mark_absent_without_checkin",
+      "fieldtype": "Check",
+      "label": "Mark Absent Without Check-in"
     }
   ],
   "grid_page_length": 50,
   "index_web_pages_for_search": 1,
   "issingle": 1,
   "links": [],
-  "modified": "2026-11-18 13:00:00.000000",
+  "modified": "2026-12-10 23:45:00.000000",
   "modified_by": "Administrator",
   "module": "AlanTech",
   "name": "Session Log Settings",

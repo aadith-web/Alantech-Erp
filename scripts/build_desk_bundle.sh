@@ -24,6 +24,12 @@ FILES=(
   name_field_edit.js
   required_banner.js
   salutation_first_name.js
+  ess_my_profile.js
+  ess_own_records.js
+  ess_appraisal.js
+  ess_announcements.js
+  ess_attendance.js
+  sidebar_header_menu.js
 )
 OUT=alantech_desk_bundle.js
 {

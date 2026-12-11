@@ -1,0 +1,5497 @@
+{
+ "_source": "alantech_designation_permissions.xlsx (ClickUp 14yr2e59435): DocType Matrix + Designation Summary",
+ "designations": {
+  "Accountant": {
+   "doctypes": {},
+   "reports": [],
+   "workspaces": []
+  },
+  "Accounts Executive": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Ledger Entry": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Journal Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Payment Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Purchase Invoice": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Invoice": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Supplier": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Commission Statement"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Accounts Head": {
+   "doctypes": {
+    "Account": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Accounting Period": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Attendance": [
+     "read"
+    ],
+    "Budget": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Commission Ledger Entry": [
+     "read"
+    ],
+    "Commission Payout": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Commission Plan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Cost Center": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Journal Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Application": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Rule": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Payment Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Purchase Invoice": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Invoice": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Performance Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Supplier": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Commission Statement",
+    "Loan Eligibility"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Aftersales Coordinator": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Plan": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Maintenance Schedule": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Maintenance Visit": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Proposal Settings": [
+     "read"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Forecast": [
+     "read"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Technical Offer": [
+     "read"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Associate": {
+   "doctypes": {},
+   "reports": [],
+   "workspaces": []
+  },
+  "Audit Executive": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "GL Entry": [
+     "read"
+    ],
+    "General Ledger": [
+     "read"
+    ],
+    "Journal Entry": [
+     "read"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Trial Balance": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Automation Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Design Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Plant Assembly": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Design Head": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Item Group": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Item Price": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Plant Assembly": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Electrical Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Electrical Head": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Electrician": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Fabricator": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Finance Manager": {
+   "doctypes": {
+    "Account": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Accounting Period": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Attendance": [
+     "read"
+    ],
+    "Budget": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Commission Ledger Entry": [
+     "read"
+    ],
+    "Commission Payout": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Commission Plan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Cost Center": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "GL Entry": [
+     "read"
+    ],
+    "General Ledger": [
+     "read"
+    ],
+    "Journal Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Payment Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Purchase Invoice": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Purchase Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Request for Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Invoice": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Performance Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Supplier": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Supplier Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Trial Balance": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Commission Statement"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Fitter": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "HR Executive": {
+   "doctypes": {
+    "Asset Salary Deduction": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Attendance": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Company Policy": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Disciplinary Letter Template": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Document Type Master": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Asset Handover": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Notice Period": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Job Opening": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Leave Allocation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Application": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Rule": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Overtime Log": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Policy Category": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Salary Structure": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Session Log": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Session Log Settings": [
+     "read",
+     "write"
+    ],
+    "Sub Band": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Uniform Deduction": [
+     "read",
+     "write"
+    ],
+    "Uniform Issue Settings": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Document Expiry",
+    "Employee Asset Holdings",
+    "Employee Uniform Issue Register",
+    "Loan Eligibility"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "HR Manager": {
+   "doctypes": {
+    "Asset Salary Deduction": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Attendance": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Company Policy": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Disciplinary Letter Template": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Document Type Master": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Asset Handover": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Notice Period": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Job Opening": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Leave Allocation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Application": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Rule": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Overtime Log": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Policy Category": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Salary Structure": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Session Log": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Session Log Settings": [
+     "read",
+     "write"
+    ],
+    "Sub Band": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Uniform Deduction": [
+     "read",
+     "write"
+    ],
+    "Uniform Issue Settings": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Document Expiry",
+    "Employee Asset Holdings",
+    "Employee Uniform Issue Register",
+    "Loan Eligibility"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Helper": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Internal Auditor": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "GL Entry": [
+     "read"
+    ],
+    "General Ledger": [
+     "read"
+    ],
+    "Journal Entry": [
+     "read"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Trial Balance": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Jr. Process Design Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Jr. Process Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Jr. Quality Controller": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Purchase Receipt": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Warehouse": [
+     "read"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Jr. Service Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Maintenance Schedule": [
+     "read"
+    ],
+    "Maintenance Visit": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Logistics Executive": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Purchase Receipt": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Shipment": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Warehouse": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Machinist": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Manager": {
+   "doctypes": {},
+   "reports": [],
+   "workspaces": []
+  },
+  "Managing Director": {
+   "doctypes": {
+    "Account": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Accounting Period": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Asset Salary Deduction": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Attendance": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Budget": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Commission Ledger Entry": [
+     "read"
+    ],
+    "Commission Payout": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Commission Plan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Company Policy": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Cost Center": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Disciplinary Letter Log": [
+     "read",
+     "delete"
+    ],
+    "Disciplinary Letter Template": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Document Type Master": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Asset Handover": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Notice Period": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Estimation": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "GL Entry": [
+     "read"
+    ],
+    "General Ledger": [
+     "read"
+    ],
+    "Item": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Job Opening": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Journal Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Allocation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Application": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Loan Rule": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Operation": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Overtime Log": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Overtime Settings": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Payment Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Plant Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Policy Category": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Price List": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Project Template": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Proposal Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Purchase Invoice": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Purchase Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Quality Goal": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Quality Inspection": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Quality Procedure": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Request for Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Salary Structure": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Sales Forecast": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Sales Invoice": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Performance Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Person": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Session Log": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Session Log Settings": [
+     "read",
+     "write"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Stock Reconciliation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sub Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Sub Band": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Supplier": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Supplier Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Technical Offer": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Territory": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Trial Balance": [
+     "read"
+    ],
+    "Uniform Deduction": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Uniform Issue Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Warehouse": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Work Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Workstation": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Document Expiry",
+    "Employee Asset Holdings",
+    "Employee Uniform Issue Register",
+    "Loan Eligibility",
+    "Sales Activity Summary",
+    "Sales Forecast",
+    "Sales Forecast Accuracy"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Marketing Executive": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Plan": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read"
+    ],
+    "Proposal Settings": [
+     "read"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Forecast": [
+     "read"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read"
+    ],
+    "Technical Offer": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Marketing Manager": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Ledger Entry": [
+     "read"
+    ],
+    "Commission Payout": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Commission Plan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Price List": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Proposal Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Sales Forecast": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Performance Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Person": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Technical Offer": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Territory": [
+     "read",
+     "write",
+     "create"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast",
+    "Sales Forecast Accuracy"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Operations Manager": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Item": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Item Group": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Item Price": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Maintenance Schedule": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Maintenance Visit": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Material Request": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Operation": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Project Template": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Purchase Order": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Purchase Receipt": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Quality Goal": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Quality Inspection": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Quality Procedure": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Stock Reconciliation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Supplier": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Warehouse": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Work Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Workstation": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Process Design Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Process Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Production Manager": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Operation": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Purchase Receipt": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Warehouse": [
+     "read"
+    ],
+    "Work Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Workstation": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Production Supervisor": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Purchase Receipt": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Warehouse": [
+     "read"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Proposal Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Plan": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Proposal Settings": [
+     "read"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Forecast": [
+     "read"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Technical Offer": [
+     "read",
+     "write",
+     "create",
+     "submit",
+     "amend"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Purchase Executive": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Material Request": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Purchase Order": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Purchase Receipt": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Supplier": [
+     "read"
+    ],
+    "Warehouse": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Purchase Manager": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Item Price": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Material Request": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Purchase Invoice": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Purchase Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Purchase Receipt": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Request for Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Supplier": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Supplier Group": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Supplier Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Warehouse": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Quality Controller": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Purchase Receipt": [
+     "read"
+    ],
+    "Quality Goal": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Quality Inspection": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Quality Procedure": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Warehouse": [
+     "read"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "RO Operator": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Sales Co-ordinator": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Plan": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read"
+    ],
+    "Proposal Settings": [
+     "read"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Forecast": [
+     "read"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read"
+    ],
+    "Technical Offer": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Sales Director": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Ledger Entry": [
+     "read"
+    ],
+    "Commission Payout": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Commission Plan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Customer Group": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Item Price": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Price List": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Pricing Rule": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Proposal Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Sales Forecast": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Performance Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Person": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Technical Offer": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Territory": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast",
+    "Sales Forecast Accuracy"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Sales Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Plan": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read"
+    ],
+    "Proposal Settings": [
+     "read"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Forecast": [
+     "read"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read"
+    ],
+    "Technical Offer": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Sales Manager": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Commission Ledger Entry": [
+     "read"
+    ],
+    "Commission Payout": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Commission Plan": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Customer": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Estimation": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Lead": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Opportunity": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Plant Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Price List": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Proposal Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Quotation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Sales Activity": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Sales Forecast": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Sales Order": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Sales Performance Settings": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Sales Person": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Sub Assembly": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ],
+    "Technical Offer": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Territory": [
+     "read",
+     "write",
+     "create"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Campaign ROI",
+    "Commission Statement",
+    "Sales Activity Summary",
+    "Sales Forecast",
+    "Sales Forecast Accuracy"
+   ],
+   "workspaces": [
+    "Sales Performance",
+    "Company Policies"
+   ]
+  },
+  "Service Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Maintenance Schedule": [
+     "read"
+    ],
+    "Maintenance Visit": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Sr. Automation Engineer": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "BOM": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Job Card": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Project": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Task": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Timesheet": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Work Order": [
+     "read",
+     "write"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Store Assistant": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Purchase Receipt": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Warehouse": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Store Keeper": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Delivery Note": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Employee Uniform Issue": [
+     "read",
+     "write",
+     "create",
+     "delete",
+     "submit",
+     "amend"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Item": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Purchase Receipt": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ],
+    "Stock Entry": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Stock Reconciliation": [
+     "read",
+     "write",
+     "create",
+     "submit"
+    ],
+    "Warehouse": [
+     "read",
+     "write",
+     "create",
+     "delete"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review",
+    "Employee Uniform Issue Register"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Turner": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  },
+  "Welder": {
+   "doctypes": {
+    "Attendance": [
+     "read"
+    ],
+    "Company Policy": [
+     "read"
+    ],
+    "Disciplinary Case": [
+     "read",
+     "write"
+    ],
+    "Disciplinary Letter Log": [
+     "read"
+    ],
+    "Document": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Document Type Master": [
+     "read"
+    ],
+    "Employee Checkin": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Employee Location": [
+     "read"
+    ],
+    "Employee Notice Period": [
+     "read"
+    ],
+    "Expense Claim": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Leave Application": [
+     "read",
+     "write",
+     "create"
+    ],
+    "Loan Rule": [
+     "read"
+    ],
+    "Salary Slip": [
+     "read"
+    ],
+    "Session Log": [
+     "read"
+    ]
+   },
+   "reports": [
+    "Attendance Log Review"
+   ],
+   "workspaces": [
+    "Company Policies"
+   ]
+  }
+ },
+ "doctype_source": {
+  "Account": "ERPNext (indicative)",
+  "Accounting Period": "ERPNext (indicative)",
+  "Asset Salary Deduction": "Alantech",
+  "Attendance": "ERPNext (indicative)",
+  "BOM": "ERPNext (indicative)",
+  "Budget": "ERPNext (indicative)",
+  "Commission Ledger Entry": "Alantech",
+  "Commission Payout": "Alantech",
+  "Commission Plan": "Alantech",
+  "Company Policy": "Alantech",
+  "Cost Center": "ERPNext (indicative)",
+  "Customer": "ERPNext (indicative)",
+  "Customer Group": "ERPNext (indicative)",
+  "Delivery Note": "ERPNext (indicative)",
+  "Disciplinary Case": "Alantech",
+  "Disciplinary Letter Log": "Alantech",
+  "Disciplinary Letter Template": "Alantech",
+  "Document": "Alantech",
+  "Document Type Master": "Alantech",
+  "Employee": "ERPNext (indicative)",
+  "Employee Asset Handover": "Alantech",
+  "Employee Checkin": "ERPNext (indicative)",
+  "Employee Location": "Alantech",
+  "Employee Notice Period": "Alantech",
+  "Employee Uniform Issue": "Alantech",
+  "Estimation": "Alantech",
+  "Expense Claim": "ERPNext (indicative)",
+  "GL Entry": "ERPNext (indicative)",
+  "General Ledger": "ERPNext (indicative)",
+  "Issue": "ERPNext (indicative)",
+  "Item": "ERPNext (indicative)",
+  "Item Group": "ERPNext (indicative)",
+  "Item Price": "ERPNext (indicative)",
+  "Job Card": "ERPNext (indicative)",
+  "Job Opening": "ERPNext (indicative)",
+  "Journal Entry": "ERPNext (indicative)",
+  "Lead": "ERPNext (indicative)",
+  "Leave Allocation": "ERPNext (indicative)",
+  "Leave Application": "ERPNext (indicative)",
+  "Loan": "ERPNext (indicative)",
+  "Loan Application": "ERPNext (indicative)",
+  "Loan Rule": "Alantech",
+  "Maintenance Schedule": "ERPNext (indicative)",
+  "Maintenance Visit": "ERPNext (indicative)",
+  "Material Request": "ERPNext (indicative)",
+  "Operation": "ERPNext (indicative)",
+  "Opportunity": "ERPNext (indicative)",
+  "Overtime Log": "Alantech",
+  "Overtime Settings": "Alantech",
+  "Payment Entry": "ERPNext (indicative)",
+  "Plant Assembly": "Alantech",
+  "Policy Category": "Alantech",
+  "Price List": "ERPNext (indicative)",
+  "Pricing Rule": "ERPNext (indicative)",
+  "Project": "ERPNext (indicative)",
+  "Project Template": "ERPNext (indicative)",
+  "Proposal Settings": "Alantech",
+  "Purchase Invoice": "ERPNext (indicative)",
+  "Purchase Order": "ERPNext (indicative)",
+  "Purchase Receipt": "ERPNext (indicative)",
+  "Quality Goal": "ERPNext (indicative)",
+  "Quality Inspection": "ERPNext (indicative)",
+  "Quality Procedure": "ERPNext (indicative)",
+  "Quotation": "ERPNext (indicative)",
+  "Request for Quotation": "ERPNext (indicative)",
+  "Salary Slip": "ERPNext (indicative)",
+  "Salary Structure": "ERPNext (indicative)",
+  "Sales Activity": "Alantech",
+  "Sales Forecast": "Alantech",
+  "Sales Invoice": "ERPNext (indicative)",
+  "Sales Order": "ERPNext (indicative)",
+  "Sales Performance Settings": "Alantech",
+  "Sales Person": "ERPNext (indicative)",
+  "Session Log": "Alantech",
+  "Session Log Settings": "Alantech",
+  "Shipment": "ERPNext (indicative)",
+  "Stock Entry": "ERPNext (indicative)",
+  "Stock Reconciliation": "ERPNext (indicative)",
+  "Sub Assembly": "Alantech",
+  "Sub Band": "Alantech",
+  "Supplier": "ERPNext (indicative)",
+  "Supplier Group": "ERPNext (indicative)",
+  "Supplier Quotation": "ERPNext (indicative)",
+  "Task": "ERPNext (indicative)",
+  "Technical Offer": "Alantech",
+  "Territory": "ERPNext (indicative)",
+  "Timesheet": "ERPNext (indicative)",
+  "Trial Balance": "ERPNext (indicative)",
+  "Uniform Deduction": "Alantech",
+  "Uniform Issue Settings": "Alantech",
+  "Warehouse": "ERPNext (indicative)",
+  "Work Order": "ERPNext (indicative)",
+  "Workstation": "ERPNext (indicative)"
+ }
+}

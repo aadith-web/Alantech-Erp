@@ -29,10 +29,19 @@ frappe.listview_settings["Document"] = {
 
 const ALT_DOC_BANNER_MAX = 5;
 
+// Employee Self Service portal: the signed-in user's own documents only (HR included), and the
+// links stay in the portal (alantech_erp/public/js/ess_own_records.js does the same for the rows)
+function alt_doc_in_portal() {
+	return window.location.pathname.startsWith("/desk/employee-self-service/");
+}
+
 function alt_doc_expiry_banner(listview) {
 	const $parent = listview.$frappe_list || listview.page.main;
+	const portal = alt_doc_in_portal();
+	const args = portal ? { employee: frappe.boot.alantech_employee || "__no_employee__" } : {};
+	const base = portal ? "/desk/employee-self-service/document/" : "/desk/document/";
 	frappe
-		.xcall("alantech_erp.alantech.doctype.document.document_expiry_warning.get_expiry_warnings")
+		.xcall("alantech_erp.alantech.doctype.document.document_expiry_warning.get_expiry_warnings", args)
 		.then((rows) => {
 			$parent.find(".alt-doc-expiry-banner").remove();
 			alt_doc_expiry_pills(listview, rows || []);
@@ -45,7 +54,7 @@ function alt_doc_expiry_banner(listview) {
 				soon ? __("{0} expiring soon", [soon]) : "",
 			].filter(Boolean).join(" · ");
 			const items = rows.slice(0, ALT_DOC_BANNER_MAX).map((r) =>
-				`<li><a href="/desk/document/${encodeURIComponent(r.name)}" class="${r.status === "expired" ? "text-danger" : ""}">
+				`<li><a href="${base}${encodeURIComponent(r.name)}" class="${r.status === "expired" ? "text-danger" : ""}">
 					${esc(r.message)}</a> <span class="text-muted">(${esc(r.name)})</span></li>`).join("");
 			const more = rows.length > ALT_DOC_BANNER_MAX
 				? `<div class="text-muted small">${__("and {0} more", [rows.length - ALT_DOC_BANNER_MAX])}</div>` : "";

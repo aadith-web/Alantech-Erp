@@ -63,6 +63,12 @@ app_include_css = [
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   form_drawer (new records open in a right-side drawer), drawer_table_cards, grid_row_views (row
 #   details view + row editor for child tables), name_field_edit (rename via the name field)
+#   ... ess_my_profile (Employee Self Service > My Profile opens the user's own Employee)
+#   ess_own_records (Employee Self Service lists show the signed-in user's own records only)
+#   ess_appraisal (ESS Appraisal: no Add, no edit, Submit Self Appraisal dialog)
+#   ess_announcements (ESS Note shown as Announcements; no Add for Note and Training Event)
+#   ess_attendance (ESS Attendance: no Add / Mark Attendance, Check In / Check Out button)
+#   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]
@@ -763,6 +769,8 @@ scheduler_events = {
     "daily": [
         "alantech_erp.alantech.doctype.document.document.send_expiry_alerts",
         "alantech_erp.alantech.doctype.session_log.builder.build_yesterday_logs",  # "Daily Scheduler"
+        # no check-in on a working day -> Session Log -> Absent attendance (session_log/absent.py)
+        "alantech_erp.alantech.doctype.session_log.absent.mark_absent_without_checkin",
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
         # Employee Uniform Status: Issued -> Due for Reissue
         "alantech_erp.setup.employee_uniform_status.mark_due_for_reissue",
@@ -1021,6 +1029,10 @@ after_migrate = [
     # HR & Payroll / Sales & CRM sidebars: each section's dashboard, home cards open the new
     # sidebars (ClickUp 14yr2e597br)
     "alantech_erp.setup.business_modules.execute",
+    "alantech_erp.setup.employee_self_service.execute",
+    # Roles / role profiles / DocType rights by designation (ClickUp 14yr2e5942j, 14yr2e59435);
+    # after every other permission set-up above, which it overrides on the matrix DocTypes
+    "alantech_erp.setup.designation_roles.execute",
         "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
@@ -1036,3 +1048,10 @@ standard_queries = {
     "Employee Level": "alantech_erp.setup.employee_grade.level_band_query",
     "Employee Band": "alantech_erp.setup.employee_grade.level_band_query",
 }
+
+# Employee Self Service: the signed-in user's Employee for the ESS cards and My Profile page
+extend_bootinfo = ["alantech_erp.employee_self_service.boot.extend_bootinfo"]
+
+# /desk home (alantech_branding): the HR & Payroll card opens the HR Manager Dashboard for
+# HR Managers and HR Users (hr_and_payroll/home.py)
+alantech_home_links = ["alantech_erp.hr_and_payroll.home.home_links"]

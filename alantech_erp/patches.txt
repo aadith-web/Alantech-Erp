@@ -47,3 +47,4 @@ alantech_erp.patches.v16.disciplinary_case_clear_and_close
 alantech_erp.patches.v16.remove_employee_hub_page
 alantech_erp.patches.v16.date_format_dd_mm_yyyy
 alantech_erp.patches.v16.passport_on_employee_documents
+alantech_erp.patches.v16.session_log_mark_absent_default
