@@ -173,6 +173,78 @@
  {
   "docstatus": 0,
   "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:44.750986",
+  "name": "Submitted",
+  "style": "Warning",
+  "workflow_state_name": "Submitted"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.702973",
+  "name": "Self Appraisal",
+  "style": "",
+  "workflow_state_name": "Self Appraisal"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.704825",
+  "name": "Manager Review",
+  "style": "Warning",
+  "workflow_state_name": "Manager Review"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.706610",
+  "name": "HR Review",
+  "style": "Primary",
+  "workflow_state_name": "HR Review"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.708373",
+  "name": "Finalised",
+  "style": "Success",
+  "workflow_state_name": "Finalised"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:45.930770",
+  "name": "HR Approval",
+  "style": "Warning",
+  "workflow_state_name": "HR Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:46.138230",
+  "name": "Pending Approval",
+  "style": "Warning",
+  "workflow_state_name": "Pending Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-08 14:44:46.585065",
+  "name": "Awarded",
+  "style": "Success",
+  "workflow_state_name": "Awarded"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
   "icon": "",
   "modified": "2025-06-27 14:55:16.695882",
   "name": "Initiated",
@@ -264,72 +336,27 @@
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": null,
-  "modified": "2026-12-08 14:44:44.750986",
-  "name": "Submitted",
+  "modified": "2026-12-11 12:26:44.890117",
+  "name": "Pending Managing Director Approval",
   "style": "Warning",
-  "workflow_state_name": "Submitted"
+  "workflow_state_name": "Pending Managing Director Approval"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": null,
-  "modified": "2026-12-08 14:44:45.702973",
-  "name": "Self Appraisal",
-  "style": "",
-  "workflow_state_name": "Self Appraisal"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-08 14:44:45.704825",
-  "name": "Manager Review",
+  "modified": "2026-12-11 12:26:44.961698",
+  "name": "Pending Finance Approval",
   "style": "Warning",
-  "workflow_state_name": "Manager Review"
+  "workflow_state_name": "Pending Finance Approval"
  },
  {
   "docstatus": 0,
   "doctype": "Workflow State",
   "icon": null,
-  "modified": "2026-12-08 14:44:45.706610",
-  "name": "HR Review",
-  "style": "Primary",
-  "workflow_state_name": "HR Review"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-08 14:44:45.708373",
-  "name": "Finalised",
-  "style": "Success",
-  "workflow_state_name": "Finalised"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-08 14:44:45.930770",
-  "name": "HR Approval",
+  "modified": "2026-12-11 12:26:47.275395",
+  "name": "Pending Operations Approval",
   "style": "Warning",
-  "workflow_state_name": "HR Approval"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-08 14:44:46.138230",
-  "name": "Pending Approval",
-  "style": "Warning",
-  "workflow_state_name": "Pending Approval"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-08 14:44:46.585065",
-  "name": "Awarded",
-  "style": "Success",
-  "workflow_state_name": "Awarded"
+  "workflow_state_name": "Pending Operations Approval"
  }
 ]

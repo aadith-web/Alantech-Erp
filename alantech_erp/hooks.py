@@ -386,7 +386,12 @@ fixtures = [
     "Notification List Subject Format",
     "Customer - Hide Create Options",
     ]]]},
+      {"dt": "Shift Type", "filters": [["name", "in", [
+        "General Shift",
+        "12 Hour Shift",
+    ]]]},
     {"dt": "Document Type Master"}
+    
 ]
 
 doc_events = {
