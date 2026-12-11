@@ -337,16 +337,18 @@ def send_email(email, subject, message, doc):
 def notify_hr_managers(doc, updated=False):
 	"""Bell + email to the HR Managers. `updated`: the employee changed a document that was already
 	waiting for approval (ClickUp 14yr2e57yr0), so the HR Manager reviews the latest version."""
+	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+		render_notification,
+	)
+
 	recipients = [u for u in get_hr_managers() if u != frappe.session.user]
-	if updated:
-		subject = _("{0} updated, needs approval: {1} for {2}").format(doc.name, doc.document_type, doc.reference_title)
-		message = _("{0} updated the {1} document for {2} that is waiting for approval. Please review the latest "
-			"version and approve or reject it.").format(get_fullname(frappe.session.user), doc.document_type,
-			doc.reference_title)
-	else:
-		subject = _("{0} needs approval: {1} for {2}").format(doc.name, doc.document_type, doc.reference_title)
-		message = _("{0} uploaded or changed a {1} document for {2}. Please review and approve or reject it.").format(
-			get_fullname(frappe.session.user), doc.document_type, doc.reference_title)
+	key = "document_updated_needs_approval" if updated else "document_needs_approval"
+	subject, message = render_notification(key, {
+		"doc_name": doc.name,
+		"document_type": doc.document_type,
+		"reference": doc.reference_title,
+		"uploader": get_fullname(frappe.session.user),
+	})
 	# an HR Manager who has not opened the earlier request yet is not told again
 	send_notification(recipients, subject, message, doc, skip_unread_duplicates=True)
 
@@ -356,14 +358,19 @@ def notify_employee(doc, outcome):
 	recipient = doc.get_linked_user() or doc.submitted_by
 	if not recipient or recipient == frappe.session.user:
 		return
+	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+		render_notification,
+	)
+
+	context = {
+		"document_type": doc.document_type,
+		"approver": get_fullname(frappe.session.user),
+		"doc_name": doc.name,
+	}
 	if outcome == APPROVED:
-		subject = _("Your {0} document has been approved").format(doc.document_type)
-		message = _("{0} approved your {1} document ({2}).").format(
-			get_fullname(frappe.session.user), doc.document_type, doc.name)
+		subject, message = render_notification("document_approved", context)
 	else:
-		subject = _("Your {0} document has been rejected").format(doc.document_type)
-		message = _("{0} rejected your {1} document ({2}). Reason: {3}. Please correct it and save to resubmit.").format(
-			get_fullname(frappe.session.user), doc.document_type, doc.name, doc.rejection_reason)
+		subject, message = render_notification("document_rejected", {**context, "reason": doc.rejection_reason})
 	send_notification([recipient], subject, message, doc)
 
 
@@ -487,22 +494,23 @@ def alert_if_expiring(doc):
 def send_expiry_alert(doc, days_left, hr_managers):
 	"""HR reads "Driving License for Simna Jose expires today"; Simna Jose herself reads "Your
 	Driving License expires today" (no own name), also when she is an HR Manager."""
+	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+		render_notification,
+	)
+
 	expiry_on = frappe.utils.formatdate(doc.expiry_date)
 	number = doc.card_number or doc.name
 	employee_user = doc.get_linked_user()
 
 	if days_left <= 0:
-		subject = _("{0} for {1} expires today").format(doc.document_type, doc.reference_title)
-		own_subject = _("Your {0} expires today").format(doc.document_type)
+		expiry_text = _("expires today")
 	elif days_left == 1:
-		subject = _("{0} for {1} expires tomorrow").format(doc.document_type, doc.reference_title)
-		own_subject = _("Your {0} expires tomorrow").format(doc.document_type)
+		expiry_text = _("expires tomorrow")
 	else:
-		subject = _("{0} for {1} expires in {2} days").format(doc.document_type, doc.reference_title, days_left)
-		own_subject = _("Your {0} expires in {1} days").format(doc.document_type, days_left)
-	message = _("{0} ({1}) for {2} expires on {3}.").format(doc.document_type, number, doc.reference_title, expiry_on)
-	own_message = _("Your {0} ({1}) expires on {2}. Please renew it and upload the new document.").format(
-		doc.document_type, number, expiry_on)
+		expiry_text = _("expires in {0} days").format(days_left)
+	context = {"document_type": doc.document_type, "number": number, "expiry_on": expiry_on, "expiry_text": expiry_text}
+	subject, message = render_notification("document_expiry_hr", {**context, "reference": doc.reference_title})
+	own_subject, own_message = render_notification("document_expiry_employee", context)
 
 	send_notification([u for u in hr_managers if u != employee_user], subject, message, doc)
 	if employee_user:

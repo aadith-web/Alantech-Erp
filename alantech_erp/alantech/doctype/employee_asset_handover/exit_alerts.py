@@ -18,6 +18,7 @@ from frappe.utils import add_days, cstr, formatdate, get_link_to_form, getdate, 
 
 from alantech_erp.alantech.doctype.document.document import get_hr_managers, send_notification
 from alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover import get_assets_held
+from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import render_notification
 
 EXIT_FIELDS = ("resignation_letter_date", "relieving_date")
 REMIND_DAYS_BEFORE = 7
@@ -62,14 +63,13 @@ def alert_assets_not_returned(employee, show_message=False):
 	else:
 		when = _("has resigned")
 
-	subject = _("Assets not returned: {0} {1} and still holds {2} asset(s)").format(who, when, len(assets))
 	lines = "<br>".join(
 		f"&bull; {get_link_to_form('Asset', a.asset)} &ndash; {frappe.utils.escape_html(a.asset_name or '')}"
 		+ (f" &times; {a.qty}" if (a.get("qty") or 1) > 1 else "")  # grouped asset (ClickUp 14yr2e58hbm)
 		for a in assets)
-	message = _("{0} {1}. These assets are still issued to the employee:").format(who, when) + "<br>" + lines \
-		+ "<br><br>" + _("Receive them with an Employee Asset Handover (Type: Receipt) before the Full and Final Statement.") \
-		+ " " + _("An asset that is not returned can be recovered from salary with an Asset Salary Deduction (Reason: Missing).")
+	subject, message = render_notification("asset_not_returned", {
+		"who": who, "when": when, "count": len(assets), "asset_lines": lines,
+	})
 
 	send_notification(get_hr_managers(), subject, message, employee)
 
