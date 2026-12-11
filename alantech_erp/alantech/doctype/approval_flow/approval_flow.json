@@ -1,0 +1,77 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:document_type",
+ "creation": "2026-12-10 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "document_type",
+  "enabled",
+  "submitter_role",
+  "description",
+  "steps"
+ ],
+ "fields": [
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Document Type",
+   "options": "DocType",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "submitter_role",
+   "fieldtype": "Link",
+   "label": "Submitted By (Role)",
+   "options": "Role",
+   "reqd": 1,
+   "description": "Role that submits the document for approval and resubmits it after a rejection"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description",
+   "description": "Band amounts are in company currency (base grand total). Band 'Up to' 0 means no upper limit."
+  },
+  {
+   "fieldname": "steps",
+   "fieldtype": "Table",
+   "label": "Approval Steps",
+   "options": "Approval Flow Step",
+   "reqd": 1
+  }
+ ],
+ "links": [],
+ "module": "AlanTech",
+ "name": "Approval Flow",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "document_type"
+}

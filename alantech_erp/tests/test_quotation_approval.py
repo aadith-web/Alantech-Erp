@@ -1,6 +1,8 @@
 # Copyright (c) 2026, JincyTricta and contributors
 # For license information, please see license.txt
-"""CRM-F07 Quotation Approval: approve with remarks, owner edits until Send to Client.
+"""CRM-F07 Quotation Approval by the Approval Flow bands: approve with remarks, owner edits until
+Send to Client. Band 1 (up to 1,00,000): Sales Manager. Band 2 (up to 10,00,000): + Accounts User.
+Band 3 (above 10,00,000): + Managing Director Approver.
 
 Run:
     bench --site <site> run-tests --module alantech_erp.tests.test_quotation_approval
@@ -17,7 +19,8 @@ try:  # v16
 except ImportError:  # v15
 	from frappe.tests.utils import FrappeTestCase as TestCase
 
-from alantech_erp.sales import APPROVED, LEVEL_2_LIMIT_FIELD, PENDING_LEVEL_2, REJECTED, SENT_TO_CLIENT
+from alantech_erp.sales import APPROVED, PENDING_FINANCE, PENDING_LEVEL_2, PENDING_MD, REJECTED, SENT_TO_CLIENT
+from alantech_erp.sales.approval_routing import set_picked_approver
 from alantech_erp.sales.quotation import set_approval_remarks, set_rejection_remarks
 
 
@@ -51,9 +54,9 @@ class TestQuotationApproval(TestCase):
 		cls.owner = _user("test-qa-owner@example.com", ["Sales User"])
 		cls.other = _user("test-qa-other@example.com", ["Sales User"])
 		cls.manager = _user("test-qa-manager@example.com", ["Sales User", "Sales Manager"])
-		cls.director = _user(
-			"test-qa-director@example.com", ["Sales User", "Sales Manager", "Quotation Level 2 Approver"]
-		)
+		cls.accounts = _user("test-qa-accounts@example.com", ["Accounts User"])
+		cls.acc_mgr = _user("test-qa-accmgr@example.com", ["Accounts Manager"])
+		cls.md = _user("test-qa-md@example.com", ["Managing Director Approver"])
 		cls.company = _first("Company")
 		cls.currency = frappe.get_cached_value("Company", cls.company, "default_currency")
 		hsn = _first("GST HSN Code") if frappe.db.exists("DocType", "GST HSN Code") else None
@@ -93,16 +96,8 @@ class TestQuotationApproval(TestCase):
 			)
 		frappe.db.commit()
 
-	def setUp(self):
-		frappe.set_user("Administrator")
-		# Level 1 only unless a test sets a limit
-		frappe.db.set_single_value("Selling Settings", LEVEL_2_LIMIT_FIELD, 0)
-
-	def tearDown(self):
-		frappe.set_user("Administrator")
-		frappe.db.set_single_value("Selling Settings", LEVEL_2_LIMIT_FIELD, 0)
-
 	def _quotation(self, rate=100):
+		"""A quotation by the owner, submitted for approval to the manager (Level 1 picked)."""
 		frappe.set_user(self.owner)
 		doc = frappe.get_doc(
 			{
@@ -114,18 +109,43 @@ class TestQuotationApproval(TestCase):
 				"conversion_rate": 1,
 				"transaction_date": nowdate(),
 				"valid_till": add_days(nowdate(), 30),
+				"alt_sales_manager": self.manager,
 				"items": [{"item_code": "TEST-QA-ITEM", "qty": 1, "rate": rate}],
 			}
 		)
 		doc.insert(ignore_permissions=True)
-		apply_workflow(doc, "Submit for Approval")
+		# reload first: the inserted object carries stale state into apply_workflow (the UI always loads it)
+		apply_workflow(frappe.get_doc("Quotation", doc.name), "Submit for Approval")
 		return frappe.get_doc("Quotation", doc.name)
+
+	def _pick(self, doc, user, by=None):
+		"""The approver picked in the popup before the Approve action (approval_routing.set_picked_approver)."""
+		frappe.set_user(by or self.manager)
+		set_picked_approver("Quotation", doc.name, "Approve", user)
 
 	def _approve(self, doc, user, remarks=None):
 		frappe.set_user(user)
 		set_approval_remarks(doc.name, remarks)
 		apply_workflow(frappe.get_doc("Quotation", doc.name), "Approve")
 		return frappe.get_doc("Quotation", doc.name)
+
+	def test_band_by_amount(self):
+		frappe.set_user(self.owner)
+		for rate, band, level in ((100000, 1, "Level 1"), (100001, 2, "Level 2"), (1000000, 2, "Level 2"), (1000001, 3, "Level 3")):
+			doc = frappe.get_doc(
+				{
+					"doctype": "Quotation",
+					"quotation_to": "Customer",
+					"party_name": self.customer,
+					"company": self.company,
+					"currency": self.currency,
+					"conversion_rate": 1,
+					"transaction_date": nowdate(),
+					"valid_till": add_days(nowdate(), 30),
+					"items": [{"item_code": "TEST-QA-ITEM", "qty": 1, "rate": rate}],
+				}
+			).insert(ignore_permissions=True)
+			self.assertEqual((doc.alt_approval_band, doc.alt_approval_level), (band, level), rate)
 
 	def test_approve_with_remarks_keeps_draft(self):
 		doc = self._approve(self._quotation(), self.manager, "Change validity to 15 days")
@@ -183,12 +203,37 @@ class TestQuotationApproval(TestCase):
 		self.assertEqual(doc.workflow_state, REJECTED)
 		self.assertFalse(doc.alt_level_1_remarks)
 
-	def test_level_2_remarks(self):
-		frappe.set_user("Administrator")
-		frappe.db.set_single_value("Selling Settings", LEVEL_2_LIMIT_FIELD, 50)
-		doc = self._approve(self._quotation(rate=100), self.manager, "L1 note")
+	def test_band_2_goes_to_accounts_manager(self):
+		doc = self._quotation(rate=200000)
+		self._pick(doc, self.acc_mgr)  # the popup on Approve picks the Level 2 approver
+		doc = self._approve(doc, self.manager, "L1 note")
 		self.assertEqual(doc.workflow_state, PENDING_LEVEL_2)
-		doc = self._approve(doc, self.director, "L2 note")
+		self.assertEqual(doc.alt_level_2_user, self.acc_mgr)
+		doc = self._approve(doc, self.acc_mgr, "L2 note")
 		self.assertEqual(doc.workflow_state, APPROVED)
 		self.assertEqual(doc.docstatus, 0)
-		self.assertEqual((doc.alt_level_1_remarks, doc.alt_level_2_remarks), ("L1 note", "L2 note"))
+		self.assertEqual(
+			(doc.alt_level_1_remarks, doc.alt_level_2_remarks, doc.alt_level_2_approver),
+			("L1 note", "L2 note", self.acc_mgr),
+		)
+
+	def test_band_3_goes_through_accounts_manager_to_managing_director(self):
+		doc = self._quotation(rate=1200000)
+		self._pick(doc, self.acc_mgr)  # the popup on Approve picks the Accounts Manager
+		doc = self._approve(doc, self.manager, "L1 note")
+		self.assertEqual(doc.workflow_state, PENDING_FINANCE)
+		self._pick(doc, self.md, by=self.acc_mgr)  # the Accounts Manager picks the Managing Director
+		doc = self._approve(doc, self.acc_mgr, "Accounts note")
+		self.assertEqual(doc.workflow_state, PENDING_MD)
+		doc = self._approve(doc, self.md, "L3 note")
+		self.assertEqual(doc.workflow_state, APPROVED)
+		self.assertEqual(
+			(doc.alt_level_2_approver, doc.alt_level_3_remarks, doc.alt_level_3_approver),
+			(self.acc_mgr, "L3 note", self.md),
+		)
+
+	def test_level_2_needs_the_level_role(self):
+		doc = self._quotation(rate=200000)
+		frappe.set_user(self.manager)
+		with self.assertRaises(frappe.ValidationError):
+			set_picked_approver("Quotation", doc.name, "Approve", self.manager)  # holds Sales Manager, not Accounts User

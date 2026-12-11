@@ -19,6 +19,7 @@ FILES=(
   employee_hub_fallback.js
   naming_series_hidden.js
   form_drawer.js
+  approval_picker.js
   drawer_table_cards.js
   grid_row_views.js
   name_field_edit.js
