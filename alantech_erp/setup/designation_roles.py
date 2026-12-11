@@ -80,13 +80,28 @@ WORKFLOW_ROWS = {
 # Matrix rows that are reports, not DocTypes
 REPORT_ROWS = {"General Ledger", "Trial Balance"}
 
-# Default roles nothing on the site depends on (no workflow, settings field or code in an installed
-# app names them). Disabling a role removes it from every user and profile.
+# Default roles the designations replace. Disabling a role removes it from every user and profile,
+# so a role still held by a user is skipped (and reported) instead. Runs in after_migrate, after the
+# apps' fixtures, so Lending's role fixtures (disabled = 0) cannot turn its loan roles back on.
 DISABLED_ROLES = [
+	# nothing on the site depends on these
 	"Academics User", "Delivery Manager", "Delivery User", "Fleet Manager", "Fulfillment User",
 	"Knowledge Base Contributor", "Knowledge Base Editor", "Payroll Manager", "Purchase Master Manager",
 	"Studio User", "Translator",
+	# ERPNext / Frappe defaults with no user: the designation roles carry their rights (ClickUp
+	# 14yr2e5942j). Kept enabled, because app code names them: Accounts Manager / Accounts User /
+	# Purchase User (sales/approval_routing.py steps and submitter, Loan Disbursement in
+	# setup/loan_permissions.py), Stock User / Stock Manager (setup/uniform_issue.py).
+	"Analytics", "Auditor", "Dashboard Manager", "Item Manager",
+	"Maintenance Manager", "Maintenance User", "Manufacturing Manager", "Manufacturing User",
+	"Newsletter Manager", "Projects Manager", "Projects User", "Quality Manager",
+	"Report Manager", "Sales Master Manager", "Support Team",
+	"Interviewer", "Inbox User", "Flow User", "Employee Self Service", "Customer", "Supplier",
+	# Lending's own roles: its Loan Application / Loan Lead workflows are inactive; Loan Manager stays
+	"Loan Appraiser", "Loan LOS User", "Loan Officer", "Loan Processor", "Loan Reporter", "Loan Underwriter",
 ]
+# Roles Frappe's test records leave behind; deleted when no user holds them
+TEST_ROLE_PREFIX = "_Test Role"
 
 # ERPNext's own default role profiles, replaced by the designation profiles
 DEFAULT_PROFILES = ["Accounts", "HR", "Inventory", "Manufacturing", "Purchase", "Sales"]
@@ -113,15 +128,88 @@ def ensure_roles(designations):
 		frappe.get_doc({"doctype": "Role", "role_name": name, "desk_access": 1}).insert(ignore_permissions=True)
 
 
+def _holders(role):
+	return frappe.get_all(
+		"Has Role",
+		filters={"role": role, "parenttype": "User", "parent": ["not in", ["Administrator", "Guest"]]},
+		pluck="parent",
+	)
+
+
 def disable_unused_roles():
-	keep = set(load_spec()) | PROTECTED_ROLES | PROCESS_ROLES
+	"""Disable DISABLED_ROLES (skipping any still held by a user) and delete leftover test roles."""
+	keep = set(load_spec()) | PROTECTED_ROLES | PROCESS_ROLES | AUTOMATIC_ROLES
+	held = []
 	for role in DISABLED_ROLES:
 		if role in keep or not frappe.db.exists("Role", role):
 			continue
 		doc = frappe.get_doc("Role", role)
-		if not doc.disabled:
-			doc.disabled = 1
-			doc.save(ignore_permissions=True)  # Role.validate removes it from users and profiles
+		if doc.disabled:
+			continue
+		users = _holders(role)
+		if users:
+			held.append(f"{role} ({len(users)})")
+			continue
+		doc.disabled = 1
+		doc.save(ignore_permissions=True)  # Role.disable_role deletes all its Has Role rows (users, reports, pages, profiles)
+	for role in frappe.get_all("Role", filters={"name": ["like", f"{TEST_ROLE_PREFIX}%"]}, pluck="name"):
+		if not _holders(role):
+			frappe.delete_doc("Role", role, ignore_permissions=True, force=True)
+	if held:
+		print("Designation roles: still held, not disabled:", ", ".join(held))
+	return held
+
+
+def _standard_role_rows(roles):
+	"""{(doctype, name): {role}} for the standard Reports, Pages and Workspaces whose app JSON lists
+	one of `roles` (disabling a role deletes every Has Role row it had)."""
+	import glob
+
+	rows = {}
+	for app in frappe.get_installed_apps():
+		base = frappe.get_app_path(app)
+		for kind in ("report", "page", "workspace"):
+			for path in glob.glob(os.path.join(base, "**", kind, "*", "*.json"), recursive=True):
+				try:
+					with open(path) as f:
+						doc = json.load(f)
+				except (OSError, ValueError):
+					continue
+				if not isinstance(doc, dict) or (doc.get("doctype") or "").lower() != kind:
+					continue
+				wanted = {r.get("role") for r in doc.get("roles") or []} & set(roles)
+				if wanted and frappe.db.exists(doc["doctype"], doc["name"]):
+					rows.setdefault((doc["doctype"], doc["name"]), set()).update(wanted)
+	return rows
+
+
+def _add_has_role(parenttype, parent, role):
+	if frappe.db.exists("Has Role", {"parenttype": parenttype, "parent": parent, "role": role}):
+		return False
+	frappe.get_doc({
+		"doctype": "Has Role", "parent": parent, "parenttype": parenttype, "parentfield": "roles", "role": role,
+	}).db_insert()
+	return True
+
+
+def enable_roles(roles):
+	"""Enable `roles` again and give back the rows disabling took away: the role on the standard
+	Reports, Pages and Workspaces of the installed apps, and on those reports' Custom Roles (a Custom
+	Role starts from the report's own roles, see apply_report_roles)."""
+	added = 0
+	for role in roles:
+		if frappe.db.get_value("Role", role, "disabled"):
+			frappe.db.set_value("Role", role, "disabled", 0)
+	for (doctype, name), wanted in _standard_role_rows(roles).items():
+		custom = frappe.db.get_value("Custom Role", {"report": name}) if doctype == "Report" else None
+		if doctype == "Page":
+			custom = frappe.db.get_value("Custom Role", {"page": name})
+		for role in wanted:
+			added += _add_has_role(doctype, name, role)
+			if custom:
+				added += _add_has_role("Custom Role", custom, role)
+	frappe.clear_cache()
+	return added
 
 
 # ---------------------------------------------------------------- DocType permissions

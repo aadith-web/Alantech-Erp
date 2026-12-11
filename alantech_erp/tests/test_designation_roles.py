@@ -57,6 +57,27 @@ class TestDesignationRights(UnitTestCase):
 		self.assertEqual((rights.get("create"), rights.get("delete"), rights["write"]), (None, None, 1))
 
 
+class TestDisabledRoles(UnitTestCase):
+	"""Roles the app's own code names must stay enabled (ClickUp 14yr2e5942j, Role list clean-up)."""
+
+	def test_roles_used_by_code_are_not_disabled(self):
+		from alantech_erp.sales import approval_routing
+		from alantech_erp.setup import loan_permissions, uniform_issue
+
+		used = {step["role"] for flow in approval_routing.DEFAULT_FLOWS.values() for step in flow.values()}
+		used |= set(approval_routing.DEFAULT_SUBMITTER.values())
+		used |= {role for _dt, role in uniform_issue.SELECT_ACCESS}
+		used |= {role for dt, role, _lvl in loan_permissions.PERMISSIONS if dt == "Loan Disbursement"}
+		used |= dr.PROTECTED_ROLES | dr.PROCESS_ROLES | {"Prepared Report User"}
+		self.assertEqual(used & set(dr.DISABLED_ROLES), set())
+
+	def test_disabled_roles_are_disabled_on_site(self):
+		for role in dr.DISABLED_ROLES:
+			if frappe.db.exists("Role", role) and not dr._holders(role):
+				with self.subTest(role=role):
+					self.assertEqual(frappe.db.get_value("Role", role, "disabled"), 1)
+
+
 class TestDesignationRoles(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):

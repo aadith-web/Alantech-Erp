@@ -97,6 +97,8 @@ web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # Role Profile roles editor for user managers, not only System Manager (setup/user_management.py)
+    "Role Profile": "public/js/role_profile.js",
     # Disciplinary Case picker on a grievance (ClickUp 14yr2e58rwy)
     "Employee Grievance": "public/js/employee_grievance.js",
     # Grade / Sub Band / Amount on Employee Promotion (ClickUp 14yr2e58nc6)
@@ -151,6 +153,8 @@ doctype_list_js = {
     # Add Loan Disbursement lists the Sanctioned loans waiting to be paid out (HR-F05-x)
     "Loan Disbursement": "public/js/loan_disbursement_list.js",
     "Employee Checkin": "public/js/employee_checkin_list.js",
+    # enabled roles by default (ClickUp 14yr2e5942j)
+    "Role": "public/js/role_list.js",
 }
 
 # Svg Icons
@@ -470,7 +474,13 @@ doc_events = {
     },
     "Dashboard Chart": {"validate": "alantech_erp.install.dashboard_chart_validate"},
     # Loan Management flow (HR-F05-x): an HR Manager is also a Loan Manager
-    "User": {"validate": "alantech_erp.setup.loan_roles.user_validate"},
+    # + only a System Manager gives / removes admin roles (setup/user_management.py, ClickUp 14yr2e5942j)
+    "User": {"validate": [
+        "alantech_erp.setup.loan_roles.user_validate",
+        "alantech_erp.setup.user_management.user_validate",
+    ]},
+    "Role Profile": {"validate": "alantech_erp.setup.user_management.role_profile_validate"},
+    "Role": {"validate": "alantech_erp.setup.user_management.role_validate"},
     # new Loan Products get the employee loan ledgers for accounts left blank (HR-F05-x)
     # new Loan Products get a generated Product Code, LP-0001 ... (setup/loan_product_code.py)
     "Loan Product": {"before_insert": [
@@ -1001,6 +1011,8 @@ after_migrate = [
     "alantech_erp.setup.loan_permissions.execute",
     # HR Manager / HR User may open the Import dialog (Data Import rights, Employee import)
     "alantech_erp.setup.data_import_permissions.execute",
+    # HR Manager / HR User / Managing Director manage users and roles (ClickUp 14yr2e5942j)
+    "alantech_erp.setup.user_management.execute",
     # HR Settings > Default Notice Period (Days); Employee > Notice Period tab (ClickUp 14yr2e57r71)
     "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.execute",
     # Employee Grade Level / Band / Sub Bands table; Sub Band master A to E (ClickUp 14yr2e586v1)
@@ -1063,8 +1075,23 @@ standard_queries = {
 }
 
 # Employee Self Service: the signed-in user's Employee for the ESS cards and My Profile page
-extend_bootinfo = ["alantech_erp.employee_self_service.boot.extend_bootinfo"]
+extend_bootinfo = [
+    "alantech_erp.employee_self_service.boot.extend_bootinfo",
+    # Employee Self Service > My Team (Department Manager Dashboard) only for Reports To managers
+    "alantech_erp.employee_self_service.team_dashboard.extend_bootinfo",
+    # HR & Payroll / Sales & CRM sidebar items by designation, from the sidebar workbook
+    # (ClickUp 14yr2e5942j; setup/sidebar_permissions.py)
+    "alantech_erp.setup.sidebar_permissions.extend_bootinfo",
+    # Users module only for user managers (setup/user_management.py)
+    "alantech_erp.setup.user_management.extend_bootinfo",
+]
 
 # /desk home (alantech_branding): the HR & Payroll card opens the HR Manager Dashboard for
 # HR Managers and HR Users (hr_and_payroll/home.py)
-alantech_home_links = ["alantech_erp.hr_and_payroll.home.home_links"]
+alantech_home_links = [
+    "alantech_erp.hr_and_payroll.home.home_links",
+    # no module card for a module the designation has no access to (ClickUp 14yr2e5942j)
+    "alantech_erp.setup.sidebar_permissions.home_links",
+    # User / Role Management links only for user managers (setup/user_management.py)
+    "alantech_erp.setup.user_management.home_links",
+]

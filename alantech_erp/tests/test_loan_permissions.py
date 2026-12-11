@@ -225,6 +225,8 @@ class TestLoanPermissions(IntegrationTestCase):
 		"""Loan Application's Loan Purpose link: Lending grants Loan Purpose to System Manager only,
 		so the form stopped with 'Insufficient Permission for Loan Purpose'."""
 		for role in ("HR Manager", "HR User", "Employee", "Loan Manager", "Loan LOS User"):
+			if frappe.db.get_value("Role", role, "disabled"):
+				continue  # Loan LOS User is disabled on the site (designation_roles.DISABLED_ROLES)
 			with self.subTest(role=role):
 				frappe.set_user("Administrator")
 				user = self.user(role.lower().replace(" ", ""), role)
@@ -330,7 +332,7 @@ class TestLoanPermissions(IntegrationTestCase):
 	def test_user_without_employee_record_sees_none(self):
 		"""Such a user cannot hold the Employee role (ERPNext removes it), so no Loan Application
 		access at all; the query condition still matches nothing should another role grant it."""
-		user = self.user("nolink", "Loan Officer")  # a Lending role that is not loan staff here
+		user = self.user("nolink", "Sales User")  # an enabled role that is not loan staff
 		self.assertEqual(loan_permissions.loan_application_query_conditions(user), "1=0")
 		self.assertEqual(loan_permissions.loan_query_conditions(user), "1=0")
 		doc = frappe.get_doc("Loan Application", self.raw_application(self.emp.name))

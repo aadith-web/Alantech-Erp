@@ -3138,9 +3138,12 @@ frappe.provide("alantech");
 (function () {
 	const SLUG = "employee-self-service";
 
-	// the portal's Home (page ess-dashboard) draws its own header: no alantech_branding toolbar on it
+	// the portal's Home (page ess-dashboard) and My Team draw their own header: no alantech_branding
+	// toolbar on them
 	window.AT_PAGE_EXCLUDE = window.AT_PAGE_EXCLUDE || [];
-	if (!window.AT_PAGE_EXCLUDE.includes("ess-dashboard")) window.AT_PAGE_EXCLUDE.push("ess-dashboard");
+	for (const page of ["ess-dashboard", "my-team"]) {
+		if (!window.AT_PAGE_EXCLUDE.includes(page)) window.AT_PAGE_EXCLUDE.push(page);
+	}
 
 	// the old landing workspace (bookmarks, /desk/employee-self-service) opens the new Home page
 	function toHome() {
@@ -3176,6 +3179,15 @@ frappe.provide("alantech");
 		return table ? [table.options, "employee", "=", me()] : null;
 	}
 
+	// the list's own "employee in [...]" filter, when every employee in it is in the user's team
+	function teamFilter(filters, own) {
+		const team = (frappe.boot && frappe.boot.alantech_team) || [];
+		if (!team.length) return false;
+		const f = filters.find((x) => x[0] === own[0] && x[1] === own[1] && x[2] === "in");
+		const values = f ? (Array.isArray(f[3]) ? f[3] : String(f[3] || "").split(",")).map((v) => String(v).trim()).filter(Boolean) : [];
+		return values.length > 0 && values.every((v) => team.includes(v));
+	}
+
 	function patchList() {
 		const BaseList = frappe.views && frappe.views.BaseList;
 		if (!BaseList) return setTimeout(patchList, 50);
@@ -3186,6 +3198,9 @@ frappe.provide("alantech");
 			if (!inPortal() || !this.doctype) return filters;
 			const own = ownFilter(this.doctype);
 			if (!own) return filters;
+			// a list opened from My Team, filtered to the manager's team, stays a team list
+			// (frappe.boot.alantech_team: employee_self_service/team_dashboard.py)
+			if (teamFilter(filters, own)) return filters;
 			// a user without an Employee sees nothing rather than everybody
 			if (!own[3]) own[3] = "__no_employee__";
 			return [...filters.filter((f) => !(f[0] === own[0] && f[1] === own[1])), own];

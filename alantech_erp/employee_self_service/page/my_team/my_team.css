@@ -1,0 +1,14 @@
+/* My Team (Department Manager Dashboard; drawn by alantech_branding TeamDashboard.vue).
+   One scroll: the desk's own. A generic page rule caps .layout-main-section (max-height + its own
+   scrollbar), which cut the dashboard off at the fold (same as ess-dashboard). */
+#page-my-team .layout-main-section,
+#page-my-team .layout-main-section-wrapper,
+#page-my-team .layout-main,
+#page-my-team .page-content,
+#page-my-team .page-wrapper,
+#page-my-team .page-body,
+#page-my-team.page-container {
+	max-height: none !important;
+	height: auto !important;
+	overflow: visible !important;
+}
