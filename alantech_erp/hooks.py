@@ -349,6 +349,8 @@ fixtures = [
         ["name", "=", "Gender-main-allow_rename"],
         ["name", "=", "Customer-main-quick_entry"],
         ["name", "=", "Opportunity-main-field_order"],
+        # User form: First / Middle / Last Name on one row, Email after them
+        ["name", "=", "User-main-field_order"],
         ["name", "in", [
             "Employee-employment_type-label",
             "Employee-employee_number-label",
