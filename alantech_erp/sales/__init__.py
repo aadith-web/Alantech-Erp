@@ -32,6 +32,7 @@ LEVEL_2_ROLE = "Quotation Level 2 Approver"
 # Approval levels (Quotation.alt_approval_level)
 LEVEL_1 = "Level 1"
 LEVEL_2 = "Level 2"
+LEVEL_3 = "Level 3"
 
 # Selling Settings field holding the Level 2 limit
 LEVEL_2_LIMIT_FIELD = "alt_quotation_level_2_limit"
@@ -40,6 +41,10 @@ LEVEL_2_LIMIT_FIELD = "alt_quotation_level_2_limit"
 DRAFT = "Draft"
 PENDING_MANAGER = "Pending Manager Approval"
 PENDING_LEVEL_2 = "Pending Level 2 Approval"
+PENDING_FINANCE = "Pending Finance Approval"  # Accounts Manager (above 10,00,000 and Purchase Order)
+PENDING_MD = "Pending Managing Director Approval"
+# every state that waits for an approver (the Approval Flow steps; sales/approval_routing.py)
+PENDING_STATES = (PENDING_MANAGER, PENDING_LEVEL_2, PENDING_FINANCE, PENDING_MD)
 REJECTED = "Rejected"
 APPROVED = "Approved"
 SENT_TO_CLIENT = "Sent to Client"
@@ -55,7 +60,11 @@ REJECT_ACTION = "Reject"
 # Workflow action with optional approval remarks (Level 1 and Level 2)
 APPROVE_ACTION = "Approve"
 # Quotation fields holding the approval remarks of each level
-APPROVAL_REMARKS_FIELDS = {LEVEL_1: "alt_level_1_remarks", LEVEL_2: "alt_level_2_remarks"}
+APPROVAL_REMARKS_FIELDS = {
+    LEVEL_1: "alt_level_1_remarks",
+    LEVEL_2: "alt_level_2_remarks",
+    LEVEL_3: "alt_level_3_remarks",
+}
 
 # --------------------------------------------------------------------------- Deal sales stages
 # The Deal (Opportunity) is only made from a Quotation, so its Sales Stage follows the quotation
@@ -86,6 +95,7 @@ STAGE_BY_STATE = {
 	REJECTED: STAGE_DRAFT,
 	PENDING_MANAGER: STAGE_APPROVAL,
 	PENDING_LEVEL_2: STAGE_APPROVAL,
+	PENDING_MD: STAGE_APPROVAL,
 	APPROVED: STAGE_APPROVED,
 	SENT_TO_CLIENT: STAGE_SENT,
 	REVISION_REQUESTED: STAGE_REVISION,

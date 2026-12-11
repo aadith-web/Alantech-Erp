@@ -19,12 +19,10 @@ from alantech_erp.sales import (
 	APPROVED,
 	DRAFT,
 	LEVEL_1,
-	LEVEL_2,
-	LEVEL_2_LIMIT_FIELD,
 	LOCKED_STATES,
 	LOST,
-	PENDING_LEVEL_2,
 	PENDING_MANAGER,
+	PENDING_STATES,
 	REJECT_ACTION,
 	REJECTED,
 	REVISION_REQUESTED,
@@ -47,18 +45,26 @@ def validate(doc, method=None):
 
 # --------------------------------------------------------------------------- approvers (hierarchy)
 def assign_approvers(doc):
-	"""Level 1 / Level 2 approver of the creator, from the Sales Person tree."""
+	"""Level 1: the Sales Manager picked on the quotation (or their delegate while on leave).
+	Levels 2 and 3 are picked in the approval popups (Approval Flow roles).
+
+	The picker is pre-filled with the creator's tree manager when it is empty (sales/approval_routing.py).
+	"""
+	from alantech_erp.sales.approval_routing import route_picked, step_for
 	from alantech_erp.sales.hierarchy import approvers_for, sales_person_of_user
 
 	owner = doc.owner or frappe.session.user
 	person = sales_person_of_user(owner)
 	doc.alt_sales_person = person.name if person else None
-	doc.alt_level_1_user, doc.alt_level_2_user = approvers_for(owner)
+	tree_level_1, _tree_level_2 = approvers_for(owner)
+	if not doc.get("alt_sales_manager"):
+		doc.alt_sales_manager = tree_level_1
+	doc.alt_level_1_user = route_picked(doc, step_for("Quotation", "Pending Manager Approval"))
 
 
 def check_approver(doc, field, level):
 	"""Only the approver named on the quotation may act at that level (System Manager excepted)."""
-	expected = doc.get(field)
+	expected = doc.get(field) if field else None
 	user = frappe.session.user
 	if not expected or user == expected or user == "Administrator" or "System Manager" in frappe.get_roles(user):
 		return
@@ -72,31 +78,15 @@ def check_approver(doc, field, level):
 
 
 # --------------------------------------------------------------------------- approval levels
-def level_2_limit():
-	if not frappe.get_meta("Selling Settings").has_field(LEVEL_2_LIMIT_FIELD):
-		return 0
-	return flt(frappe.db.get_single_value("Selling Settings", LEVEL_2_LIMIT_FIELD))
-
-
-def required_level(doc):
-	"""Level 2 when the grand total (company currency) is above the Selling Settings limit.
-
-	When the Level 1 approver is already the Sales Director (a Sales Manager's own quotation, or
-	an engineer directly under the director), their approval covers Level 2 as well.
-	"""
-	limit = level_2_limit()
-	if not (limit > 0 and flt(doc.base_grand_total) > limit):
-		return LEVEL_1
-	if doc.get("alt_level_2_user") and doc.get("alt_level_2_user") == doc.get("alt_level_1_user"):
-		return LEVEL_1
-	return LEVEL_2
-
-
 def track_approval(doc):
-	"""Keep the approval level current and record who approved / rejected at each level.
+	"""Keep the approval band current and record who approved / rejected at each level.
 
-	Runs in validate, so it covers the workflow buttons as well as API / import saves.
+	The band (Approval Flow bands by grand total) decides the steps; the workflow's Approve
+	transitions check it. Runs in validate, so it covers the workflow buttons as well as API / import saves.
 	"""
+	from alantech_erp.sales.approval_routing import note_routing, step_for, validate_picked
+	from alantech_erp.setup.approval_workflow import set_band
+
 	if not workflow_is_active():
 		return
 
@@ -106,9 +96,9 @@ def track_approval(doc):
 	user = frappe.session.user
 
 	if old == new or not before:  # plain save / new quotation
-		if new == PENDING_LEVEL_2 and before and flt(before.base_grand_total) != flt(doc.base_grand_total):
+		if new in PENDING_STATES and before and flt(before.base_grand_total) != flt(doc.base_grand_total):
 			frappe.throw(
-				_("The Sales Manager has already approved this quotation. To change prices, {0} it with remarks so the salesperson can revise it.").format(
+				_("An approver has already started on this quotation. To change prices, {0} it with remarks so the salesperson can revise it.").format(
 					frappe.bold(_(REJECT_ACTION))
 				),
 				title=_("Quotation Locked"),
@@ -117,54 +107,34 @@ def track_approval(doc):
 			check_approved_changes(doc, before)
 		if doc.docstatus == 0 and new in (None, "", DRAFT, REJECTED):
 			assign_approvers(doc)
-		if doc.docstatus == 0 and new != PENDING_LEVEL_2:
-			doc.alt_approval_level = required_level(doc)
+		if doc.docstatus == 0 and new not in PENDING_STATES:
+			set_band(doc)
 		return
 
-	if old == PENDING_MANAGER:
-		check_approver(doc, "alt_level_1_user", LEVEL_1)
-	elif old == PENDING_LEVEL_2:
-		check_approver(doc, "alt_level_2_user", LEVEL_2)
+	if old in PENDING_STATES:
+		step = step_for("Quotation", old)
+		check_approver(doc, step.get("acting"), step["level"])
+		if new == APPROVED or new in PENDING_STATES:
+			_record_approval(doc, step["level"], user)
 
-	if old == PENDING_MANAGER and new in (APPROVED, PENDING_LEVEL_2):
-		# the route (Approved / Level 2) was picked from the level saved on the quotation
-		if required_level(doc) != (doc.get("alt_approval_level") or LEVEL_1):
-			frappe.throw(
-				_("The Level 2 approval limit in Selling Settings has changed since this quotation was saved. Save the quotation once and approve again."),
-				title=_("Approval Level Changed"),
-			)
-		doc.alt_level_1_approver = user
-		doc.alt_level_1_approved_on = now_datetime()
-
-	elif old == PENDING_LEVEL_2 and new == APPROVED:
-		if user == doc.get("alt_level_1_approver"):
-			frappe.throw(
-				_("You approved this quotation at Level 1. Level 2 approval must come from another approver."),
-				title=_("Second Approver Required"),
-			)
-		doc.alt_level_2_approver = user
-		doc.alt_level_2_approved_on = now_datetime()
-
-	elif new == REJECTED:
+	if new == REJECTED:
 		if not cstr(doc.get("alt_rejection_remarks")).strip():
 			frappe.throw(
 				_("Enter the reason for rejection so the salesperson knows what to change."),
 				title=_("Remarks Required"),
 			)
 		doc.alt_rejected_by = user
-		for field in (
-			"alt_level_1_approver",
-			"alt_level_1_approved_on",
-			"alt_level_2_approver",
-			"alt_level_2_approved_on",
-			*APPROVAL_REMARKS_FIELDS.values(),
-		):
+		for level in range(1, MAX_LEVELS + 1):
+			for field in (f"alt_level_{level}_approver", f"alt_level_{level}_approved_on"):
+				if doc.meta.has_field(field):
+					doc.set(field, None)
+		for field in APPROVAL_REMARKS_FIELDS.values():
 			if doc.meta.has_field(field):
 				doc.set(field, None)
 
 	if new == PENDING_MANAGER:
-		# (re)submitted for approval: approvers from the creator's current place in the tree,
-		# level from the current total; the last rejection stays in the timeline
+		# (re)submitted for approval: the Sales Manager picked now, the band from the current total;
+		# the last rejection stays in the timeline
 		if doc.quotation_to != "Customer":
 			frappe.throw(
 				_("Convert Lead {0} to a Customer (Company or Individual) before the quotation goes for approval.").format(
@@ -176,10 +146,31 @@ def track_approval(doc):
 		from alantech_erp.sales.customer import check_tax_details
 
 		check_tax_details(doc.party_name, doc.get("customer_address"), _("the quotation goes for approval"))
+		step = step_for("Quotation", "Pending Manager Approval")
+		validate_picked(doc, step)  # the salesperson picks the Sales Manager (any in the company)
 		assign_approvers(doc)
-		doc.alt_approval_level = required_level(doc)
+		note_routing(doc, step)  # timeline note when the picked manager is on leave
+		set_band(doc)
 		doc.alt_rejection_remarks = None
 		doc.alt_rejected_by = None
+
+
+MAX_LEVELS = 3  # Approval Flow levels with an approver field on the quotation (alt_level_N_user)
+
+
+def _record_approval(doc, level, user):
+	"""Record who approved `level`; the same person cannot approve two levels of one quotation."""
+	number = int(level.split()[-1])
+	for earlier in range(1, number):
+		if doc.get(f"alt_level_{earlier}_approver") == user:
+			frappe.throw(
+				_("You approved this quotation at Level {0}. A later level must come from another approver.").format(
+					earlier
+				),
+				title=_("Second Approver Required"),
+			)
+	doc.set(f"alt_level_{number}_approver", user)
+	doc.set(f"alt_level_{number}_approved_on", now_datetime())
 
 
 # --------------------------------------------------------------------------- approved, not yet sent
@@ -244,18 +235,22 @@ def set_approval_remarks(name, remarks=None):
 	the salesperson must make before sending) for the level being approved."""
 	from frappe.model.workflow import get_transitions
 
+	from alantech_erp.sales.approval_routing import step_for
+
 	doc = frappe.get_doc("Quotation", name)
 	if not any(t.action == APPROVE_ACTION for t in get_transitions(doc)):
 		frappe.throw(_("You cannot approve this quotation in its current state."), frappe.PermissionError)
-	level = LEVEL_2 if doc.get("workflow_state") == PENDING_LEVEL_2 else LEVEL_1
-	check_approver(doc, "alt_level_2_user" if level == LEVEL_2 else "alt_level_1_user", level)
-	field = APPROVAL_REMARKS_FIELDS[level]
+	step = step_for("Quotation", doc.get("workflow_state"))
+	if not step:
+		frappe.throw(_("You cannot approve this quotation in its current state."), frappe.PermissionError)
+	check_approver(doc, step.get("acting"), step["level"])
+	field = APPROVAL_REMARKS_FIELDS[step["level"]]
 	if doc.meta.has_field(field):
 		doc.db_set(field, cstr(remarks).strip() or None, update_modified=False)
 
 
 def approval_remarks_text(doc, html=True):
-	"""The approvers' remarks, Level 1 then Level 2 ("" when none)."""
+	"""The approvers' remarks, level by level ("" when none)."""
 	esc = frappe.utils.escape_html if html else (lambda v: v)
 	parts = []
 	for level, field in APPROVAL_REMARKS_FIELDS.items():
@@ -281,11 +276,21 @@ def set_rejection_remarks(name, remarks):
 	doc.db_set("alt_rejection_remarks", remarks, update_modified=False)
 
 
+def _level_of(state):
+	""""Level n" of a pending state from the Approval Flow ("" when the state is not an approval step)."""
+	from alantech_erp.sales.approval_routing import step_for
+
+	step = step_for("Quotation", state) if state in PENDING_STATES else None
+	return step["level"] if step else ""
+
+
 def on_change(doc, method=None):
-	"""Tell the approver and the salesperson what happened; keep the Deal's amount current.
+	"""Tell the next approver and the salesperson what happened; keep the Deal's amount current.
 
 	Approvers also get the workflow's own Workflow Action entry and email.
 	"""
+	from alantech_erp.sales.approval_routing import step_for
+
 	sync_deal(doc)
 	if not workflow_is_active():
 		return
@@ -313,25 +318,30 @@ def on_change(doc, method=None):
 				frappe.utils.escape_html(doc.alt_rejection_remarks)
 			),
 		)
-	elif new == PENDING_LEVEL_2:
-		remarks = _remarks_comment(doc, LEVEL_1, actor)
+	elif new in PENDING_STATES:
+		# approved at the previous level, now waiting for the next one
+		previous = _level_of(old)
+		step = step_for("Quotation", new)
+		remarks = _remarks_comment(doc, previous, actor) if previous else ""
+		acting = doc.get(step["acting"]) if step.get("acting") else None
 		_notify(
 			doc.owner,
 			doc,
-			_("Quotation {0} approved by {1} (Level 1)").format(doc.name, actor),
-			_("It is above the Level 2 limit and is now waiting for the Sales Director.") + remarks,
+			_("Quotation {0} approved by {1} ({2})").format(doc.name, actor, _(previous)),
+			_("It is now waiting for {0} ({1}).").format(frappe.utils.get_fullname(acting) or _(step["role"]), _(step["level"]))
+			+ remarks,
 		)
 		_notify(
-			doc.get("alt_level_2_user"),
+			acting,
 			doc,
-			_("Quotation {0} is waiting for your Level 2 approval").format(doc.name),
-			_("Approved at Level 1 by {0}. {1} for {2}: {3}").format(
+			_("Quotation {0} is waiting for your {1} approval").format(doc.name, _(step["level"])),
+			_("Approved before by {0}. {1} for {2}: {3}").format(
 				actor, doc.name, doc.customer_name or doc.party_name, doc.get_formatted("grand_total")
 			)
 			+ remarks,
 		)
 	elif new == APPROVED:
-		level = LEVEL_2 if old == PENDING_LEVEL_2 else LEVEL_1
+		level = _level_of(old) or LEVEL_1
 		_remarks_comment(doc, level, actor)
 		remarks = approval_remarks_text(doc)
 		_notify(
@@ -347,13 +357,15 @@ def on_change(doc, method=None):
 
 
 def _remarks_comment(doc, level, actor):
-	"""Timeline comment with the approver's remarks of `level`; returns them for the notification."""
+	"""Timeline comment for an approval: who approved at `level`, and their remarks.
+
+	Returns the remarks (HTML) for the notification ("" when there are none)."""
 	remarks = cstr(doc.get(APPROVAL_REMARKS_FIELDS[level])).strip()
-	if not remarks:
-		return ""
-	text = frappe.utils.escape_html(remarks)
-	doc.add_comment("Comment", _("Approved ({0}) by {1} with remarks: {2}").format(_(level), actor, text))
-	return "<br><br>" + _("Remarks: {0}").format(text)
+	content = _("Approved ({0}) by {1}").format(_(level), actor)
+	if remarks:
+		content += ". " + _("Remarks: {0}").format(frappe.utils.escape_html(remarks))
+	doc.add_comment("Comment", content)
+	return "<br><br>" + _("Remarks: {0}").format(frappe.utils.escape_html(remarks)) if remarks else ""
 
 
 def _notify(user, doc, subject, message):
@@ -373,7 +385,9 @@ def _notify(user, doc, subject, message):
 		},
 	)
 	email = frappe.db.get_value("User", {"name": user, "enabled": 1}, "email")
-	if email:
+	# no outgoing Email Account on this site: the in-app notification above still goes out
+	outgoing = frappe.db.exists("Email Account", {"enable_outgoing": 1})
+	if email and outgoing:
 		frappe.sendmail(
 			recipients=[email],
 			subject=frappe.utils.strip_html(subject),

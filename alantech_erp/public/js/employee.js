@@ -213,13 +213,40 @@ ${scoped(textareas, "textarea")} {
 	},
 };
 
+// Employee Self Service > My Profile (URL /desk/employee-self-service/...): only these tabs, for
+// every role, HR included. The same form opened from HR & Payroll shows its usual tabs again.
+const ALT_ESS_TABS = ["profile", "overview_tab", "basic_details_tab", "alt_documents_tab"]; // Profile, Overview, Personal, Documents
+
+function alt_in_self_service() {
+	return window.location.pathname.startsWith("/desk/employee-self-service/");
+}
+
 function alt_hr_only_sections(frm) {
 	const is_hr = ["HR User", "HR Manager", "System Manager"].some((role) =>
 		frappe.user.has_role(role)
 	);
-	ALT_HR_ONLY_SECTIONS.forEach((fieldname) => frm.toggle_display(fieldname, is_hr));
+	const portal = alt_in_self_service();
+	ALT_HR_ONLY_SECTIONS.forEach((fieldname) => alt_set_hidden(frm, fieldname, !is_hr));
+	// the portal shows its tabs only, HR included; elsewhere every tab is back (the HR-only ones
+	// were decided just above)
+	frm.meta.fields
+		.filter((df) => df.fieldtype === "Tab Break" && !ALT_ESS_TABS.includes(df.fieldname))
+		.filter((df) => !ALT_HR_ONLY_SECTIONS.includes(df.fieldname) || is_hr)
+		.forEach((df) => alt_set_hidden(frm, df.fieldname, portal || !!df.hidden));
 	// tabs are re-checked with the sections
 	frm.layout.refresh_sections();
+}
+
+// Hide / show a field, section or tab. frm.toggle_display alone is not enough for tabs and
+// sections: Frappe reuses the layout for every employee opened and re-points only the fields to
+// the open record's docfields, so a tab or section keeps the docfield of the first employee
+// opened (an HR user opening their own record after another one saw every tab).
+function alt_set_hidden(frm, fieldname, hidden) {
+	frm.toggle_display(fieldname, !hidden);
+	const layout = frm.layout || {};
+	[...(layout.tabs || []), ...(layout.sections || [])]
+		.filter((part) => part.df && part.df.fieldname === fieldname)
+		.forEach((part) => (part.df.hidden = hidden ? 1 : 0));
 }
 
 const alt_employee_docs = {

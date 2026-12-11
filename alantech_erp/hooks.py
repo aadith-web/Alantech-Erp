@@ -63,6 +63,12 @@ app_include_css = [
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   form_drawer (new records open in a right-side drawer), drawer_table_cards, grid_row_views (row
 #   details view + row editor for child tables), name_field_edit (rename via the name field)
+#   ... ess_my_profile (Employee Self Service > My Profile opens the user's own Employee)
+#   ess_own_records (Employee Self Service lists show the signed-in user's own records only)
+#   ess_appraisal (ESS Appraisal: no Add, no edit, Submit Self Appraisal dialog)
+#   ess_announcements (ESS Note shown as Announcements; no Add for Note and Training Event)
+#   ess_attendance (ESS Attendance: no Add / Mark Attendance, Check In / Check Out button)
+#   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]
@@ -111,6 +117,7 @@ doctype_js = {
     "Lead": "public/js/lead.js",
     "Opportunity": "public/js/opportunity.js",
     "Quotation": "public/js/quotation.js",
+    "Purchase Order": "public/js/purchase_order.js",
     "Customer": "public/js/customer.js",
     # live cost sheet calculation of the Estimation form
     "Estimation": "public/js/estimation_pricing.js",
@@ -382,6 +389,10 @@ fixtures = [
 ]
 
 doc_events = {
+    # Approval Request: one log of every approval step (sales/approval_request.py)
+    "*": {
+        "on_update": "alantech_erp.sales.approval_request.on_update",
+    },
     # Employee list Uniform Status & Kit (setup/employee_uniform_status.py)
     "Employee Uniform Issue": {
         "on_submit": "alantech_erp.setup.employee_uniform_status.uniform_issue_on_change",
@@ -674,6 +685,10 @@ doc_events = {
         "before_insert": "alantech_erp.sales.prospect.before_insert",
     },
     # Sales flow: Lead -> Customer -> Estimation -> Quotation (manager + client approval) -> Sales Order
+    # Purchase Order: picked operations approver (cover aware), see purchase/purchase_order.py
+    "Purchase Order": {
+        "validate": "alantech_erp.purchase.purchase_order.validate",
+    },
     "Quotation": {
         "validate": [
             "alantech_erp.sales.quotation.validate",
@@ -764,7 +779,11 @@ scheduler_events = {
     "daily": [
         "alantech_erp.alantech.doctype.document.document.send_expiry_alerts",
         "alantech_erp.alantech.doctype.session_log.builder.build_yesterday_logs",  # "Daily Scheduler"
+        # no check-in on a working day -> Session Log -> Absent attendance (session_log/absent.py)
+        "alantech_erp.alantech.doctype.session_log.absent.mark_absent_without_checkin",
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
+        # Approvals (all registered workflows) waiting on an approver who is on leave -> their Approval Delegation cover
+        "alantech_erp.sales.approval_routing.sweep_leave_reassignments",
         # Employee Uniform Status: Issued -> Due for Reissue
         "alantech_erp.setup.employee_uniform_status.mark_due_for_reissue",
         # sales follow-ups due today / overdue, one notification per owner (CRM C10)
@@ -967,6 +986,10 @@ after_migrate = [
     "alantech_erp.setup.employee_uniform_status.execute",
     # Quotation approval workflow (Sales Manager, Level 2 above the Selling Settings limit)
     "alantech_erp.setup.sales_flow.execute",
+    # Purchase Order approval by band (Operations / Finance / Managing Director)
+    "alantech_erp.setup.purchase_flow.execute",
+    # Approval Request log: open a request for every pending document without one
+    "alantech_erp.sales.approval_request.backfill_open_requests",
     # Sales Person for every active employee in the Sales department
     "alantech_erp.sales.sales_person.execute",
     # Sales forecast + commission: Deal Forecast Category / Sales Person, Sales Stage defaults
@@ -1022,6 +1045,10 @@ after_migrate = [
     # HR & Payroll / Sales & CRM sidebars: each section's dashboard, home cards open the new
     # sidebars (ClickUp 14yr2e597br)
     "alantech_erp.setup.business_modules.execute",
+    "alantech_erp.setup.employee_self_service.execute",
+    # Roles / role profiles / DocType rights by designation (ClickUp 14yr2e5942j, 14yr2e59435);
+    # after every other permission set-up above, which it overrides on the matrix DocTypes
+    "alantech_erp.setup.designation_roles.execute",
     #Auto checkout
     "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
@@ -1039,3 +1066,10 @@ standard_queries = {
     "Employee Level": "alantech_erp.setup.employee_grade.level_band_query",
     "Employee Band": "alantech_erp.setup.employee_grade.level_band_query",
 }
+
+# Employee Self Service: the signed-in user's Employee for the ESS cards and My Profile page
+extend_bootinfo = ["alantech_erp.employee_self_service.boot.extend_bootinfo"]
+
+# /desk home (alantech_branding): the HR & Payroll card opens the HR Manager Dashboard for
+# HR Managers and HR Users (hr_and_payroll/home.py)
+alantech_home_links = ["alantech_erp.hr_and_payroll.home.home_links"]

@@ -113,6 +113,15 @@ $(document).on("app_ready", () => {
     return r;
   };
 
+  // Per-doctype changes to a row's menu: window.alt_list_row_hooks[doctype](items, { lv, name, row })
+  // returns the items to show (e.g. ess_appraisal.js: Submit Self Appraisal in the ESS portal).
+  function alt_row_items(lv, name, items) {
+    const hook = (window.alt_list_row_hooks || {})[lv.doctype];
+    if (!hook) return items;
+    const row = (lv.data || []).find((d) => d.name === name) || {};
+    return hook(items, { lv, name, row }) || items;
+  }
+
   function alt_add_view_details(lv) {
     if (lv.view !== "List" || EXCLUDE.includes(lv.doctype)) return;
 
@@ -132,7 +141,7 @@ $(document).on("app_ready", () => {
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots" aria-label="${__("Actions")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
 				</div>`);
 
-      window.alt_row_menu($cell.find(".alt-emp-dots"), () => [
+      window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
           { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
           ...(frappe.model.can_write(lv.doctype)
             ? [{
@@ -146,7 +155,7 @@ $(document).on("app_ready", () => {
               },
             }]
             : []),
-      ]);
+      ]));
 
       $cell.on("click", (e) => e.stopPropagation());
       $row.find(".level-left").first().append($cell);

@@ -31,6 +31,10 @@ CUSTOM_ROLES = [
     "Proposal Engineer",  # technical-commercial quotes, BOQ (custom doctypes come later)
     "Design Engineer",  # BOM / drawings ownership, design approvals in workflows
     "Quotation Level 2 Approver",  # quotations above the Selling Settings limit (alantech_erp.sales)
+    # Purchase Order approval steps by band (alantech_erp.setup.purchase_flow)
+    "Operations Manager Approver",
+    "Finance Manager Approver",
+    "Managing Director Approver",
 ]
 
 EMP = ["Employee"]
@@ -39,12 +43,14 @@ APPROVER = ["Leave Approver", "Expense Approver"]
 ROLE_PROFILES = {
     # Management
     "ALT Managing Director": [
+        "Managing Director Approver",
         "Accounts Manager", "Sales Manager", "Purchase Manager", "Stock Manager",
         "Manufacturing Manager", "Projects Manager", "HR Manager", "Quality Manager",
         "Auditor", "Report Manager", "Analytics", "Quotation Level 2 Approver", *APPROVER, *EMP,
     ],
     # Finance & purchase
     "ALT Finance Manager": [
+        "Finance Manager Approver",
         "Accounts Manager", "Accounts User", "Purchase Manager", "Auditor",
         "Report Manager", "Analytics", *APPROVER, *EMP,
     ],
@@ -78,6 +84,7 @@ ROLE_PROFILES = {
     "ALT HR Executive": ["HR User", *EMP],
     # Operations
     "ALT Operations Manager": [
+        "Operations Manager Approver",
         "Manufacturing Manager", "Projects Manager", "Stock Manager", "Quality Manager",
         "Maintenance Manager", "Item Manager", "Purchase User", "Report Manager",
         *APPROVER, *EMP,
@@ -215,12 +222,14 @@ def execute(company=None):
 
     create_custom_fields(CUSTOM_FIELDS, update=True)
     _create_roles()
-    missing = _create_role_profiles()
+    # Role profiles are one per designation now (setup/designation_roles.py, ClickUp 14yr2e5942j);
+    # ROLE_PROFILES below only records which process roles each designation carries over.
+    missing = set()
     dept_names = _create_departments(company)
     _create_designations(dept_names)
     frappe.db.commit()
 
-    print(f"Roles: {len(CUSTOM_ROLES)} custom | Role profiles: {len(ROLE_PROFILES)} | "
+    print(f"Roles: {len(CUSTOM_ROLES)} custom | "
           f"Departments: {len(DEPARTMENTS)} | Designations: {len(DESIGNATIONS)}")
     if missing:
         print("Skipped roles not present on this site:", ", ".join(sorted(missing)))
@@ -276,11 +285,11 @@ def _create_designations(dept_names):
         if not frappe.db.exists("Designation", desig):
             frappe.get_doc({"doctype": "Designation", "designation_name": desig}).insert(ignore_permissions=True)
 
-    for desig, reports_to, dept, profile in DESIGNATIONS:
+    # alt_role_profile is set by setup/designation_roles.py (the designation's own profile)
+    for desig, reports_to, dept, _profile in DESIGNATIONS:
         frappe.db.set_value("Designation", desig, {
             "alt_reports_to": reports_to,
             "alt_default_department": dept_names.get(dept),
-            "alt_role_profile": profile,
         }, update_modified=False)
 
 
@@ -423,23 +432,20 @@ def _active_holders(designation, doc):
 
 
 def sync_user_role_profile(doc, method=None):
-    """Employee.on_update: give the linked user the designation's role profile, never overriding one set by hand."""
+    """Employee.on_update: put the linked user on the designation's role profile.
+
+    A profile set by hand (one this app does not manage) is never replaced; an old ALT / ERPNext
+    default / other designation profile is, so a change of designation changes the user's roles.
+    """
     if not (doc.user_id and doc.designation) or doc.user_id in ("Administrator", "Guest"):
         return
     profile = frappe.db.get_value("Designation", doc.designation, "alt_role_profile")
     if not profile:
         return
+    from alantech_erp.setup.designation_roles import set_user_profile
 
-    user = frappe.get_doc("User", doc.user_id)
-    if user.meta.has_field("role_profiles"):  # newer Frappe: multiple role profiles per user
-        if user.get("role_profiles"):
-            return
-        user.append("role_profiles", {"role_profile": profile})
-    else:
-        if user.get("role_profile_name"):
-            return
-        user.role_profile_name = profile
-    user.save(ignore_permissions=True)
+    set_user_profile(doc.user_id, profile)
+
 
 def setup_if_ready():
     """after_migrate hook: run the org setup once a Company exists (skips silently on a fresh site)."""

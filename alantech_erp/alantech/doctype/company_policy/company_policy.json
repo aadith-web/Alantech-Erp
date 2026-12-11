@@ -14,6 +14,10 @@
     "effective_date",
     "summary",
     "last_updated",
+    "policy_content_section",
+    "policy_owner",
+    "key_points",
+    "content_sections",
     "policy_document_section",
     "policy_file",
     "publication_section",
@@ -132,13 +136,40 @@
       "label": "Last Updated",
       "no_copy": 1,
       "read_only": 1
+    },
+    {
+      "collapsible": 0,
+      "fieldname": "policy_content_section",
+      "fieldtype": "Section Break",
+      "label": "Policy Content",
+      "description": "What employees read in Employee Self Service > HR Policies."
+    },
+    {
+      "fieldname": "policy_owner",
+      "fieldtype": "Link",
+      "label": "Policy Owner",
+      "options": "Department",
+      "description": "Shown as \"Owner: ...\" (e.g. HR Department)."
+    },
+    {
+      "fieldname": "key_points",
+      "fieldtype": "Small Text",
+      "label": "Key Points",
+      "description": "One point per line. Shown as the Key Points box."
+    },
+    {
+      "fieldname": "content_sections",
+      "fieldtype": "Table",
+      "label": "Sections",
+      "options": "Company Policy Section",
+      "description": "Each row is a collapsible section (e.g. Leave types, Applying and approval, Holidays)."
     }
   ],
   "grid_page_length": 50,
   "index_web_pages_for_search": 1,
   "link_display_mode": "Search",
   "links": [],
-  "modified": "2026-11-27 15:30:00.000000",
+  "modified": "2026-12-10 20:00:00.000000",
   "modified_by": "Administrator",
   "module": "AlanTech",
   "name": "Company Policy",
