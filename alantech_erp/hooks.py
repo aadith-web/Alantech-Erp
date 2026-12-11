@@ -1022,11 +1022,13 @@ after_migrate = [
     # HR & Payroll / Sales & CRM sidebars: each section's dashboard, home cards open the new
     # sidebars (ClickUp 14yr2e597br)
     "alantech_erp.setup.business_modules.execute",
-        "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
+    #Auto checkout
+    "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
+   
 
 ]
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
