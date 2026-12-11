@@ -1,0 +1,76 @@
+{
+ "actions": [],
+ "creation": "2026-12-10 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "step_no",
+  "band_from",
+  "band_to",
+  "workflow_state",
+  "approver_role",
+  "picked_field",
+  "acting_field"
+ ],
+ "fields": [
+  {
+   "fieldname": "step_no",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Step",
+   "reqd": 1,
+   "description": "1 = first approver, 2 = next, and so on"
+  },
+  {
+   "fieldname": "band_from",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Above",
+   "reqd": 1,
+   "default": "0",
+   "description": "Applies to amounts above this (0 = from the start)"
+  },
+  {
+   "fieldname": "band_to",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Up To",
+   "default": "0",
+   "description": "Applies to amounts up to this (0 = no limit)"
+  },
+  {
+   "fieldname": "workflow_state",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Pending Workflow State",
+   "reqd": 1
+  },
+  {
+   "fieldname": "approver_role",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Approver Role",
+   "options": "Role",
+   "reqd": 1
+  },
+  {
+   "fieldname": "picked_field",
+   "fieldtype": "Data",
+   "label": "Picked Approver Field",
+   "description": "Field the user picks the approver in (blank = any holder of the role acts)",
+   "hidden": 1
+  },
+  {
+   "fieldname": "acting_field",
+   "fieldtype": "Data",
+   "label": "Acting Approver Field",
+   "description": "Field that holds who acts now (blank = any holder of the role acts)",
+   "hidden": 1
+  }
+ ],
+ "istable": 1,
+ "module": "AlanTech",
+ "name": "Approval Flow Step",
+ "owner": "Administrator",
+ "permissions": []
+}

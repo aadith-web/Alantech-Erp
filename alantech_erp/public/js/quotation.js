@@ -8,6 +8,14 @@ const ALT_CLIENT_APPROVED = "Client Approved";
 const ALT_REJECTED = "Rejected";
 const ALT_PENDING_MANAGER = "Pending Manager Approval";
 const ALT_PENDING_LEVEL_2 = "Pending Level 2 Approval";
+const ALT_PENDING_MD = "Pending Managing Director Approval";
+// waiting states and the user field of the approver who acts in each (Approval Flow steps)
+const ALT_ACTING_FIELD = {
+	"Pending Manager Approval": "alt_level_1_user",
+	[ALT_PENDING_LEVEL_2]: "alt_level_2_user",
+	"Pending Finance Approval": "alt_level_2_user",
+	[ALT_PENDING_MD]: "alt_level_3_user",
+};
 const ALT_REJECT_ACTION = "Reject";
 const ALT_APPROVE_ACTION = "Approve";
 const ALT_APPROVED = "Approved";
@@ -39,6 +47,16 @@ frappe.ui.form.on("Quotation", {
 				customer: frm.doc.quotation_to === "Customer" ? frm.doc.party_name || "" : "__none__",
 			},
 		}));
+		// Items: only stock items that are allowed for sales (Maintain Stock and Allow Sales on the Item)
+		frm.set_query("item_code", "items", () => ({
+			filters: { is_stock_item: 1, is_sales_item: 1 },
+		}));
+
+		// Approver picker: any Sales Manager of the company (alantech_erp/sales/approval_routing.py)
+		frm.set_query("alt_sales_manager", () => ({
+			query: "alantech_erp.sales.approval_routing.approver_query",
+			filters: { role: "Sales Manager" },
+		}));
 		frm.set_query("alt_technical_offer", () => ({
 			filters: {
 				docstatus: ["<", 2],
@@ -66,6 +84,7 @@ frappe.ui.form.on("Quotation", {
 
 		alt_show_approval_intro(frm);
 		alt_lock_approved(frm);
+		alt_add_change_approver_button(frm);
 	},
 
 	party_name(frm) {
@@ -76,8 +95,14 @@ frappe.ui.form.on("Quotation", {
 	// Reject needs remarks; Approve asks for optional remarks (changes to make before sending).
 	// Ask for them, store them, then let the workflow action run.
 	before_workflow_action(frm) {
-		if (frm.selected_workflow_action === ALT_APPROVE_ACTION) return alt_ask_approval_remarks(frm);
-		if (frm.selected_workflow_action !== ALT_REJECT_ACTION) return;
+		// Approve: the next approver (if the band has one), then the remarks (approval_picker.js)
+		if (frm.selected_workflow_action === ALT_APPROVE_ACTION) {
+			return alantech.approval.pick_next(frm, ALT_APPROVE_ACTION).then(() => alt_ask_approval_remarks(frm));
+		}
+		// Submit / Resubmit: popup to pick the Sales Manager
+		if (frm.selected_workflow_action !== ALT_REJECT_ACTION) {
+			return alantech.approval.pick_next(frm, frm.selected_workflow_action);
+		}
 
 		frappe.dom.unfreeze(); // the workflow froze the page; the dialog has to be usable
 		return new Promise((resolve, reject) => {
@@ -113,6 +138,7 @@ frappe.ui.form.on("Quotation", {
 	},
 });
 
+// Approve popup: remarks for the salesperson (the next approver is picked before this popup).
 function alt_ask_approval_remarks(frm) {
 	frappe.dom.unfreeze(); // the workflow froze the page; the dialog has to be usable
 	return new Promise((resolve, reject) => {
@@ -170,27 +196,14 @@ function alt_show_approval_intro(frm) {
 	const state = frm.doc.workflow_state;
 
 	if (state === ALT_APPROVED && frm.doc.docstatus === 0) {
-		const approvers = [frm.doc.alt_level_1_approver, frm.doc.alt_level_2_approver]
-			.filter(Boolean)
-			.map((user) => esc(frappe.user.full_name(user) || user))
-			.join(", ");
-		const remarks = [
-			frm.doc.alt_level_1_remarks ? `${__("Level 1")}: ${esc(frm.doc.alt_level_1_remarks)}` : "",
-			frm.doc.alt_level_2_remarks ? `${__("Level 2")}: ${esc(frm.doc.alt_level_2_remarks)}` : "",
-		]
-			.filter(Boolean)
-			.join("<br>");
-		const owner = frm.doc.owner === frappe.session.user;
-		let message = __("Approved by {0}.", [approvers || __("the approver")]);
-		if (remarks) message += `<br><b>${__("Remarks")}:</b><br>${remarks}`;
-		message +=
-			"<br>" +
-			(owner
-				? __("Make any changes asked for (items and prices are fixed), save, then use <b>Send to Client</b>. After that it cannot be edited.")
-				: __("Only {0} can change it before it is sent to the client.", [
-						esc(frappe.user.full_name(frm.doc.owner) || frm.doc.owner),
-				  ]));
-		frm.set_intro(message, remarks ? "orange" : "green");
+		// the approvers and their remarks are in the comments (sales/quotation.py _remarks_comment)
+		const message =
+			frm.doc.owner === frappe.session.user
+				? __("Approved. Make any changes asked for (see the comments; items and prices are fixed), save, then use <b>Send to Client</b>. After that it cannot be edited.")
+				: __("Approved. Only {0} can change it before it is sent to the client.", [
+						frappe.utils.escape_html(frappe.user.full_name(frm.doc.owner) || frm.doc.owner),
+				  ]);
+		frm.set_intro(message, "green");
 		return;
 	}
 
@@ -205,25 +218,10 @@ function alt_show_approval_intro(frm) {
 		return;
 	}
 	const name_of = (user) => esc(frappe.user.full_name(user) || user || "");
-	const manager = frm.doc.alt_level_1_user ? name_of(frm.doc.alt_level_1_user) : __("a Sales Manager");
-	const director = frm.doc.alt_level_2_user ? name_of(frm.doc.alt_level_2_user) : __("the Sales Director");
-	if (state === ALT_PENDING_MANAGER) {
-		frm.set_intro(
-			frm.doc.alt_approval_level === "Level 2"
-				? __("Waiting for approval by {0} (Level 1). It is above the Level 2 limit, so {1} signs off next.", [manager, director])
-				: __("Waiting for approval by {0}.", [manager]),
-			"orange"
-		);
-		return;
-	}
-	if (state === ALT_PENDING_LEVEL_2) {
-		frm.set_intro(
-			__("Approved by {0} (Level 1). Waiting for Level 2 approval by {1}.", [
-				name_of(frm.doc.alt_level_1_approver),
-				director,
-			]),
-			"orange"
-		);
+	const acting = ALT_ACTING_FIELD[state];
+	if (acting && frm.doc.docstatus === 0) {
+		const who = frm.doc[acting] ? name_of(frm.doc[acting]) : __("the approver");
+		frm.set_intro(__("Waiting for approval by {0}.", [who]), "orange");
 		return;
 	}
 	if (frm.doc.docstatus === 0 && frm.doc.quotation_to === "Lead") {
@@ -244,6 +242,71 @@ function alt_show_approval_intro(frm) {
 			"blue"
 		);
 	}
+}
+
+// Change Approver: the approver acting now (or System Manager) hands a pending quotation to another
+// approver of the same role, with a reason. Level 1 changes also update the picked Sales Manager.
+// The role and acting user come from the server (Approval Flow steps, sales/approval_routing.py).
+function alt_add_change_approver_button(frm) {
+	if (frm.is_new() || frm.doc.docstatus !== 0) return;
+	if (!ALT_ACTING_FIELD[frm.doc.workflow_state]) return;
+	frappe.call({
+		method: "alantech_erp.sales.approval_routing.pending_approver",
+		args: { doctype: frm.doc.doctype, name: frm.doc.name },
+		callback(r) {
+			const step = r.message;
+			if (!step) return;
+			if (frappe.session.user !== step.acting && !frappe.user_roles.includes("System Manager")) return;
+			alt_show_change_approver(frm, step);
+		},
+	});
+}
+
+function alt_show_change_approver(frm, step) {
+	frm.add_custom_button(__("Change Approver"), () => {
+		const role = step.role;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Change Approver"),
+			fields: [
+				{
+					fieldname: "new_user",
+					fieldtype: "Link",
+					options: "User",
+					label: __("New Approver"),
+					reqd: 1,
+					get_query: () => ({
+						query: "alantech_erp.sales.approval_routing.approver_query",
+						filters: { role },
+					}),
+				},
+				{
+					fieldname: "reason",
+					fieldtype: "Small Text",
+					label: __("Reason"),
+					reqd: 1,
+					description: __("For example: on leave, travelling, conflict of interest"),
+				},
+			],
+			primary_action_label: __("Change"),
+			primary_action(values) {
+				frappe.call({
+					method: "alantech_erp.sales.approval_routing.change_approver",
+					args: {
+						doctype: frm.doc.doctype,
+						name: frm.doc.name,
+						new_user: values.new_user,
+						reason: values.reason,
+					},
+					freeze: true,
+					callback() {
+						dialog.hide();
+						frm.reload_doc();
+					},
+				});
+			},
+		});
+		dialog.show();
+	});
 }
 
 // Create Deal: the optional Deal, filled from the quotation (amount = quote value).
