@@ -364,6 +364,7 @@ fixtures = [
             "Lead-middle_name-hidden",
         ]],
         ["name", "like", "Employee-%-in_standard_filter"],
+        ["name", "=", "Attendance-working_hours-in_list_view"],
     ]},
     {"dt": "Workflow"},
     {"dt": "Workflow State"},
