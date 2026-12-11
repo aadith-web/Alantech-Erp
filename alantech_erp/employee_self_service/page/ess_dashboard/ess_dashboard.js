@@ -120,9 +120,8 @@ class AltEssDashboard {
 			</div>
 			${this.kpis(d)}
 			<div class="aess-grid">
-				<div class="aess-col">${this.leaveCard(d)}${this.docsCard(d)}${this.newsCard(d)}</div>
-				<div class="aess-col">${this.summaryCard()}${this.pendingCard(d)}${this.calendarCard()}</div>
-				<div class="aess-col">${this.actionsCard()}${this.holidaysCard(d)}</div>
+				<div class="aess-col">${this.summaryCard()}${this.pendingCard(d)}${this.calendarCard()}${this.docsCard(d)}</div>
+				<div class="aess-col">${this.actionsCard()}${this.leaveCard(d)}${this.holidaysCard(d)}${this.newsCard(d)}</div>
 			</div>`);
 	}
 
