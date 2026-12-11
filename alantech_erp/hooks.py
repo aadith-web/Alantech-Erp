@@ -111,6 +111,7 @@ doctype_js = {
     "Lead": "public/js/lead.js",
     "Opportunity": "public/js/opportunity.js",
     "Quotation": "public/js/quotation.js",
+    "Purchase Order": "public/js/purchase_order.js",
     "Customer": "public/js/customer.js",
     # live cost sheet calculation of the Estimation form
     "Estimation": "public/js/estimation_pricing.js",
@@ -379,6 +380,10 @@ fixtures = [
 ]
 
 doc_events = {
+    # Approval Request: one log of every approval step (sales/approval_request.py)
+    "*": {
+        "on_update": "alantech_erp.sales.approval_request.on_update",
+    },
     # Employee list Uniform Status & Kit (setup/employee_uniform_status.py)
     "Employee Uniform Issue": {
         "on_submit": "alantech_erp.setup.employee_uniform_status.uniform_issue_on_change",
@@ -671,6 +676,10 @@ doc_events = {
         "before_insert": "alantech_erp.sales.prospect.before_insert",
     },
     # Sales flow: Lead -> Customer -> Estimation -> Quotation (manager + client approval) -> Sales Order
+    # Purchase Order: picked operations approver (cover aware), see purchase/purchase_order.py
+    "Purchase Order": {
+        "validate": "alantech_erp.purchase.purchase_order.validate",
+    },
     "Quotation": {
         "validate": [
             "alantech_erp.sales.quotation.validate",
@@ -762,6 +771,8 @@ scheduler_events = {
         "alantech_erp.alantech.doctype.document.document.send_expiry_alerts",
         "alantech_erp.alantech.doctype.session_log.builder.build_yesterday_logs",  # "Daily Scheduler"
         "alantech_erp.alantech.doctype.employee_asset_handover.exit_alerts.send_daily_reminders",
+        # Approvals (all registered workflows) waiting on an approver who is on leave -> their Approval Delegation cover
+        "alantech_erp.sales.approval_routing.sweep_leave_reassignments",
         # Employee Uniform Status: Issued -> Due for Reissue
         "alantech_erp.setup.employee_uniform_status.mark_due_for_reissue",
         # sales follow-ups due today / overdue, one notification per owner (CRM C10)
@@ -964,6 +975,10 @@ after_migrate = [
     "alantech_erp.setup.employee_uniform_status.execute",
     # Quotation approval workflow (Sales Manager, Level 2 above the Selling Settings limit)
     "alantech_erp.setup.sales_flow.execute",
+    # Purchase Order approval by band (Operations / Finance / Managing Director)
+    "alantech_erp.setup.purchase_flow.execute",
+    # Approval Request log: open a request for every pending document without one
+    "alantech_erp.sales.approval_request.backfill_open_requests",
     # Sales Person for every active employee in the Sales department
     "alantech_erp.sales.sales_person.execute",
     # Sales forecast + commission: Deal Forecast Category / Sales Person, Sales Stage defaults

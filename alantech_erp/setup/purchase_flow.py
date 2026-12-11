@@ -1,0 +1,74 @@
+"""Purchase Order approval by band (approval matrix, Purchase Module).
+
+The steps and band limits live in the Approval Flow doctype ("Purchase Order"). The seed below
+creates it once; the workflow ALT Purchase Order Approval is generated from it on every migrate
+(setup/approval_workflow.py), so changing a band limit or a step there takes effect on migrate.
+
+Default bands, base grand total (company currency):
+  up to 10,000                  Operations Manager (picked on the PO)
+  above 10,000 up to 1,50,000   Operations Manager, then Finance Manager
+  above 1,50,000                Operations Manager, Finance Manager, then Managing Director
+Reject at any step returns the PO to the buyer (Purchase User), who resubmits.
+
+Runs on every `bench migrate` (after_migrate in hooks.py).
+"""
+
+import frappe
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+from alantech_erp.sales.approval_routing import DEFAULT_FLOWS, seed_default_flows
+from alantech_erp.setup.approval_workflow import BAND_FIELD, sync_workflow
+
+DOCTYPE = "Purchase Order"
+_LOCKED_WHILE_WAITING = "[" + ", ".join(f"'{s}'" for s in DEFAULT_FLOWS[DOCTYPE]) + "].includes(doc.workflow_state)"
+
+CUSTOM_FIELDS = {
+	DOCTYPE: [
+		{
+			"fieldname": "alt_ops_manager",
+			"label": "Operations Manager (Approver)",
+			"fieldtype": "Link",
+			"options": "User",
+			"insert_after": "supplier_name",
+			"description": "Pick the Operations Manager who approves this purchase order (any in the company)",
+			"read_only_depends_on": f"eval:doc.docstatus > 0 || {_LOCKED_WHILE_WAITING}",
+		},
+		{
+			"fieldname": "alt_level_1_user",
+			"label": "Level 1 Approver (Acting)",
+			"fieldtype": "Link",
+			"options": "User",
+			"insert_after": "alt_ops_manager",
+			"description": "The Operations Manager who acts now: the one picked above, or their cover while away",
+			"read_only": 1,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": BAND_FIELD,
+			"label": "Approval Band",
+			"fieldtype": "Int",
+			"insert_after": "alt_level_1_user",
+			"description": "Set from the base grand total when the PO is saved as a draft (Approval Flow bands)",
+			"read_only": 1,
+			"no_copy": 1,
+		},
+	],
+}
+
+
+def execute():
+	if not frappe.db.exists("DocType", DOCTYPE):
+		return  # ERPNext not installed on this site
+
+	create_custom_fields(CUSTOM_FIELDS, update=True)
+	_create_roles()
+	seed_default_flows()  # Approval Flow for each default flow, created once
+	sync_workflow(DOCTYPE)  # workflow generated from the Approval Flow doctype
+	frappe.db.commit()
+
+
+def _create_roles():
+	for step in DEFAULT_FLOWS[DOCTYPE].values():
+		role = step["role"]
+		if not frappe.db.exists("Role", role):
+			frappe.get_doc({"doctype": "Role", "role_name": role, "desk_access": 1}).insert(ignore_permissions=True)

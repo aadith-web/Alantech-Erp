@@ -31,6 +31,10 @@ CUSTOM_ROLES = [
     "Proposal Engineer",  # technical-commercial quotes, BOQ (custom doctypes come later)
     "Design Engineer",  # BOM / drawings ownership, design approvals in workflows
     "Quotation Level 2 Approver",  # quotations above the Selling Settings limit (alantech_erp.sales)
+    # Purchase Order approval steps by band (alantech_erp.setup.purchase_flow)
+    "Operations Manager Approver",
+    "Finance Manager Approver",
+    "Managing Director Approver",
 ]
 
 EMP = ["Employee"]
@@ -39,12 +43,14 @@ APPROVER = ["Leave Approver", "Expense Approver"]
 ROLE_PROFILES = {
     # Management
     "ALT Managing Director": [
+        "Managing Director Approver",
         "Accounts Manager", "Sales Manager", "Purchase Manager", "Stock Manager",
         "Manufacturing Manager", "Projects Manager", "HR Manager", "Quality Manager",
         "Auditor", "Report Manager", "Analytics", "Quotation Level 2 Approver", *APPROVER, *EMP,
     ],
     # Finance & purchase
     "ALT Finance Manager": [
+        "Finance Manager Approver",
         "Accounts Manager", "Accounts User", "Purchase Manager", "Auditor",
         "Report Manager", "Analytics", *APPROVER, *EMP,
     ],
@@ -78,6 +84,7 @@ ROLE_PROFILES = {
     "ALT HR Executive": ["HR User", *EMP],
     # Operations
     "ALT Operations Manager": [
+        "Operations Manager Approver",
         "Manufacturing Manager", "Projects Manager", "Stock Manager", "Quality Manager",
         "Maintenance Manager", "Item Manager", "Purchase User", "Report Manager",
         *APPROVER, *EMP,

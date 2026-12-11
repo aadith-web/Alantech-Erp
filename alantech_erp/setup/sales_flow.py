@@ -29,11 +29,14 @@ from alantech_erp.sales import (
 	DRAFT,
 	LEVEL_1,
 	LEVEL_2,
+	LEVEL_3,
 	LEVEL_2_LIMIT_FIELD,
 	LEVEL_2_ROLE,
 	LOST,
 	PENDING_LEVEL_2,
+	PENDING_MD,
 	PENDING_MANAGER,
+	PENDING_STATES,
 	REJECT_ACTION,
 	REJECTED,
 	REVISION_REQUESTED,
@@ -83,10 +86,10 @@ CUSTOM_FIELDS = {
 			"fieldname": "alt_approval_level",
 			"label": "Approval Required",
 			"fieldtype": "Select",
-			"options": f"\n{LEVEL_1}\n{LEVEL_2}",
+			"options": f"\n{LEVEL_1}\n{LEVEL_2}\n{LEVEL_3}",
 			"insert_after": "alt_approval_section",
 			"in_standard_filter": 1,
-			"description": "Level 2 when the grand total (company currency) is above the limit in Selling Settings",
+			"description": "Approval steps by the grand total (company currency), from the Approval Flow bands",
 			**_APPROVAL_FIELD,
 		},
 		{
@@ -116,21 +119,31 @@ CUSTOM_FIELDS = {
 			**_APPROVAL_FIELD,
 		},
 		{
+			"fieldname": "alt_sales_manager",
+			"label": "Sales Manager (Approver)",
+			"fieldtype": "Link",
+			"options": "User",
+			"insert_after": "order_type",
+			"description": "Pick the Sales Manager who approves this quotation (any Sales Manager in the company)",
+			"read_only_depends_on": "eval:doc.docstatus > 0 || [" + ", ".join(f"'{s}'" for s in PENDING_STATES) + "].includes(doc.workflow_state)",
+			"in_standard_filter": 1,
+		},
+		{
 			"fieldname": "alt_level_1_user",
 			"label": "Level 1 Approver (Sales Manager)",
 			"fieldtype": "Link",
 			"options": "User",
-			"insert_after": "alt_sales_person",
-			"description": "From the Sales Person tree; empty: any Sales Manager",
+			"insert_after": "alt_sales_manager",
+			"description": "The Sales Manager who acts now: the one picked above, or their delegate while on leave",
 			**_APPROVAL_FIELD,
 		},
 		{
 			"fieldname": "alt_level_2_user",
-			"label": "Level 2 Approver (Sales Director)",
+			"label": "Level 2 Approver",
 			"fieldtype": "Link",
 			"options": "User",
 			"insert_after": "alt_level_1_user",
-			"depends_on": f"eval:doc.alt_approval_level == '{LEVEL_2}'",
+			"depends_on": "eval:doc.alt_level_2_user || doc.alt_level_2_approver",
 			**_APPROVAL_FIELD,
 		},
 		{
@@ -159,7 +172,7 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Link",
 			"options": "User",
 			"insert_after": "alt_level_1_approved_on",
-			"depends_on": f"eval:doc.alt_approval_level == '{LEVEL_2}'",
+			"depends_on": "eval:doc.alt_level_2_user || doc.alt_level_2_approver",
 			**_APPROVAL_FIELD,
 		},
 		{
@@ -167,7 +180,7 @@ CUSTOM_FIELDS = {
 			"label": "Level 2 Approved On",
 			"fieldtype": "Datetime",
 			"insert_after": "alt_level_2_approver",
-			"depends_on": f"eval:doc.alt_approval_level == '{LEVEL_2}'",
+			"depends_on": "eval:doc.alt_level_2_user || doc.alt_level_2_approver",
 			**_APPROVAL_FIELD,
 		},
 		{
@@ -285,6 +298,7 @@ STATE_STYLES = {
 	DRAFT: "",
 	PENDING_MANAGER: "Warning",
 	PENDING_LEVEL_2: "Warning",
+	PENDING_MD: "Warning",
 	REJECTED: "Danger",
 	APPROVED: "Primary",
 	SENT_TO_CLIENT: "Info",
@@ -293,52 +307,78 @@ STATE_STYLES = {
 	LOST: "Danger",
 }
 
-# (state, doc_status, role that can edit in this state)
-STATES = [
-	(DRAFT, "0", SALES_USER),
-	(PENDING_MANAGER, "0", SALES_MANAGER),
-	(PENDING_LEVEL_2, "0", LEVEL_2_ROLE),
-	(REJECTED, "0", SALES_USER),
-	# Approved stays a draft so the owner can apply the approver's remarks (prices fixed,
-	# sales/quotation.py); Send to Client submits it
-	(APPROVED, "0", SALES_USER),
+# Quotation approval steps come from the Approval Flow (setup/approval_workflow.py). After Approved
+# the client decision is recorded by the salesperson: (state, doc_status, role that can edit there).
+CLIENT_STATES = [
 	(SENT_TO_CLIENT, "1", SALES_USER),
 	(CLIENT_APPROVED, "1", SALES_USER),
 	(REVISION_REQUESTED, "2", SALES_USER),
 	(LOST, "1", SALES_USER),
 ]
 
-# Approvers from the Sales Person tree (sales/hierarchy.py); empty = anyone with the role.
-# Frappe also evaluates these as the user who just acted, to create the next Workflow Actions
-# (the creator on submit, the Level 1 approver on Level 1 approval), so that user passes too;
-# sales/quotation.py check_approver stops anyone else server-side.
-LEVEL_1_USER = (
-	"(not doc.alt_level_1_user or frappe.session.user in (doc.alt_level_1_user, doc.owner)"
-	")"
-)
-LEVEL_2_USER = (
-	"(not doc.alt_level_2_user or frappe.session.user in (doc.alt_level_2_user, doc.alt_level_1_user)"
-	")"
-)
-NEEDS_LEVEL_2 = f"doc.alt_approval_level == '{LEVEL_2}' and {LEVEL_1_USER}"
-LEVEL_1_ONLY = f"doc.alt_approval_level != '{LEVEL_2}' and {LEVEL_1_USER}"
-
 # (from state, action, to state, allowed role, allow self approval, condition)
-TRANSITIONS = [
-	(DRAFT, "Submit for Approval", PENDING_MANAGER, SALES_USER, 1, None),
-	# Level 1: the creator's Sales Manager (never the person who created the quotation)
-	(PENDING_MANAGER, "Approve", APPROVED, SALES_MANAGER, 0, LEVEL_1_ONLY),
-	(PENDING_MANAGER, "Approve", PENDING_LEVEL_2, SALES_MANAGER, 0, NEEDS_LEVEL_2),
-	(PENDING_MANAGER, REJECT_ACTION, REJECTED, SALES_MANAGER, 0, LEVEL_1_USER),
-	# Level 2: above the Selling Settings limit, the Sales Director
-	(PENDING_LEVEL_2, "Approve", APPROVED, LEVEL_2_ROLE, 0, LEVEL_2_USER),
-	(PENDING_LEVEL_2, REJECT_ACTION, REJECTED, LEVEL_2_ROLE, 0, LEVEL_2_USER),
-	(REJECTED, "Resubmit", PENDING_MANAGER, SALES_USER, 1, None),
+CLIENT_TRANSITIONS = [
 	(APPROVED, "Send to Client", SENT_TO_CLIENT, SALES_USER, 1, None),
-	# Client decision, recorded by the salesperson
 	(SENT_TO_CLIENT, "Client Accepted", CLIENT_APPROVED, SALES_USER, 1, None),
 	(SENT_TO_CLIENT, "Client Requested Revision", REVISION_REQUESTED, SALES_USER, 1, None),
 	(SENT_TO_CLIENT, "Client Rejected", LOST, SALES_USER, 1, None),
+]
+
+# Approvers and their approval records: the approvals are logged as comments instead. The approver
+# fields still hold the data (workflow conditions, the approver popups and the reports use them).
+HIDDEN_APPROVAL_FIELDS = {
+	"alt_approval_band",
+	"alt_level_1_user", "alt_level_1_approver", "alt_level_1_approved_on", "alt_level_1_remarks",
+	"alt_level_2_user", "alt_level_2_approver", "alt_level_2_approved_on", "alt_level_2_remarks",
+	"alt_level_3_user", "alt_level_3_approver", "alt_level_3_approved_on", "alt_level_3_remarks",
+}
+
+# Level 3 (above 10,00,000 the Managing Director) and the band the document is in
+LEVEL_3_FIELDS = [
+	{
+		"fieldname": "alt_approval_band",
+		"label": "Approval Band",
+		"fieldtype": "Int",
+		"read_only": 1,
+		"insert_after": "alt_approval_level",
+		"description": "Band of the Approval Flow for the grand total (set on save; the workflow follows it)",
+		**_APPROVAL_FIELD,
+	},
+	{
+		"fieldname": "alt_level_3_user",
+		"label": "Level 3 Approver (Managing Director)",
+		"fieldtype": "Link",
+		"options": "User",
+		"insert_after": "alt_level_2_user",
+		"depends_on": "eval:doc.alt_level_3_user || doc.alt_level_3_approver",
+		**_APPROVAL_FIELD,
+	},
+	{
+		"fieldname": "alt_level_3_approver",
+		"label": "Level 3 Approved By",
+		"fieldtype": "Link",
+		"options": "User",
+		"insert_after": "alt_level_2_remarks",
+		"depends_on": "eval:doc.alt_level_3_user || doc.alt_level_3_approver",
+		**_APPROVAL_FIELD,
+	},
+	{
+		"fieldname": "alt_level_3_approved_on",
+		"label": "Level 3 Approved On",
+		"fieldtype": "Datetime",
+		"insert_after": "alt_level_3_approver",
+		"depends_on": "eval:doc.alt_level_3_user || doc.alt_level_3_approver",
+		**_APPROVAL_FIELD,
+	},
+	{
+		"fieldname": "alt_level_3_remarks",
+		"label": "Level 3 Approval Remarks",
+		"fieldtype": "Small Text",
+		"insert_after": "alt_level_3_approved_on",
+		"depends_on": "eval:doc.alt_level_3_remarks",
+		"description": "Changes the Managing Director asked for when approving",
+		**_APPROVAL_FIELD,
+	},
 ]
 
 
@@ -346,7 +386,11 @@ def execute():
 	if not frappe.db.exists("DocType", "Quotation"):
 		return  # ERPNext not installed on this site
 
-	create_custom_fields(CUSTOM_FIELDS, update=True)
+	quotation_fields = CUSTOM_FIELDS["Quotation"] + LEVEL_3_FIELDS
+	for field in quotation_fields:
+		if field["fieldname"] in HIDDEN_APPROVAL_FIELDS:
+			field["hidden"] = 1  # shown as comments on the timeline instead (sales/quotation.py)
+	create_custom_fields({**CUSTOM_FIELDS, "Quotation": quotation_fields}, update=True)
 	_hide_unused_fields()
 	_lead_phone_fields()
 	_set_customer_stages()
@@ -359,7 +403,13 @@ def execute():
 	_create_role()
 	_create_workflow_states()
 	_create_workflow_actions()
+	from alantech_erp.sales.approval_routing import seed_default_flows
+
+	seed_default_flows()  # Approval Flow doctype rows for the routing (sales and purchase)
 	_create_workflow()
+	from alantech_erp.setup.approval_permissions import execute as approver_read_permissions
+
+	approver_read_permissions()  # approvers can open the documents they approve
 	frappe.db.commit()
 
 
@@ -380,87 +430,38 @@ def _create_workflow_states():
 
 
 def _create_workflow_actions():
-	for action in dict.fromkeys(t[1] for t in TRANSITIONS):
+	for action in dict.fromkeys(t[1] for t in CLIENT_TRANSITIONS):
 		if not frappe.db.exists("Workflow Action Master", action):
 			frappe.get_doc(
 				{"doctype": "Workflow Action Master", "workflow_action_name": action}
 			).insert(ignore_permissions=True)
 
 
-def _approved_stays_draft(workflow):
-	"""Workflows made before CRM-F07 approval remarks submitted the quotation on Approve; now Approved
-	is a draft the owner can edit and Send to Client submits it. Changed once (True: changed)."""
-	changed = False
-	for row in workflow.states:
-		if row.state == APPROVED and cstr(row.doc_status) != "0":
-			row.doc_status = "0"
-			row.allow_edit = SALES_USER
-			changed = True
-	return changed
-
-
 def _create_workflow():
-	if frappe.db.exists("Workflow", WORKFLOW_NAME):
-		workflow = frappe.get_doc("Workflow", WORKFLOW_NAME)
-		if any("doc.owner" in (row.condition or "") for row in workflow.transitions):
-			# current version: leave any changes made in the Workflow form alone, except this one
-			if _approved_stays_draft(workflow):
-				workflow.save(ignore_permissions=True)
-				print(f"{WORKFLOW_NAME}: Approved is now editable by the owner; Send to Client submits the quotation.")
-			return
-		# created before Level 2 / hierarchy approvers existed: rebuild the states and transitions once
-		_set_states_and_transitions(workflow)
-		workflow.save(ignore_permissions=True)
-		print(f"{WORKFLOW_NAME}: approvals now follow the Sales Person tree (Level 1 Sales Manager, Level 2 Sales Director).")
-		return
+	"""Approval steps from the Approval Flow (setup/approval_workflow.py), then the client decision."""
+	from alantech_erp.setup.approval_workflow import sync_workflow
 
-	if frappe.db.exists("Workflow", {"document_type": "Quotation", "is_active": 1}):
-		print(f"Skipped {WORKFLOW_NAME}: another active Quotation workflow exists.")
-		return
-
-	workflow = frappe.new_doc("Workflow")
-	workflow.update(
-		{
-			"workflow_name": WORKFLOW_NAME,
-			"document_type": "Quotation",
-			"workflow_state_field": "workflow_state",
-			"is_active": 1,
-			# Workflow Action emails to the approvers of each pending state
-			"send_email_alert": 1,
-		}
+	is_new = not frappe.db.exists("Workflow", WORKFLOW_NAME)
+	sync_workflow(
+		"Quotation",
+		approved=("0", SALES_USER),  # Approved stays a draft so the owner can apply the remarks
+		extra_states=CLIENT_STATES,
+		extra_transitions=[
+			{"state": s, "action": a, "next_state": n, "allowed": r, "self_approval": sa, "condition": c}
+			for s, a, n, r, sa, c in CLIENT_TRANSITIONS
+		],
 	)
-	_set_states_and_transitions(workflow)
-	workflow.insert(ignore_permissions=True)
-
-	# Inserting the workflow puts every existing submitted quotation in "Approved".
-	# Move the ones already ordered or lost to the matching state.
-	for status, state in (("Ordered", CLIENT_APPROVED), ("Partially Ordered", CLIENT_APPROVED), ("Lost", LOST)):
-		frappe.db.set_value(
-			"Quotation",
-			{"docstatus": 1, "status": status},
-			"workflow_state",
-			state,
-			update_modified=False,
-		)
-
-
-def _set_states_and_transitions(workflow):
-	workflow.set("states", [])
-	workflow.set("transitions", [])
-	for state, doc_status, role in STATES:
-		workflow.append("states", {"state": state, "doc_status": doc_status, "allow_edit": role})
-	for state, action, next_state, role, self_approval, condition in TRANSITIONS:
-		workflow.append(
-			"transitions",
-			{
-				"state": state,
-				"action": action,
-				"next_state": next_state,
-				"allowed": role,
-				"allow_self_approval": self_approval,
-				"condition": condition,
-			},
-		)
+	if is_new and frappe.db.exists("Workflow", WORKFLOW_NAME):
+		# Inserting the workflow puts every existing submitted quotation in "Approved".
+		# Move the ones already ordered or lost to the matching state.
+		for status, state in (("Ordered", CLIENT_APPROVED), ("Partially Ordered", CLIENT_APPROVED), ("Lost", LOST)):
+			frappe.db.set_value(
+				"Quotation",
+				{"docstatus": 1, "status": status},
+				"workflow_state",
+				state,
+				update_modified=False,
+			)
 
 
 # Quotation fields Alantech did not use in Zoho CRM (requirements: coupon, incoterm, shipping rule, UTM...)
