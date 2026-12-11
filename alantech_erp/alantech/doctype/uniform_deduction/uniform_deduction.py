@@ -312,22 +312,25 @@ def raise_deduction(employee):
 
 def notify_hr_managers(request):
 	from alantech_erp.alantech.doctype.document.document import get_hr_managers, send_notification
+	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+		render_notification,
+	)
 
 	amount = fmt_money(request.deduction_amount, currency=request.currency)
-	subject = _("Confirm uniform deduction: {0} for {1}").format(amount, request.employee_label())
 	lines = "<br>".join(
 		f"&bull; {get_link_to_form('Employee Uniform Issue', row.employee_uniform_issue)} &ndash; "
 		f"{formatdate(row.issue_date)} &ndash; {fmt_money(row.amount, currency=request.currency)}"
 		for row in request.items
 	)
-	message = (
-		_("{0} resigned on {1}, within {2} year(s) of these uniform issues:").format(
-			request.employee_label(), formatdate(request.resignation_date), request.period_years)
-		+ "<br>" + lines + "<br><br>"
-		+ _("Uniform deduction ({0}): {1}.").format(_(request.deduction_rule), amount) + " "
-		+ _("Open {0} to Confirm or Skip it. Nothing is deducted unless an HR Manager confirms.").format(
-			get_link_to_form(DOCTYPE, request.name))
-	)
+	subject, message = render_notification("uniform_deduction_confirm", {
+		"amount": amount,
+		"employee": request.employee_label(),
+		"resignation_date": formatdate(request.resignation_date),
+		"years": request.period_years,
+		"lines": lines,
+		"rule": _(request.deduction_rule),
+		"link": get_link_to_form(DOCTYPE, request.name),
+	})
 	send_notification(get_hr_managers(), subject, message, request)
 
 

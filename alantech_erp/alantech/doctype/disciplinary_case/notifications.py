@@ -92,6 +92,9 @@ def status_changed(case, old_status):
 
 def send(case, users, subject, text, allow_employee=False):
 	from alantech_erp.alantech.doctype.document.document import send_notification
+	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+		render_notification,
+	)
 
 	employee_user = frappe.db.get_value("Employee", case.employee, "user_id")
 	users = [
@@ -100,12 +103,10 @@ def send(case, users, subject, text, allow_employee=False):
 	]
 	if not users:
 		return
-	who = escape_html(f"{case.employee_name} ({case.employee})")
-	message = (
-		f"<p>{text}</p>"
-		f"<table style='margin:8px 0'>"
-		f"<tr><td style='padding:2px 12px 2px 0;color:#6b7280'>{_('Employee')}</td><td><b>{who}</b></td></tr>"
-		f"<tr><td style='padding:2px 12px 2px 0;color:#6b7280'>{_('Status')}</td><td><b>{escape_html(_(case.status))}</b></td></tr>"
-		f"</table>"
-	)
+	subject, message = render_notification("disciplinary_update", {
+		"subject_text": subject,
+		"status_text": text,
+		"who": escape_html(f"{case.employee_name} ({case.employee})"),
+		"status": escape_html(_(case.status)),
+	})
 	send_notification(users, subject, message, case)

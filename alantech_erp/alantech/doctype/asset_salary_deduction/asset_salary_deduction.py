@@ -182,15 +182,22 @@ class AssetSalaryDeduction(Document):
 	def notify_hr_managers(self):
 		from alantech_erp.alantech.doctype.document.document import get_hr_managers, send_notification
 
+		from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+			render_notification,
+		)
+
 		who = f"{self.employee_name} ({self.employee})"
 		amount = fmt_money(self.deduction_amount, currency=self.currency)
 		units = f" &times; {cint(self.qty)}" if cint(self.qty) > 1 else ""
-		subject = _("Asset missing: {0} will be deducted from the salary of {1}").format(amount, who)
-		message = _("{0} did not return asset {1}{2}. {3} will be deducted from the salary on {4} (Asset Salary Deduction {5}).").format(
-			who, get_link_to_form("Asset", self.asset) + " &ndash; " + frappe.utils.escape_html(self.asset_name or ""),
-			units, amount, formatdate(self.payroll_date), get_link_to_form(self.doctype, self.name))
-		if self.remarks:
-			message += "<br><br>" + frappe.utils.escape_html(self.remarks)
+		subject, message = render_notification("asset_missing_deduction", {
+			"who": who,
+			"amount": amount,
+			"asset": get_link_to_form("Asset", self.asset) + " &ndash; " + frappe.utils.escape_html(self.asset_name or ""),
+			"units": units,
+			"payroll_date": formatdate(self.payroll_date),
+			"deduction": get_link_to_form(self.doctype, self.name),
+			"remarks": frappe.utils.escape_html(self.remarks) if self.remarks else "",
+		})
 		send_notification(get_hr_managers(), subject, message, self)
 
 

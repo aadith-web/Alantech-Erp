@@ -947,6 +947,7 @@ after_install = [
     ]
 after_migrate = [
     "alantech_erp.install.apply_branding",
+    "alantech_erp.alantech.doctype.notification_email_template.notification_email_template.ensure_templates",
     "alantech_erp.install.fix_dashboard_chart_types",
     "alantech_erp.setup.access.extend_role_profiles",
     "alantech_erp.org_structure.setup_if_ready",
