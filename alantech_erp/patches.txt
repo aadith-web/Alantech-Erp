@@ -49,3 +49,4 @@ alantech_erp.patches.v16.date_format_dd_mm_yyyy
 alantech_erp.patches.v16.passport_on_employee_documents
 alantech_erp.patches.v16.session_log_mark_absent_default
 alantech_erp.patches.v16.user_management_rights
+alantech_erp.patches.v16.default_list_sort_creation

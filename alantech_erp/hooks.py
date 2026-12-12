@@ -956,6 +956,8 @@ after_install = [
     "alantech_erp.install.apply_branding"
     ]
 after_migrate = [
+    # Newest first (Created On, descending) as the default list sort for every DocType (setup/default_list_sort.py)
+    "alantech_erp.setup.default_list_sort.apply_default_list_sort",
     # Item code fields on Item (setup/item_classification.py)
     "alantech_erp.setup.item_classification.ensure_item_fields",
     "alantech_erp.install.apply_branding",
