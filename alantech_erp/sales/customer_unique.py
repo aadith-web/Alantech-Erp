@@ -257,6 +257,10 @@ def customers_with_email(key, exclude=None):
 def _duplicate_message(found):
 	lines = []
 	for label, value, name, customer_name, disabled in found:
+		if not frappe.has_permission("Customer", "read", name):  # another team's customer: no name, no link
+			hidden = _("Customer already exists with this {0} {1}. It belongs to another team: ask your Sales Manager to open it.")
+			lines.append(f"<li>{hidden.format(label, frappe.bold(value))}</li>")
+			continue
 		line = _("Customer already exists with this {0} {1}: {2}").format(
 			label,
 			frappe.bold(value),
@@ -378,9 +382,17 @@ def _conflicts_for(customer, mobile_no=None, email_id=None):
 
 @frappe.whitelist()
 def find_contact_conflicts(customer=None, mobile_no=None, email_id=None):
-	"""Shown as Yes / No before a customer is saved with a Mobile No / Email ID held by another customer."""
+	"""Shown as Yes / No before a customer is saved with a Mobile No / Email ID held by another customer.
+
+	Customers the user may not open are hidden: no name, no link, only a generic label.
+	"""
 	frappe.has_permission("Customer", "read", throw=True)
-	return _conflicts_for(customer or None, mobile_no, email_id)
+	rows = _conflicts_for(customer or None, mobile_no, email_id)
+	for row in rows:
+		if not frappe.has_permission("Customer", "read", row["customer"]):
+			row["customer"] = None
+			row["customer_name"] = _("a customer in another team")
+	return rows
 
 
 @frappe.whitelist()
@@ -392,6 +404,12 @@ def release_contact_values(customer=None, mobile_no=None, email_id=None):
 	mkey = mobile_key(mobile_no) if mobile_no else None
 	ekey = email_key(email_id) if email_id else None
 	names = sorted({c["customer"] for c in _conflicts_for(customer or None, mobile_no, email_id)})
+	for name in names:  # a customer in another team is not changed from here (the save stops)
+		if not frappe.has_permission("Customer", "write", name):
+			frappe.throw(
+				_("A customer in another team has this Mobile No / Email ID. Ask its owner to change it, then save this customer."),
+				title=_("Customer In Another Team"),
+			)
 
 	# check every customer first, so nothing changes unless all of them can stay valid
 	plans = [_release_plan(name, mkey, ekey) for name in names]

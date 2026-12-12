@@ -145,7 +145,12 @@ def _lead_conflicts(lead, mobile_no=None, email_id=None):
 def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
 	"""Shown as Yes / No before a lead is saved with a Mobile No / Email ID another lead has."""
 	frappe.has_permission("Lead", "read", throw=True)
-	return _lead_conflicts(lead or None, mobile_no, email_id)
+	rows = _lead_conflicts(lead or None, mobile_no, email_id)
+	for row in rows:  # leads the user may not open: no name, no link
+		if not frappe.has_permission("Lead", "read", row["lead"]):
+			row["lead"] = None
+			row["lead_title"] = _("a lead in another team")
+	return rows
 
 
 @frappe.whitelist()
@@ -159,6 +164,12 @@ def release_lead_values(lead=None, mobile_no=None, email_id=None):
 	mkey = mobile_key(mobile_no) if mobile_no else None
 	ekey = email_key(email_id) if email_id else None
 	names = sorted({c["lead"] for c in _lead_conflicts(lead or None, mobile_no, email_id)})
+	for name in names:  # a lead in another team is not changed from here (the save stops)
+		if not frappe.has_permission("Lead", "write", name):
+			frappe.throw(
+				_("A lead in another team has this Mobile No / Email ID. Ask its owner to change it, then save this lead."),
+				title=_("Lead In Another Team"),
+			)
 	plans = [_lead_release_plan(name, mkey, ekey) for name in names]
 	for plan in plans:
 		_apply_lead_release(plan, mkey, ekey)

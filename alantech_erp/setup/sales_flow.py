@@ -21,7 +21,7 @@ by the sales hierarchy) is upgraded once.
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils import cstr
+from frappe.utils import cint, cstr
 
 from alantech_erp.sales import (
 	APPROVED,
@@ -396,6 +396,7 @@ def execute():
 	_set_customer_stages()
 	_set_customer_tax_types()
 	_customer_form_rules()
+	_sales_role_permissions()
 	_lead_form_rules()
 	_create_sales_stages()
 	_deal_stage_follows_quotation()
@@ -602,6 +603,8 @@ CUSTOMER_PROPERTIES = [
 	# ERPNext hides both (read-only, fetched from the Primary Contact): unhidden here so a customer
 	# made from a Lead, or a new one, shows and takes them
 	("mobile_no", "hidden", "0", "Check"),
+	# Quick entry: mandatory on a new customer, so it must show there too (a hidden required field blocked Save)
+	("mobile_no", "allow_in_quick_entry", "1", "Check"),
 	# Phone: Frappe checks the number format and the phone keypad; sales/customer_unique.py
 	# also checks new and changed values (country code, one customer per number)
 	("mobile_no", "fieldtype", "Phone", "Select"),
@@ -610,6 +613,7 @@ CUSTOMER_PROPERTIES = [
 	("mobile_no", "mandatory_depends_on", _NEW, "Code"),
 	("mobile_no", "description", "With country code, e.g. +91 98470 12345. Unique: one customer per mobile number.", "Small Text"),
 	("email_id", "hidden", "0", "Check"),
+	("email_id", "allow_in_quick_entry", "1", "Check"),
 	("email_id", "fieldtype", "Data", "Select"),
 	("email_id", "options", "", "Text"),
 	("email_id", "read_only_depends_on", "eval:!doc.__islocal", "Code"),
@@ -628,10 +632,12 @@ CUSTOMER_PROPERTIES = [
 ]
 
 
-# Lead: Mobile No and Email ID are mandatory
+# Lead: Mobile No and Email ID are mandatory; Lead Source and Description (notes) too, as in Zoho
 LEAD_PROPERTIES = [
 	("mobile_no", "reqd", "1", "Check"),
 	("email_id", "reqd", "1", "Check"),
+	("source", "reqd", "1", "Check"),
+	("notes", "reqd", "1", "Check"),
 ]
 
 
@@ -658,6 +664,36 @@ def _customer_form_rules():
 			make_property_setter("Customer", field, prop, value, prop_type, validate_fields_for_doctype=False)
 	frappe.clear_cache(doctype="Customer")
 	setup_keys()
+
+
+# Role rights the sales flow relies on (Custom DocPerm rows, set once and kept after that)
+#   Customer: a Sales Manager changes locked fields and moves contact values (sales/customer.py,
+#             sales/customer_unique.py), which needs write. Standard ERPNext gives read only.
+#   Sales Order: Sales User (Sales Engineers) do not cancel or amend a confirmed order; a Sales
+#             Manager still does. Standard ERPNext lets Sales User cancel and amend.
+#   Technical Offer: Sales Engineers create and edit the offer behind a quotation (Sales User is
+#             read only in the doctype JSON). Submitting it stays as it is.
+SALES_ROLE_PERMISSIONS = [
+	("Customer", "Sales Manager", {"write": 1}),
+	("Sales Order", "Sales User", {"cancel": 0, "amend": 0}),
+	("Technical Offer", "Sales User", {"create": 1, "write": 1}),
+]
+
+
+def _sales_role_permissions():
+	from frappe.permissions import add_permission, update_permission_property
+
+	for doctype, role, rights in SALES_ROLE_PERMISSIONS:
+		if not frappe.db.exists("DocType", doctype) or not frappe.db.exists("Role", role):
+			continue
+		if not frappe.db.exists("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0}):
+			add_permission(doctype, role, 0)
+		for ptype, value in rights.items():
+			current = frappe.db.get_value(
+				"Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0}, ptype
+			)
+			if cint(current) != value:
+				update_permission_property(doctype, role, 0, ptype, value)
 
 
 # --------------------------------------------------------------------------- Customer tax type
