@@ -97,6 +97,14 @@ web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # Role Profile roles editor for user managers, not only System Manager (setup/user_management.py)
+    "Role Profile": "public/js/role_profile.js",
+    # Edit Category Chain button on a Category form: the same dialog as the list (setup/item_category_chain.py)
+    "Item Category Master": "public/js/item_category_master_list.js",
+    # Raw material items: Category > Sub > Micro picks, the code and attribute inputs (setup/item_classification.py)
+    "Item": "public/js/item.js",
+    # Publish a classification, its attribute values, copy values (alantech/doctype/item_classification)
+    "Item Classification": "public/js/item_classification.js",
     # Disciplinary Case picker on a grievance (ClickUp 14yr2e58rwy)
     "Employee Grievance": "public/js/employee_grievance.js",
     # Grade / Sub Band / Amount on Employee Promotion (ClickUp 14yr2e58nc6)
@@ -144,6 +152,8 @@ extend_doctype_class = {
 # Employee import summary (setup/employee_user.py): Employee.on_update clears the whole cache
 persistent_cache_keys = ["alt_employee_import_notes|*"]
 doctype_list_js = {
+    # "Create Category Chain": a Category with its Sub and Micro Categories in one save (setup/item_category_chain.py)
+    "Item Category Master": "public/js/item_category_master_list.js",
     "Employee": "public/js/employee_list.js",
     "Holiday List Assignment": "public/js/holiday_list_assignment_list.js",
     # Add Loan lists the Approved Loan Applications without a Loan (HR-F05-x)
@@ -151,6 +161,8 @@ doctype_list_js = {
     # Add Loan Disbursement lists the Sanctioned loans waiting to be paid out (HR-F05-x)
     "Loan Disbursement": "public/js/loan_disbursement_list.js",
     "Employee Checkin": "public/js/employee_checkin_list.js",
+    # enabled roles by default (ClickUp 14yr2e5942j)
+    "Role": "public/js/role_list.js",
 }
 
 # Svg Icons
@@ -293,6 +305,8 @@ has_permission = {
 # 	"ToDo": "custom_app.overrides.CustomToDo"
 # }
 override_doctype_class = {
+    # Raw material items: code and name from the Micro Category (setup/item_classification.py)
+    "Item": "alantech_erp.setup.item_classification.AlantechItem",
     # Employee import: unused rows of the Series-pre-filled template are skipped (setup/employee_import.py)
     "Data Import": "alantech_erp.setup.employee_import.AlantechDataImport",
     # a grouped asset can be returned by the employee who holds it (ClickUp 14yr2e58t39,
@@ -479,7 +493,13 @@ doc_events = {
     },
     "Dashboard Chart": {"validate": "alantech_erp.install.dashboard_chart_validate"},
     # Loan Management flow (HR-F05-x): an HR Manager is also a Loan Manager
-    "User": {"validate": "alantech_erp.setup.loan_roles.user_validate"},
+    # + only a System Manager gives / removes admin roles (setup/user_management.py, ClickUp 14yr2e5942j)
+    "User": {"validate": [
+        "alantech_erp.setup.loan_roles.user_validate",
+        "alantech_erp.setup.user_management.user_validate",
+    ]},
+    "Role Profile": {"validate": "alantech_erp.setup.user_management.role_profile_validate"},
+    "Role": {"validate": "alantech_erp.setup.user_management.role_validate"},
     # new Loan Products get the employee loan ledgers for accounts left blank (HR-F05-x)
     # new Loan Products get a generated Product Code, LP-0001 ... (setup/loan_product_code.py)
     "Loan Product": {"before_insert": [
@@ -945,7 +965,12 @@ after_install = [
     "alantech_erp.install.apply_branding"
     ]
 after_migrate = [
+    # Newest first (Created On, descending) as the default list sort for every DocType (setup/default_list_sort.py)
+    "alantech_erp.setup.default_list_sort.apply_default_list_sort",
+    # Item code fields on Item (setup/item_classification.py)
+    "alantech_erp.setup.item_classification.ensure_item_fields",
     "alantech_erp.install.apply_branding",
+    "alantech_erp.alantech.doctype.notification_email_template.notification_email_template.ensure_templates",
     "alantech_erp.install.fix_dashboard_chart_types",
     "alantech_erp.setup.access.extend_role_profiles",
     "alantech_erp.org_structure.setup_if_ready",
@@ -1010,6 +1035,8 @@ after_migrate = [
     "alantech_erp.setup.loan_permissions.execute",
     # HR Manager / HR User may open the Import dialog (Data Import rights, Employee import)
     "alantech_erp.setup.data_import_permissions.execute",
+    # HR Manager / HR User / Managing Director manage users and roles (ClickUp 14yr2e5942j)
+    "alantech_erp.setup.user_management.execute",
     # HR Settings > Default Notice Period (Days); Employee > Notice Period tab (ClickUp 14yr2e57r71)
     "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.execute",
     # Employee Grade Level / Band / Sub Bands table; Sub Band master A to E (ClickUp 14yr2e586v1)
@@ -1074,8 +1101,23 @@ standard_queries = {
 }
 
 # Employee Self Service: the signed-in user's Employee for the ESS cards and My Profile page
-extend_bootinfo = ["alantech_erp.employee_self_service.boot.extend_bootinfo"]
+extend_bootinfo = [
+    "alantech_erp.employee_self_service.boot.extend_bootinfo",
+    # Employee Self Service > My Team (Department Manager Dashboard) only for Reports To managers
+    "alantech_erp.employee_self_service.team_dashboard.extend_bootinfo",
+    # HR & Payroll / Sales & CRM sidebar items by designation, from the sidebar workbook
+    # (ClickUp 14yr2e5942j; setup/sidebar_permissions.py)
+    "alantech_erp.setup.sidebar_permissions.extend_bootinfo",
+    # Users module only for user managers (setup/user_management.py)
+    "alantech_erp.setup.user_management.extend_bootinfo",
+]
 
 # /desk home (alantech_branding): the HR & Payroll card opens the HR Manager Dashboard for
 # HR Managers and HR Users (hr_and_payroll/home.py)
-alantech_home_links = ["alantech_erp.hr_and_payroll.home.home_links"]
+alantech_home_links = [
+    "alantech_erp.hr_and_payroll.home.home_links",
+    # no module card for a module the designation has no access to (ClickUp 14yr2e5942j)
+    "alantech_erp.setup.sidebar_permissions.home_links",
+    # User / Role Management links only for user managers (setup/user_management.py)
+    "alantech_erp.setup.user_management.home_links",
+]

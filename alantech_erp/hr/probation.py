@@ -89,6 +89,10 @@ def department_heads(employee):
 
 
 def alert_probation_ending(employee):
+	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+		render_notification,
+	)
+
 	if already_reminded(employee):
 		return False
 
@@ -99,7 +103,6 @@ def alert_probation_ending(employee):
 	who = f"{employee.employee_name} ({employee.name})"
 	when = _("today") if days == 0 else _("in {0} day(s)").format(days)
 
-	subject = _("Probation ending: {0} on {1}").format(who, formatdate(end))
 	details = [
 		(_("Employee"), who),
 		(_("Department"), employee.department),
@@ -110,12 +113,9 @@ def alert_probation_ending(employee):
 	rows = "".join(
 		f"<tr><td style='padding:2px 12px 2px 0;color:#6b7280'>{label}</td><td><b>{escape_html(str(value))}</b></td></tr>"
 		for label, value in details if value)
-	message = (
-		_("The probation of {0} ends {1}.").format(escape_html(who), when)
-		+ f"<table style='margin:8px 0'>{rows}</table>"
-		+ _("Please start the confirmation process: review the employee's performance and confirm, extend the "
-			"probation, or end the employment before the Confirmation Date.")
-	)
+	subject, message = render_notification("probation_ending", {
+		"who": who, "end_date": formatdate(end), "when": when, "details_rows": rows,
+	})
 
 	doc = frappe.get_doc("Employee", employee.name)
 	send_notification(heads + hr_managers, subject, message, doc)

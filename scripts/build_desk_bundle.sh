@@ -16,6 +16,7 @@ FILES=(
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
+  default_list_sort.js
   employee_hub_fallback.js
   naming_series_hidden.js
   form_drawer.js

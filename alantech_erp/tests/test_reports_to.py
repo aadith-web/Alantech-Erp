@@ -68,7 +68,8 @@ class TestReportsTo(TestCase):
 	def test_manager_roles(self):
 		roles = rt.manager_roles()
 		self.assertIn("HR Manager", roles)
-		self.assertIn("Projects Manager", roles)
+		self.assertIn("Stock Manager", roles)
+		self.assertNotIn("Projects Manager", roles)  # disabled role (designation_roles.DISABLED_ROLES)
 		self.assertIn("Leave Approver", roles)
 		self.assertNotIn("System Manager", roles)
 		self.assertNotIn("Employee", roles)
@@ -77,7 +78,7 @@ class TestReportsTo(TestCase):
 		for roles, expected in (
 			(["Employee"], False),
 			(["Employee", "System Manager"], False),  # System Manager alone does not count
-			(["Employee", "Projects Manager"], True),
+			(["Employee", "Stock Manager"], True),
 			(["Employee", "Leave Approver"], True),
 		):
 			with self.subTest(roles=roles):
