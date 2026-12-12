@@ -66,6 +66,12 @@ def check_approver(doc, field, level):
 	"""Only the approver named on the quotation may act at that level (System Manager excepted)."""
 	expected = doc.get(field) if field else None
 	user = frappe.session.user
+	if user == doc.owner and user != "Administrator":  # no self-approval, even when no approver is named
+		frappe.throw(
+			_("You made this quotation, so another approver must act on it."),
+			frappe.PermissionError,
+			title=_("Not Allowed"),
+		)
 	if not expected or user == expected or user == "Administrator" or "System Manager" in frappe.get_roles(user):
 		return
 	frappe.throw(

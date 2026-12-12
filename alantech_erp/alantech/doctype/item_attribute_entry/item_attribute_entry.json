@@ -1,0 +1,26 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 10:17:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["attribute", "is_mandatory", "allowed_values", "value"],
+ "fields": [
+  {"fieldname": "attribute", "fieldtype": "Link", "label": "Attribute", "options": "Item Attribute", "read_only": 1, "in_list_view": 1, "columns": 3},
+  {"default": "0", "fieldname": "is_mandatory", "fieldtype": "Check", "label": "Mandatory", "read_only": 1, "in_list_view": 1, "columns": 1},
+  {"fieldname": "allowed_values", "fieldtype": "Small Text", "label": "Allowed Values", "read_only": 1, "in_list_view": 1, "columns": 3},
+  {"fieldname": "value", "fieldtype": "Data", "label": "Value", "in_list_view": 1, "columns": 3}
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 10:17:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Item Attribute Entry",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "editable_grid": 1
+}
