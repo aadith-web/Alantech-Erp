@@ -673,10 +673,14 @@ def _customer_form_rules():
 #             Manager still does. Standard ERPNext lets Sales User cancel and amend.
 #   Technical Offer: Sales Engineers create and edit the offer behind a quotation (Sales User is
 #             read only in the doctype JSON). Submitting it stays as it is.
+#   Item: sales users pick items on quotations and orders, so they need read (live site showed
+#             "No permission for Item" for Sales Engineers). Read only.
 SALES_ROLE_PERMISSIONS = [
 	("Customer", "Sales Manager", {"write": 1}),
 	("Sales Order", "Sales User", {"cancel": 0, "amend": 0}),
 	("Technical Offer", "Sales User", {"create": 1, "write": 1}),
+	("Item", "Sales User", {"read": 1}),
+	("Item", "Sales Manager", {"read": 1}),
 ]
 
 
