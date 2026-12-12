@@ -99,6 +99,12 @@ web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 doctype_js = {
     # Role Profile roles editor for user managers, not only System Manager (setup/user_management.py)
     "Role Profile": "public/js/role_profile.js",
+    # Edit Category Chain button on a Category form: the same dialog as the list (setup/item_category_chain.py)
+    "Item Category Master": "public/js/item_category_master_list.js",
+    # Raw material items: Category > Sub > Micro picks, the code and attribute inputs (setup/item_classification.py)
+    "Item": "public/js/item.js",
+    # Publish a classification, its attribute values, copy values (alantech/doctype/item_classification)
+    "Item Classification": "public/js/item_classification.js",
     # Disciplinary Case picker on a grievance (ClickUp 14yr2e58rwy)
     "Employee Grievance": "public/js/employee_grievance.js",
     # Grade / Sub Band / Amount on Employee Promotion (ClickUp 14yr2e58nc6)
@@ -146,6 +152,8 @@ extend_doctype_class = {
 # Employee import summary (setup/employee_user.py): Employee.on_update clears the whole cache
 persistent_cache_keys = ["alt_employee_import_notes|*"]
 doctype_list_js = {
+    # "Create Category Chain": a Category with its Sub and Micro Categories in one save (setup/item_category_chain.py)
+    "Item Category Master": "public/js/item_category_master_list.js",
     "Employee": "public/js/employee_list.js",
     "Holiday List Assignment": "public/js/holiday_list_assignment_list.js",
     # Add Loan lists the Approved Loan Applications without a Loan (HR-F05-x)
@@ -297,6 +305,8 @@ has_permission = {
 # 	"ToDo": "custom_app.overrides.CustomToDo"
 # }
 override_doctype_class = {
+    # Raw material items: code and name from the Micro Category (setup/item_classification.py)
+    "Item": "alantech_erp.setup.item_classification.AlantechItem",
     # Employee import: unused rows of the Series-pre-filled template are skipped (setup/employee_import.py)
     "Data Import": "alantech_erp.setup.employee_import.AlantechDataImport",
     # a grouped asset can be returned by the employee who holds it (ClickUp 14yr2e58t39,
@@ -946,6 +956,8 @@ after_install = [
     "alantech_erp.install.apply_branding"
     ]
 after_migrate = [
+    # Item code fields on Item (setup/item_classification.py)
+    "alantech_erp.setup.item_classification.ensure_item_fields",
     "alantech_erp.install.apply_branding",
     "alantech_erp.alantech.doctype.notification_email_template.notification_email_template.ensure_templates",
     "alantech_erp.install.fix_dashboard_chart_types",

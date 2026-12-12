@@ -1,0 +1,26 @@
+{
+ "actions": [],
+ "creation": "2026-12-09 10:15:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": ["attribute", "attribute_type", "is_mandatory", "sort_order"],
+ "fields": [
+  {"fieldname": "attribute", "fieldtype": "Link", "label": "Attribute", "options": "Item Attribute", "reqd": 1, "in_list_view": 1, "columns": 4},
+  {"default": "Dropdown list", "fieldname": "attribute_type", "fieldtype": "Select", "label": "Type", "options": "Dropdown list\nText", "reqd": 1, "in_list_view": 1, "columns": 2},
+  {"default": "0", "fieldname": "is_mandatory", "fieldtype": "Check", "label": "Mandatory", "in_list_view": 1, "columns": 1},
+  {"fieldname": "sort_order", "fieldtype": "Int", "label": "Order", "in_list_view": 1, "columns": 1}
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-09 10:15:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Item Classification Attribute",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "editable_grid": 1
+}
