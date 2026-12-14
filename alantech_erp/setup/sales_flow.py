@@ -689,8 +689,9 @@ SALES_ROLE_PERMISSIONS = [
 	("Customer", "Sales Manager", {"write": 1}),
 	("Sales Order", "Sales User", {"cancel": 0, "amend": 0}),
 	("Technical Offer", "Sales User", {"create": 1, "write": 1}),
-	("Item", "Sales User", {"read": 1}),
-	("Item", "Sales Manager", {"read": 1}),
+	("Item", "Sales User", {"read": 1, "select": 1}),
+	("Item", "Sales Manager", {"read": 1, "select": 1}),
+	("Item", "Sales Engineer", {"read": 1, "select": 1}),
 ]
 
 
