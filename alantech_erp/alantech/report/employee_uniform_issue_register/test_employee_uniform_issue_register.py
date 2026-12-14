@@ -136,7 +136,8 @@ class IntegrationTestEmployeeUniformIssueRegister(IntegrationTestCase):
 		self.assertEqual(
 			[c["label"] for c in columns],
 			["EUI No", "Issue Date", "Employee", "Employee Name", "Department", "Item Code", "Item Name",
-			 "Size", "Qty", "Rate", "Amount", "Stock Entry"],
+			 "Size", "Qty", "Rate", "Amount", "Stock Entry", "Source", "Reason", "Reissue Request",
+			 "Salary Deduction"],
 		)
 
 	def test_one_row_per_item_with_issue_details(self):

@@ -1,0 +1,414 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-14 10:00:00.000000",
+ "description": "An employee's request for a new uniform item when the one issued is damaged, lost or does not fit. HR approves or rejects it; the store issues the uniform only after approval.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "employee",
+  "employee_name",
+  "department",
+  "designation",
+  "company",
+  "column_break_main",
+  "request_date",
+  "status",
+  "date_of_joining",
+  "uniform_section",
+  "uniform_item",
+  "item_name",
+  "size",
+  "qty",
+  "column_break_uniform",
+  "reason",
+  "reason_detail",
+  "photo",
+  "deduction_section",
+  "last_issue_date",
+  "last_uniform_issue",
+  "days_since_last_issue",
+  "column_break_deduction",
+  "salary_deduction_applicable",
+  "estimated_deduction",
+  "deduction_basis",
+  "deduction_change_reason",
+  "deduction_set_manually",
+  "approval_section",
+  "approved_by",
+  "approved_on",
+  "rejection_reason",
+  "column_break_approval",
+  "employee_uniform_issue",
+  "issue_date"
+ ],
+ "fields": [
+  {
+   "default": "URR-.YYYY.-.#####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "URR-.YYYY.-.#####",
+   "print_hide": 1,
+   "reqd": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Employee",
+   "options": "Employee",
+   "reqd": 1
+  },
+  {
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Department",
+   "options": "Department",
+   "read_only": 1
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Link",
+   "label": "Designation",
+   "options": "Designation",
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Today",
+   "fieldname": "request_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Request Date",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "no_copy": 1,
+   "options": "Draft\nPending\nApproved\nRejected\nIssued",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "date_of_joining",
+   "fieldtype": "Date",
+   "label": "Date of Joining",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uniform_section",
+   "fieldtype": "Section Break",
+   "label": "Uniform"
+  },
+  {
+   "fieldname": "uniform_item",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Uniform Item",
+   "options": "Item",
+   "reqd": 1
+  },
+  {
+   "fieldname": "item_name",
+   "fieldtype": "Data",
+   "label": "Item Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "size",
+   "fieldtype": "Data",
+   "label": "Size"
+  },
+  {
+   "default": "1",
+   "fieldname": "qty",
+   "fieldtype": "Float",
+   "label": "Qty",
+   "non_negative": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_uniform",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "reason",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Reason",
+   "options": "\nDamage\nLost\nSize Issue\nStain\nTorn\nOther",
+   "reqd": 1
+  },
+  {
+   "fieldname": "reason_detail",
+   "fieldtype": "Small Text",
+   "label": "Reason in Detail",
+   "reqd": 1
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Photo"
+  },
+  {
+   "fieldname": "deduction_section",
+   "fieldtype": "Section Break",
+   "label": "Last Issue and Deduction",
+   "description": "Filled automatically from the employee's earlier uniform issues and Uniform Issue Settings. Worked out again when the uniform is issued.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "last_issue_date",
+   "fieldtype": "Date",
+   "label": "Last Issue Date",
+   "no_copy": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "last_uniform_issue",
+   "fieldtype": "Link",
+   "label": "Last Uniform Issue",
+   "no_copy": 1,
+   "options": "Employee Uniform Issue",
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "days_since_last_issue",
+   "fieldtype": "Int",
+   "label": "Days Since Last Issue",
+   "no_copy": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_deduction",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "salary_deduction_applicable",
+   "fieldtype": "Check",
+   "label": "Salary Deduction Applicable",
+   "no_copy": 1,
+   "description": "Set automatically: Yes when the employee's last uniform issue was less than Reissue Deduction Days (365) ago, or the employee has less than the minimum service (12 months). HR can switch it by hand; see Deduction Basis.",
+   "permlevel": 1
+  },
+  {
+   "depends_on": "salary_deduction_applicable",
+   "fieldname": "estimated_deduction",
+   "fieldtype": "Currency",
+   "label": "Estimated Deduction",
+   "no_copy": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "deduction_basis",
+   "fieldtype": "Small Text",
+   "label": "Deduction Basis",
+   "no_copy": 1,
+   "read_only": 1,
+   "permlevel": 1
+  },
+  {
+   "depends_on": "deduction_set_manually",
+   "mandatory_depends_on": "deduction_set_manually",
+   "description": "Required when HR changes Salary Deduction Applicable from the automatic value.",
+   "fieldname": "deduction_change_reason",
+   "fieldtype": "Small Text",
+   "label": "Deduction Change Reason",
+   "no_copy": 1,
+   "permlevel": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "deduction_set_manually",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Deduction Set Manually",
+   "no_copy": 1,
+   "permlevel": 1
+  },
+  {
+   "collapsible": 1,
+   "collapsible_depends_on": "eval:doc.status != 'Draft'",
+   "fieldname": "approval_section",
+   "fieldtype": "Section Break",
+   "label": "Approval and Issue"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved / Rejected By",
+   "no_copy": 1,
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved / Rejected On",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.status == 'Rejected'",
+   "fieldname": "rejection_reason",
+   "fieldtype": "Small Text",
+   "label": "Rejection Reason",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "employee_uniform_issue",
+   "fieldtype": "Link",
+   "label": "Employee Uniform Issue",
+   "no_copy": 1,
+   "options": "Employee Uniform Issue",
+   "read_only": 1
+  },
+  {
+   "fieldname": "issue_date",
+   "fieldtype": "Date",
+   "label": "Issue Date",
+   "no_copy": 1,
+   "read_only": 1
+  }
+ ],
+ "image_field": "photo",
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-14 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Uniform Reissue Request",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "share": 1
+  },
+  {
+   "role": "HR Manager",
+   "read": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "share": 1
+  },
+  {
+   "role": "HR User",
+   "read": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "share": 1
+  },
+  {
+   "role": "Stock Manager",
+   "read": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Stock User",
+   "read": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "export": 1
+  },
+  {
+   "role": "Employee",
+   "read": 1,
+   "print": 1,
+   "email": 1,
+   "report": 1,
+   "export": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "System Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "HR Manager",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  },
+  {
+   "role": "HR User",
+   "permlevel": 1,
+   "read": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "employee,employee_name,uniform_item",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "employee_name",
+ "track_changes": 1
+}

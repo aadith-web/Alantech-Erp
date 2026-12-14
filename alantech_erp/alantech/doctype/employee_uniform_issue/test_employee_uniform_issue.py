@@ -34,6 +34,9 @@ IGNORE_TEST_RECORD_DEPENDENCIES = [
 	"UOM",
 	"Item Group",
 	"Stock Entry",
+	# reissue links (ClickUp 14yr2e590xt)
+	"Uniform Reissue Request",
+	"Additional Salary",
 ]
 
 STOCK_BALANCE = "alantech_erp.alantech.doctype.employee_uniform_issue.employee_uniform_issue.get_stock_balance"

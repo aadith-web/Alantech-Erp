@@ -53,6 +53,8 @@ SIDEBAR_ITEMS = (
     {"type": "Section Break", "label": "Uniforms", "icon": "shirt", "indent": 1, "collapsible": 1},
     {"type": "Link", "label": "Employee Uniform Issue", "link_type": "DocType",
      "link_to": "Employee Uniform Issue", "child": 1},
+    {"type": "Link", "label": "Uniform Reissue Request", "link_type": "DocType",
+     "link_to": "Uniform Reissue Request", "child": 1},
     {"type": "Link", "label": "Employee Uniform Issue Register", "link_type": "Report",
      "link_to": "Employee Uniform Issue Register", "child": 1},
     {"type": "Link", "label": "Uniform Deduction", "link_type": "DocType",

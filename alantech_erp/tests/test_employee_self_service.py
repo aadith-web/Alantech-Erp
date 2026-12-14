@@ -25,9 +25,9 @@ from alantech_erp.setup import employee_self_service as ess
 SHELL = "Employee Self Service"
 SLUG = "employee-self-service"
 MENU = [
-	"Dashboard", "My Team", "My Profile", "Attendance", "Leaves", "Expense Claims", "Documents", "Payroll", "Training",
-	"Performance", "HR Policies", "Announcements", "Self Service", "Apply Leave", "Submit Expense",
-	"Update Profile", "Upload Document",
+	"Dashboard", "My Team", "My Profile", "Attendance", "Leaves", "Expense Claims", "Documents", "Uniform Requests",
+	"Payroll", "Training", "Performance", "HR Policies", "Announcements", "Self Service", "Apply Leave", "Submit Expense",
+	"Update Profile", "Upload Document", "Request Uniform",
 ]
 
 
