@@ -2027,7 +2027,7 @@
   "name": "Customer-alt_tax_type",
   "no_copy": 0,
   "non_negative": 0,
-  "options": "\nLocal\nOverseas",
+  "options": "Local\nOverseas",
   "permlevel": 0,
   "placeholder": "Select Customer classification",
   "precision": "",

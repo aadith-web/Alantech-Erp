@@ -679,7 +679,11 @@ doc_events = {
     "Lead": {
         # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
         "validate": "alantech_erp.sales.lead.validate",
-        "on_update": "alantech_erp.sales.lead.on_update",
+        "on_update": [
+            "alantech_erp.sales.lead.on_update",
+            # Address Line 1 on the Lead goes to its Address (sales/lead.py address_on_update)
+            "alantech_erp.sales.lead.address_on_update",
+        ],
     },
     # Local customer: billing address in India; Overseas: outside India
     "Address": {
@@ -981,6 +985,10 @@ after_migrate = [
     "alantech_erp.setup.shift_times.execute",
     "alantech_erp.setup.leave_fields.execute",
     "alantech_erp.setup.sales_flow.execute",
+    # "Opportunity" shown as "Deal" on forms, sections, reports (Translation records)
+    "alantech_erp.setup.deal_labels.execute",
+    # Address Postal Code optional (setup/address_pincode.py)
+    "alantech_erp.setup.address_pincode.execute",
     "alantech_erp.org_structure.fill_missing_reports_to",
     "alantech_erp.setup.approvers.execute",
     "alantech_erp.setup.leave_workflow.execute",

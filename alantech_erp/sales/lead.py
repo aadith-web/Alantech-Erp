@@ -237,6 +237,28 @@ def _apply_lead_release(plan, mkey, ekey):
 		frappe.db.set_value("Lead", plan["name"], values, update_modified=False)
 
 
+def address_on_update(doc, method=None):
+	"""Address Line 1 on the Lead is saved to its Address: the primary one, or the latest when none is primary.
+	A Lead without an Address gets nothing here: an Address needs City and Country, which the Lead may not have yet."""
+	if not doc.has_value_changed("address_line1"):
+		return
+	addresses = frappe.get_all(
+		"Dynamic Link",
+		filters={"parenttype": "Address", "link_doctype": "Lead", "link_name": doc.name},
+		pluck="parent",
+		distinct=True,
+	)
+	if not addresses:
+		return
+	primary = frappe.db.get_value(
+		"Address", {"name": ["in", addresses], "is_primary_address": 1}, "name", order_by="modified desc"
+	)
+	name = primary or frappe.db.get_value("Address", {"name": ["in", addresses]}, "name", order_by="modified desc")
+	address = frappe.get_doc("Address", name)
+	address.address_line1 = cstr(doc.address_line1).strip()
+	address.save(ignore_permissions=True)
+
+
 def on_update(doc, method=None):
 	changed = [f for f in ("email_id", "mobile_no", "phone") if doc.has_value_changed(f)]
 	if not changed:

@@ -138,10 +138,35 @@ function rowDocumentType(button) {
 	if (!ControlPhone) return;
 	const make_input = ControlPhone.prototype.make_input;
 	ControlPhone.prototype.make_input = function () {
-		if (!this.alt_making_input) this.alt_making_input = make_input.call(this);
+		if (!this.alt_making_input) {
+			this.alt_making_input = make_input.call(this).then(() => alt_digits_only(this));
+		}
 		return this.alt_making_input;
 	};
 })();
+
+// Mobile No fields of Lead, Customer and Employee take digits and spaces only: a letter or a symbol
+// is not typed (keypress) and is removed if it arrives by paste or autofill (input).
+const ALT_DIGIT_PHONE_FIELDS = {
+	Lead: ["mobile_no", "whatsapp_no"],
+	Customer: ["mobile_no"],
+	Employee: ["cell_number"],
+};
+
+function alt_digits_only(control) {
+	const fields = ALT_DIGIT_PHONE_FIELDS[control.df.parent] || [];
+	if (!control.$input || !fields.includes(control.df.fieldname)) return;
+	control.$input
+		.off("keypress.alt_digits input.alt_digits")
+		.on("keypress.alt_digits", (e) => {
+			if (e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
+			if (!/[0-9 ]/.test(e.key)) e.preventDefault();
+		})
+		.on("input.alt_digits", () => {
+			const clean = control.$input.val().replace(/[^0-9 ]/g, "");
+			if (clean !== control.$input.val()) control.$input.val(clean);
+		});
+}
 
 ;/* ---- customer_quick_entry.js ---- */
 // Customer quick entry (ERPNext / India Compliance): Tax Type Local -> GSTIN and the primary
@@ -269,6 +294,56 @@ function rowDocumentType(button) {
 
 	let current = wrap(frappe.ui.form.CustomerQuickEntryForm);
 	Object.defineProperty(frappe.ui.form, "CustomerQuickEntryForm", {
+		configurable: true,
+		enumerable: true,
+		get: () => current,
+		set: (value) => {
+			current = wrap(value);
+		},
+	});
+})();
+
+;/* ---- address_quick_entry.js ---- */
+// Address quick entry ("New Address" dialog, India Compliance): Country, State and City in that order.
+// The three fields take the places the City, State and Country already have in the dialog, so the
+// layout stays as it is; only their order changes. Set the same way as customer_quick_entry.js:
+// the wrapper applies to whichever AddressQuickEntryForm class is set last.
+(() => {
+	frappe.provide("frappe.ui.form");
+
+	const COUNTRY_STATE_CITY = ["country", "state", "city"];
+
+	function wrap(Base) {
+		if (!Base || Base.__alt_country_first) return Base;
+
+		class AltAddressQuickEntryForm extends Base {
+			get_address_fields() {
+				const fields = super.get_address_fields ? super.get_address_fields() : [];
+				// Postal Code (_pincode) is optional: no required flag, no conditional requirement
+				for (const field of fields) {
+					if (field.fieldname === "_pincode") {
+						field.reqd = 0;
+						delete field.mandatory_depends_on;
+					}
+				}
+				const slots = COUNTRY_STATE_CITY.map((name) => fields.findIndex((f) => f.fieldname === name));
+				if (slots.some((i) => i < 0)) return fields;
+				// the three fields as they are now, by name (country, state, city)
+				const picked = slots.map((i) => fields[i]);
+				// written into the positions in ascending order: country takes the first, city the last
+				const ascending = [...slots].sort((a, b) => a - b);
+				ascending.forEach((slot, k) => {
+					fields[slot] = picked[k];
+				});
+				return fields;
+			}
+		}
+		AltAddressQuickEntryForm.__alt_country_first = true;
+		return AltAddressQuickEntryForm;
+	}
+
+	let current = wrap(frappe.ui.form.AddressQuickEntryForm);
+	Object.defineProperty(frappe.ui.form, "AddressQuickEntryForm", {
 		configurable: true,
 		enumerable: true,
 		get: () => current,
@@ -3122,6 +3197,87 @@ frappe.provide("alantech");
 
 		$select.prop("disabled", !frm.get_perm(0, "write") || !!field.df.read_only);
 	};
+})();
+
+;/* ---- session_timeout.js ---- */
+// Idle session warning: after 15 minutes without mouse, keyboard, touch or scroll activity in the
+// desk, a dialog shows a 2-minute countdown. "Stay signed in" keeps the session; if the countdown
+// ends (or "Log out" is clicked) the user is logged out and sent to the login page.
+// The server's own idle timeout (System Settings > Session Expiry) is separate and longer.
+(() => {
+	const IDLE_LIMIT_MS = 15 * 60 * 1000;
+	const WARNING_SECONDS = 120;
+	const CHECK_EVERY_MS = 5000;
+	const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "wheel"];
+
+	let last_active = Date.now();
+	let dialog = null;
+	let countdown = null;
+
+	function on_activity() {
+		if (!dialog) last_active = Date.now(); // during the warning only "Stay signed in" counts
+	}
+
+	function log_out() {
+		stop_countdown();
+		if (dialog) dialog.hide();
+		frappe.call({
+			method: "logout",
+			callback: () => {
+				window.location.href = "/login";
+			},
+			error: () => {
+				window.location.href = "/login";
+			},
+		});
+	}
+
+	function stay_signed_in() {
+		stop_countdown();
+		if (dialog) dialog.hide();
+		dialog = null;
+		last_active = Date.now();
+		frappe.call({ method: "ping" }); // refreshes the server-side session
+	}
+
+	function stop_countdown() {
+		if (countdown) clearInterval(countdown);
+		countdown = null;
+	}
+
+	function show_warning() {
+		let seconds = WARNING_SECONDS;
+		dialog = new frappe.ui.Dialog({
+			title: __("Are you still there?"),
+			static: true,
+			fields: [{ fieldtype: "HTML", fieldname: "message" }],
+			primary_action_label: __("Stay signed in"),
+			primary_action: stay_signed_in,
+			secondary_action_label: __("Log out"),
+			secondary_action: log_out,
+		});
+		const message = () =>
+			`<p>${__("You have been inactive for 15 minutes. You will be logged out in")} <b>${seconds}</b> ${__("seconds unless you stay signed in.")}</p>`;
+		dialog.fields_dict.message.$wrapper.html(message());
+		dialog.show();
+		countdown = setInterval(() => {
+			seconds -= 1;
+			if (seconds <= 0) {
+				log_out();
+				return;
+			}
+			dialog.fields_dict.message.$wrapper.html(message());
+		}, 1000);
+	}
+
+	function check() {
+		if (dialog || !frappe.session || frappe.session.user === "Guest") return;
+		if (Date.now() - last_active >= IDLE_LIMIT_MS) show_warning();
+	}
+
+	if (!frappe.session || frappe.session.user === "Guest") return;
+	ACTIVITY_EVENTS.forEach((event) => document.addEventListener(event, on_activity, { passive: true }));
+	setInterval(check, CHECK_EVERY_MS);
 })();
 
 ;/* ---- ess_my_profile.js ---- */
