@@ -61,6 +61,7 @@ app_include_css = [
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
+#   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
 #   form_drawer (new records open in a right-side drawer), drawer_table_cards, grid_row_views (row
 #   details view + row editor for child tables), name_field_edit (rename via the name field)
 #   ... ess_my_profile (Employee Self Service > My Profile opens the user's own Employee)
