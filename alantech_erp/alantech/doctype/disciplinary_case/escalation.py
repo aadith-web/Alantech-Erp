@@ -158,8 +158,11 @@ def escalate(case):
 def notify(case, user, level, overdue_since, repeat=False):
 	from alantech_erp.alantech.doctype.document.document import send_notification
 
+	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+		render_notification,
+	)
+
 	who = f"{case.employee_name} ({case.employee})"
-	subject = _("Disciplinary Case {0} overdue: {1}").format(case.name, _(case.status))
 	details = [
 		(_("Employee"), who),
 		(_("Status"), _(case.status)),
@@ -172,12 +175,13 @@ def notify(case, user, level, overdue_since, repeat=False):
 		for label, value in details
 		if value
 	)
-	message = (
-		(_("Reminder: this disciplinary case is still overdue.") if repeat
-			else _("This disciplinary case has passed its due date and is escalated to you."))
-		+ f"<table style='margin:8px 0'>{rows}</table>"
-		+ _("Please follow it up so the case moves to its next step.")
+	headline = (
+		_("Reminder: this disciplinary case is still overdue.") if repeat
+		else _("This disciplinary case has passed its due date and is escalated to you.")
 	)
+	subject, message = render_notification("disciplinary_overdue", {
+		"case": case.name, "status": _(case.status), "headline": headline, "details_rows": rows,
+	})
 	send_notification([user], subject, message, case)
 	if not frappe.db.exists(
 		"ToDo", {"allocated_to": user, "reference_type": dc.DOCTYPE, "reference_name": case.name, "status": "Open"}
