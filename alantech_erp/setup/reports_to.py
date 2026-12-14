@@ -5,7 +5,7 @@
 ClickUp: https://app.clickup.com/t/14yr2e57t0m (parent HR-F07 14yr2e56cak)
 
 A manager is an Active employee whose linked, enabled user has a Manager role: any role named
-"... Manager" (HR Manager, Projects Manager, Sales Manager, Accounts Manager, ...), System Manager
+"... Manager" (HR Manager, Sales Manager, Accounts Manager, ...; enabled roles only), System Manager
 not counted on its own, or Leave Approver. Leave Approver is included because the Reports To
 becomes the employee's leave approver (setup/approvers.py), and the organisation structure gives
 it to supervisors and heads (e.g. Production Supervisor) through their role profile. Ordinary
@@ -103,7 +103,7 @@ def validate_reports_to(doc, method=None):
 	frappe.throw(
 		_(
 			"{0} ({1}) cannot be Reports To: only a manager can be chosen, an active employee whose "
-			"user has a Manager role (such as HR Manager or Projects Manager) or Leave Approver."
+			"user has a Manager role (such as HR Manager or Sales Manager) or Leave Approver."
 		).format(frappe.bold(name), doc.reports_to),
 		ReportsToNotManagerError,
 		title=_("Reports To Must Be a Manager"),

@@ -146,8 +146,18 @@ def visible_users(user=None):
 		if person and not is_director(person):
 			below = get_descendants_of("Sales Person", person.name, ignore_permissions=True)
 			users = {user} | {p.user for p in _people(below).values() if p.user}
+		elif not person and _on_sales_line(user):
+			# an engineer or manager missing from the tree (disabled Sales Person, inactive or
+			# unlinked Employee): own records only, never every record (fail closed)
+			users = {user}
 	cache[user] = users
 	return users
+
+
+def _on_sales_line(user):
+	"""True when an Employee of this user (any status) holds a Sales Engineer / Manager designation."""
+	designations = frappe.get_all("Employee", filters={"user_id": user}, pluck="designation")
+	return any(d in ENGINEER_DESIGNATIONS | MANAGER_DESIGNATIONS for d in designations)
 
 
 def approvers_for(user):

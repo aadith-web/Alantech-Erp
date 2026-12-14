@@ -1,0 +1,90 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-09 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "category_name",
+  "parent_item_category",
+  "level",
+  "code",
+  "naming_rule",
+  "attributes_section",
+  "category_attributes"
+ ],
+ "fields": [
+  {
+   "fieldname": "category_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "parent_item_category",
+   "fieldtype": "Link",
+   "label": "Under",
+   "options": "Item Category Master",
+   "description": "Leave empty for a Category. Pick a Category for a Sub Category, a Sub Category for a Micro Category.",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "level",
+   "fieldtype": "Select",
+   "label": "Level",
+   "options": "Category\nSub Category\nMicro Category",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "2-character Code",
+   "reqd": 1,
+   "length": 2,
+   "in_list_view": 1,
+   "description": "Two letters or digits. Used in the item code, e.g. CH + AC + HC = CHACHC."
+  },
+  {
+   "fieldname": "naming_rule",
+   "fieldtype": "Small Text",
+   "label": "Item Name Rule",
+   "depends_on": "eval:doc.level == 'Category'",
+   "description": "Tokens in curly braces are replaced with the item's values, e.g. {Micro Category} {Concentration / Spec}. Only on a Category."
+  },
+  {
+   "depends_on": "eval:!doc.parent_item_category",
+   "fieldname": "attributes_section",
+   "fieldtype": "Section Break",
+   "label": "Attributes"
+  },
+  {
+   "depends_on": "eval:!doc.parent_item_category",
+   "fieldname": "category_attributes",
+   "fieldtype": "Table",
+   "label": "Attributes",
+   "options": "Item Category Attribute",
+   "description": "Set once for the Category. Every Classification under it uses these attributes; each one sets its own values."
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-09 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Item Category Master",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "Item Manager", "share": 1, "write": 1}
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "category_name",
+ "search_fields": "code,level"
+}

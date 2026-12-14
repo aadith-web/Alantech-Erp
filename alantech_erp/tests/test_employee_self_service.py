@@ -25,7 +25,7 @@ from alantech_erp.setup import employee_self_service as ess
 SHELL = "Employee Self Service"
 SLUG = "employee-self-service"
 MENU = [
-	"Dashboard", "My Profile", "Attendance", "Leaves", "Expense Claims", "Documents", "Payroll", "Training",
+	"Dashboard", "My Team", "My Profile", "Attendance", "Leaves", "Expense Claims", "Documents", "Payroll", "Training",
 	"Performance", "HR Policies", "Announcements", "Self Service", "Apply Leave", "Submit Expense",
 	"Update Profile", "Upload Document",
 ]
@@ -268,7 +268,7 @@ class TestPortalDashboard(IntegrationTestCase):
 		self.assertFalse(page.roles)
 		bundle = frappe.get_app_path("alantech_erp", "public", "js", "alantech_desk_bundle.js")
 		with open(bundle) as f:
-			self.assertIn('AT_PAGE_EXCLUDE.push("ess-dashboard")', f.read())
+			self.assertIn('for (const page of ["ess-dashboard", "my-team"])', f.read())
 
 	def test_no_employee_no_data(self):
 		self.assertEqual(dashboard.get_dashboard(), {"employee": None})
