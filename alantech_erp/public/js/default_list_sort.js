@@ -22,12 +22,10 @@
         this.user_settings = this.user_settings || {};
         const saved = this.user_settings[view] || {};
 
-        if (saved.sort_version !== SORT_VERSION) {
-          const patch = { sort_version: SORT_VERSION };
-          if (saved.sort_by || saved.sort_order) {
-            patch.sort_by = DEFAULT_SORT_BY;
-            patch.sort_order = DEFAULT_SORT_ORDER;
-          }
+        // Every list opens newest first: a sort saved from a column header is not reused on refresh
+        const wanted = saved.sort_by !== DEFAULT_SORT_BY || saved.sort_order !== DEFAULT_SORT_ORDER;
+        if (saved.sort_version !== SORT_VERSION || wanted) {
+          const patch = { sort_version: SORT_VERSION, sort_by: DEFAULT_SORT_BY, sort_order: DEFAULT_SORT_ORDER };
           // Update in memory first so setup_defaults below uses the default sort.
           this.user_settings[view] = Object.assign({}, saved, patch);
           if (frappe.model && frappe.model.user_settings) {
