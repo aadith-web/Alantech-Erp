@@ -1724,22 +1724,31 @@ $(document).on("app_ready", () => {
 		watcher = null;
 	};
 
-	// Close button after the page's actions. Only added when missing, so the observer that calls
-	// this settles at once.
+	// Close button right after Save / Add. It goes into the same wrapper as the primary button
+	// (alantech_branding's toolbar moves Frappe's primary button into .at-pa-extra--primary), so the
+	// two are one unit that never wraps apart (alantech_desk.css). The toolbar can mount after the
+	// drawer opens: a Close added earlier is moved there once the wrapper exists. Only added or
+	// moved when needed, so the observer that calls this settles at once.
 	const add_controls = () => {
 		const panel = drawer();
 		if (!panel) return;
-		if (!panel.querySelector(".alt-drawer-close")) {
-			const bar = panel.querySelector(".at-pa") || panel.querySelector(".page-head .page-actions");
-			if (bar) {
-				$(`<button type="button" class="btn alt-drawer-close" title="${__("Close")} (Esc)">
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-						stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-					<span>${__("Close")}</span></button>`)
-					.on("click", close)
-					.appendTo(bar);
-			}
+		// forms: the toolbar adopts Frappe's whole .page-actions, Save is in its .standard-actions;
+		// list-style pages: Save is in .at-pa-extra--primary
+		const target =
+			panel.querySelector(".at-pa .at-pa__native .standard-actions") ||
+			panel.querySelector(".at-pa .at-pa-extra--primary") ||
+			panel.querySelector(".at-pa") ||
+			panel.querySelector(".page-head .standard-actions") ||
+			panel.querySelector(".page-head .page-actions");
+		if (!target) return;
+		let btn = panel.querySelector(".alt-drawer-close");
+		if (!btn) {
+			btn = $(`<button type="button" class="btn alt-drawer-close" title="${__("Close")} (Esc)">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+					stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+				<span>${__("Close")}</span></button>`).on("click", close)[0];
 		}
+		if (btn.parentNode !== target || btn.nextElementSibling) target.appendChild(btn);
 	};
 
 	let pending = 0;

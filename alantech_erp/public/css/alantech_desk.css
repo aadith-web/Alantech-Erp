@@ -506,28 +506,43 @@ body.alt-drawer-open .alt-drawer .layout-main-section-wrapper {
 	flex: 1 1 100%;
 	max-width: 100%;
 }
-/* Close button (form_drawer.js add_controls): last in the toolbar, after a divider */
+/* Close button (form_drawer.js add_controls): right after Save, in the same wrapper, after a
+   divider. Same height, corners, padding and type size as Save, so the two line up exactly. The
+   space between them is the same as between the status pill and Save (16px): the wrapper's 8px
+   gap + 8px margin, with the divider in the middle. The :not(#id)s outweigh the toolbar's
+   "margin: 0 !important" on adopted buttons (alantech_branding alantech_page_chrome.css). */
 body.alt-drawer-open .alt-drawer .alt-drawer-close {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
+	align-self: center;
 	gap: 6px;
-	margin-left: 6px;
-	padding: 6px 14px;
+	box-sizing: border-box;
+	height: var(--at-ctrl-h, 32px) !important;
+	min-height: 0 !important;
+	padding: 0 14px !important;
+	line-height: 1 !important;
 	border: 1px solid #fca5a5 !important;
 	border-radius: 8px;
 	background: #fef2f2 !important;
 	color: #dc2626 !important;
-	font-size: 13px;
+	font-size: 13.5px;
 	font-weight: 600;
+	white-space: nowrap;
+	flex-shrink: 0;
 	box-shadow: none !important;
 	position: relative;
+	vertical-align: middle;
+}
+html body.alt-drawer-open .alt-drawer .alt-drawer-close.alt-drawer-close:not(#alt-a):not(#alt-b) {
+	margin: 0 0 0 8px !important;
 }
 body.alt-drawer-open .alt-drawer .alt-drawer-close::before {
 	content: "";
 	position: absolute;
-	left: -10px;
-	top: 4px;
-	bottom: 4px;
+	left: -8px; /* middle of the 16px between Save and Close */
+	top: 6px;
+	bottom: 6px;
 	border-left: 1px solid var(--border-color, #e5e7eb);
 }
 body.alt-drawer-open .alt-drawer .alt-drawer-close:hover {
@@ -539,6 +554,47 @@ html[data-theme="dark"] body.alt-drawer-open .alt-drawer .alt-drawer-close {
 	border-color: rgba(248, 113, 113, 0.5) !important;
 	color: #fca5a5 !important;
 }
+/* ---- Form header: Save / Add and Close on one row, at the right (every add / edit form) -------
+   alantech_branding's toolbar (.at-pa) adopts Frappe's buttons: on forms the whole .page-actions,
+   so Save is in .standard-actions; on list-style pages Save is moved into .at-pa-extra--primary.
+   The drawer's Close joins Save in that wrapper (form_drawer.js add_controls). The wrapper is one
+   unbreakable row that never shrinks: the buttons can not wrap apart, stack or be squeezed, and
+   are centred on the same line. Other buttons (custom groups) may still wrap, before this pair. */
+html body .at-pa .at-pa__native .at-pa-extra--primary.at-pa-extra--primary,
+html body[data-route^="Form/"] .at-pa .at-pa__native .standard-actions.standard-actions:not(.hide) {
+	display: inline-flex !important;
+	flex: 0 0 auto !important;
+	flex-wrap: nowrap !important;
+	align-items: center !important;
+	justify-content: flex-end;
+	max-width: none !important;
+	margin-left: auto;
+	white-space: nowrap;
+}
+html body .at-pa .at-pa__native .at-pa-extra--primary > *,
+html body[data-route^="Form/"] .at-pa .at-pa__native .standard-actions > * {
+	flex-shrink: 0 !important;
+	max-width: none !important;
+}
+/* phones: the toolbar flattens its wrappers (display: contents) so buttons wrap one by one; the
+   wrapper holding Save + Close stays a box, so the pair still keeps one row at the right */
+@media (max-width: 600px) {
+	html body.alt-drawer-open .alt-drawer .at-pa .at-pa__native :is(.standard-actions, .at-pa-extra--primary):has(> .alt-drawer-close):not(#alt-a) {
+		display: inline-flex !important;
+		flex-wrap: nowrap !important;
+		align-items: center !important;
+		margin-left: auto !important;
+	}
+}
+/* the button block keeps at least its widest unbreakable unit (the pair above): the trail at the
+   left truncates instead, so the buttons never overlap it or overflow the header */
+html body[data-route^="Form/"] .at-pa .at-pa__native.at-pa__native {
+	min-width: auto !important;
+}
+html body[data-route^="Form/"] .at-pa .at-pa__lead {
+	min-width: 0 !important;
+}
+
 @keyframes alt-drawer-slide {
 	from { transform: translateX(40px); opacity: 0.6; }
 	to { transform: none; opacity: 1; }
