@@ -12,6 +12,13 @@ frappe.ui.form.on("Employee Uniform Issue", {
 
     frm.set_query("employee", () => ({ filters: { status: "Active" } }));
 
+    // Source "Reissue Request": only Approved requests, of the employee once one is chosen
+    frm.set_query("uniform_reissue_request", () => {
+      const filters = { status: "Approved" };
+      if (frm.doc.employee) filters.employee = frm.doc.employee;
+      return { filters };
+    });
+
     frm.set_query("source_warehouse", () => {
       const filters = { disabled: 0, is_group: 0 };
       if (frm.doc.company) filters.company = frm.doc.company;
@@ -41,6 +48,64 @@ frappe.ui.form.on("Employee Uniform Issue", {
 
   company(frm) {
     if (frm.is_new()) load_defaults(frm, true);
+  },
+
+  // HR switched the deduction by hand: kept on save (the server ignores it from anyone else)
+  salary_deduction_applicable(frm) {
+    if (frappe.user.has_role(["HR User", "HR Manager", "System Manager"]) && frm.doc.docstatus === 0) {
+      // changed from the automatic value -> Deduction Change Reason appears and is mandatory;
+      // switched back -> the override (and its reason) goes away
+      const auto = frm._auto_deduction === undefined ? (frm.doc.salary_deduction_applicable ? 0 : 1) : frm._auto_deduction;
+      frm.set_value("deduction_set_manually", (frm.doc.salary_deduction_applicable ? 1 : 0) !== auto ? 1 : 0);
+    }
+  },
+
+  refresh(frm) {
+    const is_hr = frappe.user.has_role(["HR User", "HR Manager", "System Manager"]);
+    frm.set_df_property("salary_deduction_applicable", "read_only", is_hr ? 0 : 1);
+    // the automatic value, as last saved (an override stores the opposite of it)
+    const saved = frm.doc.salary_deduction_applicable ? 1 : 0;
+    frm._auto_deduction = frm.doc.deduction_set_manually ? 1 - saved : saved;
+    if (frm.doc.salary_deduction_applicable && frm.doc.source !== "Regular") {
+      frm.dashboard.set_headline_alert(
+        __("Salary deduction applicable: {0} {1}", [
+          format_currency(frm.doc.deduction_amount),
+          frappe.utils.escape_html(frm.doc.deduction_basis || ""),
+        ]),
+        "orange"
+      );
+    }
+    if (frm.doc.uniform_reissue_request) {
+      frm.add_custom_button(__("Uniform Reissue Request"),
+        () => frappe.set_route("Form", "Uniform Reissue Request", frm.doc.uniform_reissue_request), __("View"));
+    }
+    if (frm.doc.additional_salary) {
+      frm.add_custom_button(__("Additional Salary"),
+        () => frappe.set_route("Form", "Additional Salary", frm.doc.additional_salary), __("View"));
+    }
+  },
+
+  source(frm) {
+    if (frm.doc.source !== "Reissue Request" && frm.doc.uniform_reissue_request) {
+      frm.set_value("uniform_reissue_request", "");
+    }
+  },
+
+  // the request gives the employee, the item and the reason
+  uniform_reissue_request(frm) {
+    const name = frm.doc.uniform_reissue_request;
+    if (!name) return;
+    frappe.db
+      .get_value("Uniform Reissue Request", name, ["employee", "uniform_item", "size", "qty", "reason", "reason_detail"])
+      .then(({ message: req }) => {
+        if (!req) return;
+        frm.set_value({ reissue_reason: req.reason, reason_detail: req.reason_detail });
+        if (frm.doc.employee !== req.employee) frm.set_value("employee", req.employee);
+        frm.clear_table("items");
+        const row = frm.add_child("items", { size: req.size, qty: req.qty });
+        frm.refresh_field("items");
+        frappe.model.set_value(row.doctype, row.name, "item_code", req.uniform_item);
+      });
   },
 
   // not fetch_from: Stock roles may only select employees, so the details come from the server

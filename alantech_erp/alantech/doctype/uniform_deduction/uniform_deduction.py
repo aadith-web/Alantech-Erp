@@ -209,13 +209,15 @@ def resignation_date_of(employee):
 
 
 def uniforms_in_period(employee, resignation_date, years):
-	"""Submitted uniform issues dated within `years` before the resignation date (inclusive)."""
+	"""Submitted uniform issues dated within `years` before the resignation date (inclusive). A reissue
+	already deducted from salary (its own Additional Salary, ClickUp 14yr2e590xt) is not counted again."""
 	if not (resignation_date and years):
 		return []
 	end = getdate(resignation_date)
 	return frappe.get_all(
 		"Employee Uniform Issue",
-		filters={"employee": employee, "docstatus": 1, "issue_date": ["between", [add_years(end, -years), end]]},
+		filters={"employee": employee, "docstatus": 1, "issue_date": ["between", [add_years(end, -years), end]],
+		         "additional_salary": ["is", "not set"]},
 		fields=["name", "issue_date", "total_qty", "total_amount"],
 		order_by="issue_date asc, name asc",
 	)

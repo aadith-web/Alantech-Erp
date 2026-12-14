@@ -123,8 +123,24 @@
 		{ act: "activate", group: G_STATUS, label: __("Activate User"), show: (r) => alt_is_hr() && ["Suspended", "Inactive"].includes(r.status) },
 		{ act: "salary", group: G_HR, label: __("Create Salary Structure"), show: () => frappe.model.can_create("Salary Structure Assignment") },
 		{ act: "shift", group: G_HR, label: __("Change Shift"), show: () => frappe.model.can_create("Shift Assignment") },
-		{ act: "uniform", group: G_HR, label: __("Issue Uniform"), show: (r) => r.status === "Active" && frappe.model.can_create("Employee Uniform Issue") },
+		// within the reissue timeframe of the last yearly issue (Uniform Issue Settings > Reissue Deduction
+		// Days) a damaged / lost uniform goes through a reissue request; after it, a new yearly issue
+		// (ClickUp 14yr2e590xt)
+		{ act: "uniform", group: G_HR, label: __("Issue Uniform"), show: (r) => r.status === "Active" && !alt_in_reissue_window(r) && frappe.model.can_create("Employee Uniform Issue") },
+		{ act: "reissue", group: G_HR, label: __("Request Uniform Reissue"), show: (r) => r.status === "Active" && alt_in_reissue_window(r) && frappe.model.can_create("Uniform Reissue Request") },
 	];
+
+	// Reissue Deduction Days of Uniform Issue Settings, loaded once per page (0 = no window)
+	let alt_reissue_days = null;
+	frappe.call({
+		method: "alantech_erp.alantech.doctype.uniform_issue_settings.uniform_issue_settings.get_uniform_defaults",
+	}).then(({ message }) => { alt_reissue_days = (message && message.reissue_deduction_days) || 0; });
+
+	// issued a yearly uniform less than Reissue Deduction Days ago
+	function alt_in_reissue_window(row) {
+		if (!row.alt_uniform_issue_date || !alt_reissue_days) return false;
+		return frappe.datetime.get_day_diff(frappe.datetime.get_today(), row.alt_uniform_issue_date) < alt_reissue_days;
+	}
 
 	// the items of one row's menu, worked out on every open so they follow the row's current status.
 	// Suspended, Inactive and Left employees get View Details plus, for HR, the Account Status items
@@ -161,6 +177,11 @@
 				employee: name,
 				employee_name: row.employee_name,
 				company: row.company,
+			});
+		} else if (act === "reissue") {
+			frappe.new_doc("Uniform Reissue Request", {
+				employee: name,
+				employee_name: row.employee_name,
 			});
 		} else if (act === "upload") {
 			if (!frappe.model.can_create(DOC)) {
@@ -321,7 +342,7 @@
 		{ key: "alt_uniform_status", label: __("Uniform Status & Kit"), width: 240, off: true },
 		{ key: "creation", label: __("Created On"), width: 120 },
 	];
-	const UNI_FIELDS = ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty", "alt_uniform_size",
+	const UNI_FIELDS = ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_issue_date", "alt_uniform_qty", "alt_uniform_size",
 		"alt_uniform_kit", "alt_uniform_due_date"];
 	settings.add_fields = Array.from(new Set([...(settings.add_fields || []), "employee_name", "employee_number",
 		"reports_to", "branch", "grade", "employment_type", "default_shift", "department", "designation", "image",
@@ -558,6 +579,10 @@
 			listview.page.add_inner_button(__("Uniform Issue Register"), () =>
 				frappe.set_route("query-report", "Employee Uniform Issue Register"), group);
 			listview.page.add_inner_button(__("Uniform Issues"), () => frappe.set_route("List", UNI), group);
+			if (frappe.model.can_read("Uniform Reissue Request")) {
+				listview.page.add_inner_button(__("Uniform Reissue Requests"),
+					() => frappe.set_route("List", "Uniform Reissue Request"), group);
+			}
 			if (frappe.model.can_read("Uniform Deduction")) {
 				listview.page.add_inner_button(__("Uniform Deductions"), () => frappe.set_route("List", "Uniform Deduction"), group);
 			}

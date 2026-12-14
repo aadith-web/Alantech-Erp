@@ -44,7 +44,7 @@ class IntegrationTestEmployeeUniformStatus(IntegrationTestCase):
 		return doc.name
 
 	def values(self):
-		return frappe.db.get_value("Employee", self.employee, ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty",
+		return frappe.db.get_value("Employee", self.employee, ["alt_uniform_status", "alt_uniform_issue", "alt_uniform_issue_date", "alt_uniform_qty",
 			"alt_uniform_size", "alt_uniform_kit", "alt_uniform_due_date"], as_dict=True)
 
 	def test_not_issued(self):
@@ -61,6 +61,8 @@ class IntegrationTestEmployeeUniformStatus(IntegrationTestCase):
 			(ISSUED, latest, 5, "L"))
 		self.assertEqual(v.alt_uniform_kit, "2x Safety Shirt, 2x Cargo Pant, 1x Safety Boots")
 		self.assertIsNone(v.alt_uniform_due_date)
+		# the Employee list's row menu reads it (Request Uniform Reissue within the reissue timeframe)
+		self.assertEqual(str(v.alt_uniform_issue_date), add_days(today(), -10))
 
 	def test_due_for_reissue(self):
 		frappe.db.set_single_value(SETTINGS, "uniform_reissue_months", 12)

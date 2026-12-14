@@ -7,6 +7,9 @@ the Employment tab), so the list can show, filter and sort by it like any other 
 - the latest submitted Employee Uniform Issue, its pieces, size(s), kit ("2x Safety Shirt, ...")
 - Reissue Due Date = that issue's date + Uniform Issue Settings > Reissue After (Months); 0 = never due
 
+Only Regular issues (the yearly issue) count: a reissue of a damaged item (Source Reissue Request /
+Direct, ClickUp 14yr2e590xt) does not restart the cycle.
+
 Kept in step by: Employee Uniform Issue on_submit / on_cancel (hooks.py), Uniform Issue Settings
 on_update (all employees), daily (Issued -> Due for Reissue once the date comes), and every migrate
 (execute, all employees).
@@ -19,8 +22,8 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.utils import add_months, cint, flt, getdate, today
 
 NOT_ISSUED, ISSUED, DUE = "Not Issued", "Issued", "Due for Reissue"
-STATUS_FIELDS = ("alt_uniform_status", "alt_uniform_issue", "alt_uniform_qty", "alt_uniform_size",
-                 "alt_uniform_kit", "alt_uniform_due_date")
+STATUS_FIELDS = ("alt_uniform_status", "alt_uniform_issue", "alt_uniform_issue_date", "alt_uniform_qty",
+                 "alt_uniform_size", "alt_uniform_kit", "alt_uniform_due_date")
 
 FIELDS = {
     "Employee": [
@@ -31,8 +34,12 @@ FIELDS = {
          "in_standard_filter": 1, "insert_after": "alt_uniform_section"},
         {"fieldname": "alt_uniform_issue", "label": "Latest Uniform Issue", "fieldtype": "Link",
          "options": "Employee Uniform Issue", "read_only": 1, "no_copy": 1, "insert_after": "alt_uniform_status"},
+        # its date: the Employee list's row menu offers Request Uniform Reissue within Uniform Issue
+        # Settings > Reissue Deduction Days of it, Issue Uniform after (ClickUp 14yr2e590xt)
+        {"fieldname": "alt_uniform_issue_date", "label": "Latest Uniform Issue Date", "fieldtype": "Date",
+         "read_only": 1, "no_copy": 1, "insert_after": "alt_uniform_issue"},
         {"fieldname": "alt_uniform_due_date", "label": "Reissue Due Date", "fieldtype": "Date", "read_only": 1,
-         "no_copy": 1, "insert_after": "alt_uniform_issue"},
+         "no_copy": 1, "insert_after": "alt_uniform_issue_date"},
         {"fieldname": "alt_uniform_cb", "fieldtype": "Column Break", "insert_after": "alt_uniform_due_date"},
         {"fieldname": "alt_uniform_qty", "label": "Uniform Pieces", "fieldtype": "Float", "read_only": 1,
          "no_copy": 1, "insert_after": "alt_uniform_cb"},
@@ -56,12 +63,15 @@ def reissue_months():
 def compute(employee, months=None):
     """The uniform state of one employee, from their latest submitted uniform issue."""
     months = reissue_months() if months is None else months
-    issue = frappe.db.get_value(
-        "Employee Uniform Issue", {"employee": employee, "docstatus": 1}, ["name", "issue_date"],
-        as_dict=True, order_by="issue_date desc, creation desc",
-    )
+    # Regular, or no source stored (an issue written before the field, or straight to the database)
+    issue = next(iter(frappe.get_all(
+        "Employee Uniform Issue", filters={"employee": employee, "docstatus": 1},
+        or_filters=[["source", "=", "Regular"], ["source", "is", "not set"]],
+        fields=["name", "issue_date"], order_by="issue_date desc, creation desc", limit=1,
+    )), None)
     if not issue:
-        return {"alt_uniform_status": NOT_ISSUED, "alt_uniform_issue": None, "alt_uniform_qty": 0,
+        return {"alt_uniform_status": NOT_ISSUED, "alt_uniform_issue": None, "alt_uniform_issue_date": None,
+                "alt_uniform_qty": 0,
                 "alt_uniform_size": None, "alt_uniform_kit": None, "alt_uniform_due_date": None}
 
     rows = frappe.get_all("Employee Uniform Issue Item", filters={"parent": issue.name},
@@ -77,6 +87,7 @@ def compute(employee, months=None):
     return {
         "alt_uniform_status": DUE if due and getdate(due) <= getdate(today()) else ISSUED,
         "alt_uniform_issue": issue.name,
+        "alt_uniform_issue_date": issue.issue_date,
         "alt_uniform_qty": qty,
         "alt_uniform_size": ", ".join(sizes) or None,
         "alt_uniform_kit": ", ".join(f"{int(q) if q == int(q) else q}x {n}" for n, q in kit.items()) or None,

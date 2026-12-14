@@ -28,5 +28,11 @@ frappe.query_reports["Employee Uniform Issue Register"] = {
 			options: "Item",
 			get_query: () => ({ filters: { is_stock_item: 1 } }),
 		},
+		{
+			fieldname: "source",
+			label: __("Source"),
+			fieldtype: "Select",
+			options: ["", "Regular", "Reissue Request", "Direct"],
+		},
 	],
 };
