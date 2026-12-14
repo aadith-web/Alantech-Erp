@@ -54,6 +54,15 @@ from alantech_erp.sales import (
 _APPROVAL_FIELD = {"read_only": 1, "no_copy": 1, "allow_on_submit": 1}
 
 CUSTOM_FIELDS = {
+	# Lead: first column of Address & Contacts; saved to the lead's Address (sales/lead.py address_on_update)
+	"Lead": [
+		{
+			"fieldname": "address_line1",
+			"label": "Address Line 1",
+			"fieldtype": "Data",
+			"insert_after": "address_section",
+		},
+	],
 	"Quotation": [
 		{
 			"fieldname": "alt_estimation",
@@ -232,7 +241,8 @@ CUSTOM_FIELDS = {
 			"fieldname": TAX_TYPE_FIELD,
 			"label": "Customer classification",
 			"fieldtype": "Select",
-			"options": f"\n{TAX_LOCAL}\n{TAX_OVERSEAS}",
+			# no leading "\n": Frappe splits options on newlines, so it would show an empty choice
+			"options": f"{TAX_LOCAL}\n{TAX_OVERSEAS}",
 			"insert_after": "alt_customer_stage",
 			"reqd": 1,
 			"allow_in_quick_entry": 1,

@@ -8,6 +8,7 @@ FILES=(
   employee_profile_upload.js
   phone_control.js
   customer_quick_entry.js
+  address_quick_entry.js
   contact_quick_entry.js
   checkin_reminder.js
   notification_read.js
@@ -26,6 +27,7 @@ FILES=(
   name_field_edit.js
   required_banner.js
   salutation_first_name.js
+  session_timeout.js
   ess_my_profile.js
   ess_own_records.js
   ess_appraisal.js
