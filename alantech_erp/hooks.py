@@ -69,9 +69,16 @@ app_include_css = [
 #   ess_announcements (ESS Note shown as Announcements; no Add for Note and Training Event)
 #   ess_attendance (ESS Attendance: no Add / Mark Attendance, Check In / Check Out button)
 #   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
-
+app_include_js = [
+    _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
+]
 
 # include js, css files in header of web template
+web_include_css = [
+	"/assets/alantech_erp/css/alantech_tokens.css",
+	"/assets/alantech_erp/css/alantech_web.css",
+]
+web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # web_include_js = "/assets/alantech_erp/js/alantech_web.js"
 
 # include custom scss in every website theme (without file extension ".scss")
