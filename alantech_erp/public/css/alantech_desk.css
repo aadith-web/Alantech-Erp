@@ -749,6 +749,7 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 	font-family: var(--font-family-monospace, monospace);
 	font-size: 11px;
 }
+.alt-tc__edit,
 .alt-tc__del {
 	display: inline-flex;
 	padding: 4px;
@@ -760,6 +761,19 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 }
 .alt-tc__del:hover { background: var(--red-50, #fef2f2); color: var(--red-600, #dc2626); }
 .alt-tc__del[hidden] { display: none; }
+.alt-tc__edit { position: relative; }
+.alt-tc__edit:hover { background: var(--subtle-fg, #f1f5f9); color: var(--text-color); }
+/* a required field only the expanded card shows is still empty */
+.alt-tc__edit.has-missing::after {
+	content: "";
+	position: absolute;
+	top: 1px;
+	right: 1px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--red-600, #dc2626);
+}
 .alt-tc__meta {
 	display: flex;
 	flex-wrap: wrap;
@@ -782,6 +796,13 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 @media (max-width: 575.98px) { .alt-tc__grid { grid-template-columns: minmax(0, 1fr); } }
 .alt-tc__cell { min-width: 0; }
 .alt-tc__cell.is-wide { grid-column: 1 / -1; }
+.alt-tc__section {
+	grid-column: 1 / -1;
+	color: var(--heading-color, var(--text-color));
+	font-size: 13px;
+	font-weight: 600;
+}
+.alt-tc__section:not(:first-child) { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border-color, #e2e8f0); }
 .alt-tc__label {
 	margin-bottom: 6px;
 	color: var(--text-muted);
@@ -801,6 +822,11 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 }
 .alt-tc__dash { color: var(--text-light, #94a3b8); }
 .alt-tc__input .frappe-control { margin-bottom: 0 !important; }
+/* Holiday List: a holiday's Description is a few words, so a short editor (drag its corner for more) */
+.page-container[data-page-route="Holiday List"] .alt-tc__cell[data-fieldname="description"] .ql-editor {
+	height: 90px;
+	min-height: 60px;
+}
 .alt-tc__stepper {
 	display: flex;
 	align-items: stretch;
