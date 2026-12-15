@@ -66,6 +66,7 @@ app_include_css = [
 #   form_drawer (new records open in a right-side drawer), bulk_menus (Bulk Actions > Menus for
 #   administrators on saved documents and lists), drawer_table_cards, grid_row_views (row
 #   details view + row editor for child tables), name_field_edit (rename via the name field)
+#   unique_banners (the same message is shown once at the top of a form, whoever adds it),
 #   ... ess_my_profile (Employee Self Service > My Profile opens the user's own Employee)
 #   ess_own_records (Employee Self Service lists show the signed-in user's own records only)
 #   ess_appraisal (ESS Appraisal: no Add, no edit, Submit Self Appraisal dialog)
