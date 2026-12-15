@@ -61,7 +61,7 @@
 			badge: (frm) => sub_band_badge(frm),
 			aside: (frm, $slot) => {
 				if (frm.get_field(TABLE)?.grid?.is_editable?.() === false) return;
-				$(`<button type="button" class="btn btn-xs alt-gb-addrow">${ICON(ICONS.plus)} ${esc(__("Add Row"))}</button>`)
+				$(`<button type="button" class="btn alt-gb-addrow">${ICON(ICONS.plus)} ${esc(__("Add Row"))}</button>`)
 					.on("click", () => frm.get_field(TABLE).grid.add_new_row(null, null, true))
 					.appendTo($slot);
 			},
@@ -467,8 +467,6 @@
 			.alt-gb .alt-gb-code{padding:3px 10px;border-radius:6px;background:var(--gray-100,#f1f5f9);
 				color:var(--text-muted);font-size:12px;white-space:nowrap}
 			.alt-gb .alt-gb-code b{color:var(--text-color);font-weight:600}
-			.alt-gb .alt-gb-addrow{display:inline-flex;align-items:center;gap:4px;border:1px solid #bbf7d0 !important;
-				background:#f0fdf4 !important;color:#15803d !important;font-weight:600}
 			.alt-gb .alt-gb-addrow svg,.alt-gb .alt-gb-link__add svg{width:14px;height:14px}
 			/* Maximum Gross: the sync link sits on the label's line, at the right */
 			.alt-gb .frappe-control:has(> .form-group .alt-gb-sync) .form-group{display:flex;flex-wrap:wrap;align-items:baseline}
@@ -514,7 +512,6 @@
 			html[data-theme="dark"] .alt-gb .alt-gb-alert{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.4);color:#fcd34d}
 			html[data-theme="dark"] .alt-gb .alt-gb-warn .form-control{background:rgba(245,158,11,.1) !important}
 			html[data-theme="dark"] .alt-gb .alt-gb-alert__fix{background:transparent !important;color:#fcd34d !important}
-			html[data-theme="dark"] .alt-gb .alt-gb-addrow{background:rgba(16,185,129,.12) !important;border-color:rgba(16,185,129,.4) !important;color:#6ee7b7 !important}
 		`;
 		$("<style id='alt-gb-style'>").text(css).appendTo(document.head);
 	}

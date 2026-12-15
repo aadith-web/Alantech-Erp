@@ -874,7 +874,6 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 	font-style: normal;
 	font-weight: 500;
 }
-.alt-tc__add { color: var(--primary, #2490ef); font-weight: 600; }
 .alt-tc__card { transition: box-shadow 0.3s, border-color 0.3s; }
 .alt-tc__card.is-flash {
 	border-color: var(--primary, #2490ef);

@@ -3004,7 +3004,7 @@ alantech.approval.pick_next = function (frm, action) {
 			${qty ? `<div class="alt-tc__stat"><span>${esc(total_label)}</span><b>${format_number(total, null, 0)} <em class="alt-tc__auto">${__("Auto-calculated")}</em></b></div>` : ""}
 			<span class="alt-tc__spacer"></span>`);
 		if (can_add(grid) && !picker?.hide_more) {
-			$(`<button type="button" class="alt-tc__link alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)
+			$(`<button type="button" class="btn alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)
 				.on("click", () => open_picker(grid))
 				.appendTo($f);
 		}
@@ -3544,7 +3544,7 @@ alantech.approval.pick_next = function (frm, action) {
 		if (!$top) {
 			$top = grid.__alt_rv_top = $(`<div class="alt-rv-top">
 				<span class="alt-rv-count"></span>
-				<button type="button" class="btn alt-rv-btn is-mint alt-rv-add">${icon("plus", 14)}${__("Add Row")}</button>
+				<button type="button" class="btn alt-rv-btn alt-rv-add">${icon("plus", 14)}${__("Add Row")}</button>
 			</div>`);
 			$top.on("click", ".alt-rv-add", (e) => {
 				e.stopPropagation();
