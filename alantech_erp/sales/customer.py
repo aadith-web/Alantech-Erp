@@ -369,7 +369,8 @@ def check_tax_details(customer, address=None, before=None):
 	if tax_type != TAX_LOCAL:
 		return
 
-	gstin = values.get("gstin")
+	# a customer under GST Category Unregistered has no GSTIN to check, even if an old one is still saved
+	gstin = None if values.get("gst_category") == UNREGISTERED_CATEGORY else values.get("gstin")
 	if _has_gst() and not gstin and gstin_required(values.get("customer_type"), values.get("gst_category")):
 		frappe.throw(
 			_("Customer {0} is {1}: enter its GSTIN before {2}.").format(link, frappe.bold(_(TAX_LOCAL)), before),
