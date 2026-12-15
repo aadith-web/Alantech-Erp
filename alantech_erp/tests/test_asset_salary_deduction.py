@@ -344,3 +344,12 @@ class IntegrationTestAssetSalaryDeduction(IntegrationTestCase):
 
 		self.relieve(self.employee, days=-3)  # final slip not processed yet
 		self.assertEqual(deduction_payroll_date(self.employee), getdate(add_days(nowdate(), -3)))
+
+	def test_default_payroll_date_relieved_long_ago_without_slip(self):
+		"""No final slip in the system for an old Relieving Date: never dated back a year."""
+		from frappe.utils import add_years, getdate
+
+		from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import deduction_payroll_date
+
+		frappe.db.set_value("Employee", self.employee, {"status": "Left", "relieving_date": add_years(nowdate(), -1)})
+		self.assertEqual(deduction_payroll_date(self.employee), getdate(nowdate()))

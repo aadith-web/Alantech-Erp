@@ -25,7 +25,7 @@ returned damaged, by a deduction from salary.
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_days, cint, flt, fmt_money, formatdate, get_link_to_form, getdate, nowdate
+from frappe.utils import add_days, add_months, cint, flt, fmt_money, formatdate, get_link_to_form, get_first_day, getdate, nowdate
 
 COMPONENT, COMPONENT_ABBR = "Asset Recovery", "ASR"
 MISSING, DAMAGED = "Missing", "Damaged"
@@ -272,14 +272,17 @@ def open_payroll_date(employee, date=None):
 
 def deduction_payroll_date(employee, date=None):
 	"""Payroll date of a recovery deduction: the first unprocessed payroll date from `date`. For a
-	relieved employee, the Relieving Date when their final salary slip is still unprocessed, so that
-	slip takes it (ClickUp 14yr2e595dm); once it is processed, the next unprocessed payroll date: the
-	Left status / Relieving Date never block the deduction (ClickUp 14yr2e595ga)."""
+	recently relieved employee (Relieving Date in this or the previous month), the Relieving Date while
+	their final salary slip is still unprocessed, so that slip takes it (ClickUp 14yr2e595dm). Otherwise
+	(final slip processed, or relieved long ago) the next unprocessed payroll date: the Left status /
+	Relieving Date never block the deduction, and it is never dated back to an old payroll that will
+	not be run again (ClickUp 14yr2e595ga)."""
 	from alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case import paid_slip
 
 	date = open_payroll_date(employee, date)
 	relieving = frappe.db.get_value("Employee", employee, "relieving_date")
-	if relieving and date > getdate(relieving) and not paid_slip(employee, getdate(relieving)):
+	if (relieving and date > getdate(relieving) and getdate(relieving) >= get_first_day(add_months(date, -1))
+			and not paid_slip(employee, getdate(relieving))):
 		date = getdate(relieving)
 	return date
 

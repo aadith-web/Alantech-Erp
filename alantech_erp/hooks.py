@@ -165,6 +165,8 @@ doctype_list_js = {
     "Employee Checkin": "public/js/employee_checkin_list.js",
     # enabled roles by default (ClickUp 14yr2e5942j)
     "Role": "public/js/role_list.js",
+    # delete icon per row with a confirmation (ClickUp 14yr2e597h6)
+    "Employee Grade": "public/js/employee_grade_list.js",
 }
 
 # Svg Icons

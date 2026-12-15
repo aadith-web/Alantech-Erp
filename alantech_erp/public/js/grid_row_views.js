@@ -20,6 +20,9 @@
 //     badge_colors: { Good: "green", Damaged: "red" },
 //     sections: { damage_section: { icon: "shield", edit_hint: __("...") } },
 //     totals: [{ label, value(rows, frm) -> number, fieldtype: "Currency", tone: "red" }],
+//     row_delete: true,                           // trash icon on each row (editable table), deletes
+//                                                 // that row after "Are you sure you want to delete
+//                                                 // this row?" (also the drawer cards' delete)
 //   };
 // Styles: public/css/alantech_desk.css ("Grid row views").
 (() => {
@@ -50,6 +53,7 @@
 		unchecked: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
 		plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
 		check: '<path d="M20 6 9 17l-5-5"/>',
+		trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
 	};
 	const icon = (name, size = 16) =>
 		`<svg class="alt-rv-ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ""}</svg>`;
@@ -500,6 +504,16 @@
 		true
 	);
 
+	// option row_delete: delete one row after a confirmation
+	function confirm_delete_row(row) {
+		const grid = row && row.grid;
+		if (!grid || !grid.is_editable() || grid.cannot_delete_rows || grid.df.cannot_delete_rows) return;
+		frappe.confirm(__("Are you sure you want to delete this row?"), () => {
+			const live = grid.grid_rows_by_docname && grid.grid_rows_by_docname[row.doc.name];
+			(live || row).remove();
+		});
+	}
+
 	/* --------------------------------------------------------------------------- core hooks */
 
 	function patch_row(proto) {
@@ -533,6 +547,15 @@
 							open_view(this);
 							return false;
 						});
+					if (conf(this.grid).row_delete) {
+						$(`<a class="alt-rv-trash" title="${__("Delete Row")}">${icon("trash", 15)}</a>`)
+							.appendTo($btn)
+							.on("click", (e) => {
+								e.stopPropagation();
+								confirm_delete_row(this);
+								return false;
+							});
+					}
 				}
 			} catch (e) {
 				console.error("Grid row actions", e);
@@ -595,4 +618,5 @@
 	}
 
 	frappe.ui.form.alt_open_row_view = open_view;
+	frappe.ui.form.alt_confirm_delete_row = confirm_delete_row;
 })();
