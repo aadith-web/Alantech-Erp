@@ -22,6 +22,7 @@ FILES=(
   employee_hub_fallback.js
   naming_series_hidden.js
   unsaved_guard.js
+  save_confirm.js
   form_drawer.js
   approval_picker.js
   drawer_table_cards.js

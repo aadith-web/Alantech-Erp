@@ -1,6 +1,6 @@
 // Child tables in the new-record drawer (form_drawer.js) as stacked cards, no sideways scrolling.
 // Every Table field of a form shown in the drawer gets, in place of Frappe's grid:
-//   toolbar   the table's picker ("+ Add Multiple Assets", see PICKERS below; else Frappe's Add Multiple
+//   toolbar   the table's picker ("+ Add Asset", see PICKERS below; else Frappe's Add Multiple
 //             when the grid has it), the Button fields of the table's section (e.g. Get Assets Held by
 //             Employee, moved here from above the table), Clear all
 //   empty     a "No assets added yet" box saying how to add rows
@@ -13,7 +13,8 @@
 // Cards only: no switch back to Frappe's table inside the drawer.
 // PICKERS: a form script registers how rows of a child DocType are picked, e.g.
 //   (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
-//     label, more_label, total_label, empty(frm) -> html, pick(frm, grid) }
+//     label, more_label, total_label, empty(frm) -> html, pick(frm, grid),
+//     hide_line_items, hide_more (leave these out of the footer) }
 // The grid stays the real one underneath (hidden): add / remove go through it, so every form script
 // (row add / remove events, totals, fetches) runs as before. Values are set with frappe.model, the
 // way the grid's own row form does. Outside the drawer (after Save: the full page) the grid shows.
@@ -317,10 +318,10 @@
 		const total = qty ? rows.reduce((a, r) => a + flt(r[qty.fieldname]), 0) : null;
 		const total_label = picker?.total_label || __("Total {0}", [__(qty?.label || "")]);
 		const $f = $host.find(".alt-tc__foot").html(`
-			<div class="alt-tc__stat"><span>${__("Line Items")}</span><b>${rows.length}</b></div>
+			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat"><span>${__("Line Items")}</span><b>${rows.length}</b></div>`}
 			${qty ? `<div class="alt-tc__stat"><span>${esc(total_label)}</span><b>${format_number(total, null, 0)} <em class="alt-tc__auto">${__("Auto-calculated")}</em></b></div>` : ""}
 			<span class="alt-tc__spacer"></span>`);
-		if (can_add(grid)) {
+		if (can_add(grid) && !picker?.hide_more) {
 			$(`<button type="button" class="alt-tc__link alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)
 				.on("click", () => open_picker(grid))
 				.appendTo($f);

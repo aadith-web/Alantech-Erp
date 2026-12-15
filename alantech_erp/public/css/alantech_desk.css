@@ -644,8 +644,10 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 	cursor: pointer;
 }
 .alt-tc__btn:hover { border-color: var(--gray-400, #94a3b8); }
-.alt-tc__btn--primary { border-color: var(--primary, #2490ef); background: var(--primary, #2490ef); color: #fff; }
-.alt-tc__btn--primary:hover { border-color: var(--primary, #2490ef); filter: brightness(0.95); }
+/* same gradient as Save (alantech_branding, alantech_buttons.css) */
+.alt-tc__btn--primary { border-color: transparent; background: var(--atb-grad, var(--primary, #2490ef)) border-box; color: var(--atb-on-fill, #fff); }
+.alt-tc__btn--primary:hover { border-color: transparent; background: var(--atb-grad-hover, var(--primary, #2490ef)) border-box; box-shadow: var(--atb-lift, none); }
+.alt-tc__btn--primary:active { background: var(--atb-grad-active, var(--primary, #2490ef)) border-box; box-shadow: none; }
 .alt-tc__link {
 	border: 0;
 	background: transparent;
@@ -820,7 +822,7 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2490ef) 18%, transparent);
 }
 
-/* Add Multiple Assets dialog (employee_asset_handover.js, alt_pick_assets) */
+/* Add Asset dialog (employee_asset_handover.js, alt_pick_assets) */
 .alt-pick .modal-body { padding: 0; }
 .alt-pick__filters {
 	display: grid;

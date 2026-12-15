@@ -570,7 +570,7 @@ def get_employee_assets(employee):
 def pickable_assets(filters, txt=""):
 	"""Assets that can go on a handover row: free assets for Issue, the employee's assets for Receipt,
 	with the quantity available / held (ClickUp 14yr2e58hbm); grouped assets while any quantity is
-	available / held. Used by the Asset picker of a row and by Add Multiple Assets."""
+	available / held. Used by the Asset picker of a row and by Add Asset."""
 	filters = frappe._dict(filters or {})
 	receipt = filters.transaction_type == RECEIPT
 	conditions = {"docstatus": 1, "status": ["not in", CLOSED_ASSET_STATUSES]}
@@ -628,7 +628,7 @@ def asset_query(doctype, txt, searchfield, start, page_len, filters):
 
 @frappe.whitelist()
 def get_pickable_assets(transaction_type=ISSUE, employee=None, company=None):
-	"""Add Multiple Assets (the stacked cards of the drawer): every asset that can be picked, with its
+	"""Add Asset (the stacked cards of the drawer): every asset that can be picked, with its
 	category, location, item and quantity, for the dialog to filter in the browser."""
 	check_handover_access()
 	return [

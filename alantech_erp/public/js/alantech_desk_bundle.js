@@ -2076,6 +2076,60 @@ $(document).on("app_ready", () => {
 	);
 })();
 
+;/* ---- save_confirm.js ---- */
+// Save on a Draft document asks "Do you want to save the changes?" (Yes / No) first, on every form.
+// * Wraps the click of the form header's Save button only. Ctrl+S clicks that same button, and forms
+//   that set their own Save button (Leave Application...) go through the same Page function.
+// * Yes runs the button's original click, so validation, mandatory checks and the server save are
+//   Frappe's own. No (or closing the dialog) leaves the form as it was, still "Not Saved".
+// * Only submittable DocTypes have a Draft state: masters and settings save directly, without asking.
+//   Not asked either when there is nothing to save (Frappe shows "No changes in document").
+// * Submit, Update, Cancel, Amend, workflow actions and frm.save() called by scripts are unchanged.
+(() => {
+	const Page = window.frappe?.ui?.Page;
+	if (!Page?.prototype?.set_primary_action || Page.prototype.__alt_save_confirm) return;
+	Page.prototype.__alt_save_confirm = true;
+
+	let asking = false; // a double click must not open two dialogs
+
+	const is_changed_draft = (page) => {
+		const frm = window.cur_frm;
+		return (
+			frm?.page === page &&
+			cint(frm.doc?.docstatus) === 0 &&
+			!!frappe.model.is_submittable(frm.doctype) &&
+			frm.is_dirty()
+		);
+	};
+
+	const set_primary_action = Page.prototype.set_primary_action;
+	Page.prototype.set_primary_action = function (label, click, ...rest) {
+		const text = label && typeof label === "object" ? label.label : label;
+		if (typeof click !== "function" || text !== __("Save")) {
+			return set_primary_action.call(this, label, click, ...rest);
+		}
+
+		const page = this;
+		const confirmed_click = function (btn, ...args) {
+			if (!is_changed_draft(page)) return click.call(this, btn, ...args);
+			if (asking) return;
+			asking = true;
+			frappe.confirm(
+				__("Do you want to save the changes?"),
+				() => {
+					asking = false;
+					// the button's busy state, as Frappe sets it after a direct click
+					page.btn_disable_enable(btn, click.call(this, btn, ...args));
+				},
+				() => {
+					asking = false;
+				}
+			);
+		};
+		return set_primary_action.call(this, label, confirmed_click, ...rest);
+	};
+})();
+
 ;/* ---- form_drawer.js ---- */
 // New records open in a right-side drawer (3 fields per row) over the page they were opened from
 // (usually the list), which stays visible, dimmed and frozen behind. Existing records open as the
@@ -2303,7 +2357,7 @@ alantech.approval.pick_next = function (frm, action) {
 ;/* ---- drawer_table_cards.js ---- */
 // Child tables in the new-record drawer (form_drawer.js) as stacked cards, no sideways scrolling.
 // Every Table field of a form shown in the drawer gets, in place of Frappe's grid:
-//   toolbar   the table's picker ("+ Add Multiple Assets", see PICKERS below; else Frappe's Add Multiple
+//   toolbar   the table's picker ("+ Add Asset", see PICKERS below; else Frappe's Add Multiple
 //             when the grid has it), the Button fields of the table's section (e.g. Get Assets Held by
 //             Employee, moved here from above the table), Clear all
 //   empty     a "No assets added yet" box saying how to add rows
@@ -2316,7 +2370,8 @@ alantech.approval.pick_next = function (frm, action) {
 // Cards only: no switch back to Frappe's table inside the drawer.
 // PICKERS: a form script registers how rows of a child DocType are picked, e.g.
 //   (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
-//     label, more_label, total_label, empty(frm) -> html, pick(frm, grid) }
+//     label, more_label, total_label, empty(frm) -> html, pick(frm, grid),
+//     hide_line_items, hide_more (leave these out of the footer) }
 // The grid stays the real one underneath (hidden): add / remove go through it, so every form script
 // (row add / remove events, totals, fetches) runs as before. Values are set with frappe.model, the
 // way the grid's own row form does. Outside the drawer (after Save: the full page) the grid shows.
@@ -2620,10 +2675,10 @@ alantech.approval.pick_next = function (frm, action) {
 		const total = qty ? rows.reduce((a, r) => a + flt(r[qty.fieldname]), 0) : null;
 		const total_label = picker?.total_label || __("Total {0}", [__(qty?.label || "")]);
 		const $f = $host.find(".alt-tc__foot").html(`
-			<div class="alt-tc__stat"><span>${__("Line Items")}</span><b>${rows.length}</b></div>
+			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat"><span>${__("Line Items")}</span><b>${rows.length}</b></div>`}
 			${qty ? `<div class="alt-tc__stat"><span>${esc(total_label)}</span><b>${format_number(total, null, 0)} <em class="alt-tc__auto">${__("Auto-calculated")}</em></b></div>` : ""}
 			<span class="alt-tc__spacer"></span>`);
-		if (can_add(grid)) {
+		if (can_add(grid) && !picker?.hide_more) {
 			$(`<button type="button" class="alt-tc__link alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)
 				.on("click", () => open_picker(grid))
 				.appendTo($f);
