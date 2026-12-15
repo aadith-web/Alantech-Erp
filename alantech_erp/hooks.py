@@ -63,7 +63,8 @@ app_include_css = [
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
 #   save_confirm (Save on a Draft document asks "Do you want to save the changes?"),
-#   form_drawer (new records open in a right-side drawer), drawer_table_cards, grid_row_views (row
+#   form_drawer (new records open in a right-side drawer), bulk_menus (Bulk Actions > Menus for
+#   administrators on saved documents and lists), drawer_table_cards, grid_row_views (row
 #   details view + row editor for child tables), name_field_edit (rename via the name field)
 #   ... ess_my_profile (Employee Self Service > My Profile opens the user's own Employee)
 #   ess_own_records (Employee Self Service lists show the signed-in user's own records only)

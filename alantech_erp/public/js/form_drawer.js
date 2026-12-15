@@ -20,6 +20,7 @@
 //   permissions, handlers and buttons added later by form scripts work as before. Without any such
 //   button, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
 //   page, with its normal buttons.
+//   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
 // * Close: the Close button (after Save) or Esc, back to the page behind (or the DocType's list when
 //   the form was opened directly). A click on the dimmed area does not close it (half-filled forms
 //   were lost by a stray click).
@@ -119,19 +120,10 @@
 				return group_row(button_label($(el).children("button")), $(el).data("es_dropdown"));
 			});
 
-	// Frappe's "..." menu. On small screens it also repeats the toolbar's buttons (.hidden-xl): those
-	// are listed already.
-	const menu_rows = (page) => {
-		if (is_off(page.menu_btn_group[0])) return [];
-		const own = page.menu.children("li").not(".hidden-xl");
-		return group_row(__("Menu"), { options: page.build_dropdown_options({ children: () => own }) });
-	};
-
 	const action_rows = (page) => [
 		...toolbar_rows(page.custom_actions),
 		...toolbar_rows(page.custom_mobile_actions),
 		...toolbar_rows(page.icon_group),
-		...menu_rows(page),
 		...button_row(page.btn_secondary[0]),
 		...(is_off(page.actions_btn_group[0]) ? [] : group_row(__("Actions"), page.actions_dropdown)),
 	];

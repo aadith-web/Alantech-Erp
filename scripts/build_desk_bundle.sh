@@ -24,6 +24,7 @@ FILES=(
   unsaved_guard.js
   save_confirm.js
   form_drawer.js
+  bulk_menus.js
   approval_picker.js
   drawer_table_cards.js
   grid_row_views.js
