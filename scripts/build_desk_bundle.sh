@@ -13,6 +13,7 @@ FILES=(
   checkin_reminder.js
   notification_read.js
   employee_company_policy_list.js
+  employee_uniform_profile.js
   asset_assign_override.js
   sales_activity.js
   loan_applicant_name.js

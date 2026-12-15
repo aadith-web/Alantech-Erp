@@ -83,6 +83,8 @@ web_include_css = [
 web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # web_include_js = "/assets/alantech_erp/js/alantech_web.js"
 
+# web_include_js = "/assets/alantech_erp/js/alantech_web.js"
+
 # include custom scss in every website theme (without file extension ".scss")
 # website_theme_scss = "alantech_erp/public/scss/website"
 

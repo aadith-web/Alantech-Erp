@@ -22,6 +22,11 @@ frappe.ui.form.on("Customer", {
 		alt_apply_customer_type(frm);
 		alt_apply_lock(frm);
 		if (frm.is_new() || frm.doc.disabled) return;
+		// Create menu: not used for a customer (ERPNext adds these after this handler runs)
+		setTimeout(() => {
+			frm.remove_custom_button(__("Loan Application"), __("Create"));
+			frm.remove_custom_button(__("Pricing Rule"), __("Create"));
+		}, 0);
 		if (frappe.model.can_create("Estimation")) {
 			frm.add_custom_button(
 				__("Estimation"),
