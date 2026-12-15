@@ -372,6 +372,11 @@ fixtures = [
         ["name", "=", "Opportunity-main-field_order"],
         ["name", "=", "Quotation-main-default_print_format"],
         ["name", "=", "Sales Order-main-default_print_format"],
+        ["name", "=", "Salary Slip-main-default_print_format"],
+        ["name", "=", "Sales Invoice-main-default_print_format"],
+        ["name", "=", "Delivery Note-main-default_print_format"],
+        ["name", "=", "Purchase Order-main-default_print_format"],
+        ["name", "=", "Purchase Invoice-main-default_print_format"],
         ["name", "in", [
             "Employee-employment_type-label",
             "Employee-employee_number-label",
