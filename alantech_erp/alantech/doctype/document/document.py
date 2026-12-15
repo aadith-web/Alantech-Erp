@@ -492,8 +492,11 @@ def alert_if_expiring(doc):
 
 
 def send_expiry_alert(doc, days_left, hr_managers):
-	"""HR reads "Driving License for Simna Jose expires today"; Simna Jose herself reads "Your
-	Driving License expires today" (no own name), also when she is an HR Manager."""
+	"""HR reads "Driving License of Simna Jose expires today - Please update"; Simna Jose herself
+	reads "Your Driving License expires today - Please update" (no own name), also when she is an
+	HR Manager (ClickUp 14yr2e59582). Each user gets only one of the two: the employee is left out
+	of the HR list, and the bell shows only the user's own notifications (also for Administrator,
+	alantech_branding/notifications.py)."""
 	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
 		render_notification,
 	)

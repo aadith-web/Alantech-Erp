@@ -171,8 +171,11 @@ NOTIFICATIONS = {
 	},
 	"document_expiry_hr": {
 		"label": "Document expiry alert (to HR Managers)",
-		"subject": "{{ document_type }} for {{ reference }} {{ expiry_text }}",
-		"message": "{{ document_type }} ({{ number }}) for {{ reference }} expires on {{ expiry_on }}.",
+		"subject": "{{ document_type }} of {{ reference }} {{ expiry_text }} - Please update",
+		"message": (
+			"{{ document_type }} ({{ number }}) of {{ reference }} expires on {{ expiry_on }}. "
+			"Please make sure the employee renews it and uploads the new document."
+		),
 		"variables": {
 			"document_type": ("Document type", "Driving License"),
 			"reference": ("Employee the document is for", "Anjali Menon"),
@@ -183,7 +186,7 @@ NOTIFICATIONS = {
 	},
 	"document_expiry_employee": {
 		"label": "Document expiry alert (to the employee)",
-		"subject": "Your {{ document_type }} {{ expiry_text }}",
+		"subject": "Your {{ document_type }} {{ expiry_text }} - Please update",
 		"message": (
 			"Your {{ document_type }} ({{ number }}) expires on {{ expiry_on }}. "
 			"Please renew it and upload the new document."

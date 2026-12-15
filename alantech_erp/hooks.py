@@ -320,6 +320,9 @@ override_doctype_class = {
     "Appraisal": "alantech_erp.setup.year_end_appraisal.AlantechAppraisal",
     # no Contact for a Lead without Mobile No or Email ID (sales/lead.py)
     "Lead": "alantech_erp.sales.lead.AlantechLead",
+    # uniform / asset recovery deductions of a Left employee, after the Relieving Date (ClickUp 14yr2e595ga,
+    # setup/recovery_additional_salary.py)
+    "Additional Salary": "alantech_erp.setup.recovery_additional_salary.AlantechAdditionalSalary",
 }
 
 # Employee import: every error of the file listed together before importing (ClickUp 14yr2e587b3,

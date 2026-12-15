@@ -15,6 +15,10 @@ deducted it blocks the cancel; the salary slip shows the deduction.
 Left / relieved employees (ClickUp 14yr2e595dm): no Issue once the Relieving Date has come (status
 still Active); a damaged return is dated on the Relieving Date; when payroll cannot take the deduction
 the return and its Asset Repair still go through, without the deduction.
+ClickUp 14yr2e595ga: no Issue until payroll (payroll fields + Salary Structure Assignment) is completed;
+a damaged return of a Left employee relieved a year ago, whose final slip is processed, is still
+deducted (next unprocessed payroll date, after the Relieving Date); a Missing deduction of a Left
+employee dated after the Relieving Date is accepted.
 Data: each test runs in a savepoint that is rolled back.
 """
 
@@ -256,3 +260,87 @@ class IntegrationTestAssetSalaryDeduction(IntegrationTestCase):
 		self.assertFalse(row.asset_salary_deduction)  # only the deduction is left out
 		self.assertFalse(frappe.db.exists(DOCTYPE, {"employee_asset_handover": receipt.name}))
 		self.assertFalse(frappe.db.get_value("Asset", self.asset.name, "custodian"))
+
+
+	# --- payroll completed / Left employees (ClickUp 14yr2e595ga) ----------
+	def check_issue_payroll(self):
+		frappe.flags.alt_check_issue_payroll = True
+		self.addCleanup(setattr, frappe.flags, "alt_check_issue_payroll", None)
+
+	def test_issue_refused_without_salary_structure(self):
+		from alantech_erp.setup.issue_payroll_check import PayrollNotCompletedError
+
+		self.check_issue_payroll()
+		frappe.db.set_value("Salary Structure Assignment", {"employee": self.employee, "docstatus": 1}, "docstatus", 2)
+		with self.assertRaisesRegex(PayrollNotCompletedError, "Cannot issue - Payroll / Salary Structure not completed"):
+			self.handover("Issue")
+
+	def test_issue_refused_with_payroll_fields_missing(self):
+		from unittest.mock import patch
+
+		from alantech_erp.setup.issue_payroll_check import PayrollNotCompletedError
+
+		self.check_issue_payroll()
+		with patch("alantech_erp.setup.issue_payroll_check.missing_payroll_fields", return_value=["Salary Mode"]):
+			with self.assertRaisesRegex(PayrollNotCompletedError, "Salary Mode"):
+				self.handover("Issue")
+
+	def test_issue_allowed_with_payroll_completed(self):
+		from unittest.mock import patch
+
+		self.check_issue_payroll()
+		with patch("alantech_erp.setup.issue_payroll_check.missing_payroll_fields", return_value=[]):
+			self.assertEqual(self.handover("Issue").docstatus, 1)
+
+	def leave_a_year_ago(self):
+		"""Left, relieved a year ago; the final salary slip (covering the Relieving Date) is processed."""
+		from unittest.mock import patch
+
+		from frappe.utils import add_years, getdate
+
+		relieving = getdate(add_years(nowdate(), -1))
+		frappe.db.set_value("Employee", self.employee, {"status": "Left", "relieving_date": relieving})
+		patcher = patch("alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.paid_slip",
+		                side_effect=lambda employee, date: "SAL-FINAL" if getdate(date) == relieving else None)
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		return relieving
+
+	def test_left_employee_damaged_return_still_deducted(self):
+		from frappe.utils import getdate
+
+		self.handover("Issue")
+		relieving = self.leave_a_year_ago()
+		receipt = self.handover("Receipt", condition="Damaged", issue_description="Screen cracked")
+		row = receipt.items[0]
+		self.assertTrue(row.asset_salary_deduction)
+		deduction = frappe.get_doc(DOCTYPE, row.asset_salary_deduction)
+		self.assertEqual(deduction.docstatus, 1)
+		self.assertGreater(getdate(deduction.payroll_date), relieving)
+		salary = self.additional_salary(deduction.name)
+		self.assertEqual((salary.docstatus, salary.salary_component), (1, COMPONENT))
+		self.assertEqual(getdate(salary.payroll_date), getdate(deduction.payroll_date))
+
+	def test_left_employee_missing_deduction_after_relieving_date(self):
+		self.handover("Issue")
+		self.leave_a_year_ago()
+		doc = self.missing()
+		doc.submit()
+		self.assertEqual(self.additional_salary(doc.name).docstatus, 1)
+
+	def test_default_payroll_date_after_processed_final_slip(self):
+		from frappe.utils import getdate
+
+		from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import deduction_payroll_date
+
+		relieving = self.leave_a_year_ago()
+		self.assertEqual(deduction_payroll_date(self.employee), getdate(nowdate()))
+		self.assertGreater(deduction_payroll_date(self.employee), relieving)
+
+	def test_default_payroll_date_is_unprocessed_final_slip(self):
+		from frappe.utils import add_days, getdate
+
+		from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import deduction_payroll_date
+
+		self.relieve(self.employee, days=-3)  # final slip not processed yet
+		self.assertEqual(deduction_payroll_date(self.employee), getdate(add_days(nowdate(), -3)))

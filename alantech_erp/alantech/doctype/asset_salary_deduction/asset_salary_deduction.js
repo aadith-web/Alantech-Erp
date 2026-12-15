@@ -27,11 +27,10 @@ frappe.ui.form.on("Asset Salary Deduction", {
 	employee(frm) {
 		frm.set_value("asset", null);
 		if (!frm.doc.employee) return;
-		// HRMS refuses a payroll date after the relieving date
-		frappe.db.get_value("Employee", frm.doc.employee, "relieving_date").then(({ message }) => {
-			const relieving = message && message.relieving_date;
-			if (relieving && frm.doc.payroll_date > relieving) frm.set_value("payroll_date", relieving);
-		});
+		// first unprocessed payroll date; a Left / relieved employee is still deducted (ClickUp 14yr2e595ga)
+		frappe.xcall("alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction.get_payroll_date", {
+			employee: frm.doc.employee,
+		}).then((date) => date && frm.set_value("payroll_date", date));
 	},
 
 	asset(frm) {

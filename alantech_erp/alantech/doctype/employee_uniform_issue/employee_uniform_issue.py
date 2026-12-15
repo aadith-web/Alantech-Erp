@@ -12,6 +12,9 @@ Uniform Reissue Request, which becomes Issued on submit and Approved again on ca
 reissue without a request). A reissue needs a Reason and Reason in Detail; whether it is deducted from
 salary is worked out on save (uniform_reissue_request.reissue_deduction) and, on submit, an Additional
 Salary ("Uniform Deduction") is made for the amount and cancelled with this document.
+
+ClickUp 14yr2e595ga: no issue until the employee's payroll fields and Salary Structure Assignment are in
+place ("Cannot issue - Payroll / Salary Structure not completed", setup/issue_payroll_check.py).
 """
 
 import frappe
@@ -24,6 +27,7 @@ from erpnext.stock.stock_ledger import get_previous_sle
 from alantech_erp.alantech.doctype.uniform_issue_settings.uniform_issue_settings import (
 	get_uniform_defaults,
 )
+from alantech_erp.setup.issue_payroll_check import check_payroll_completed
 from alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request import (
 	FROM_REQUEST,
 	REGULAR,
@@ -95,6 +99,8 @@ class EmployeeUniformIssue(Document):
 					frappe.bold(self.employee), frappe.bold(_(emp.status or "not found"))
 				)
 			)
+		# a uniform may be deducted from salary later, so payroll must be set up first (ClickUp 14yr2e595ga)
+		check_payroll_completed(self.employee, self.issue_date)
 		# set here, not by fetch_from: Stock roles may only select employees, not read them
 		self.employee_name = emp.employee_name
 		self.department = emp.department
