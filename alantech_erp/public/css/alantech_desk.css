@@ -506,11 +506,44 @@ body.alt-drawer-open .alt-drawer .layout-main-section-wrapper {
 	flex: 1 1 100%;
 	max-width: 100%;
 }
-/* Close button (form_drawer.js add_controls): right after Save, in the same wrapper, after a
-   divider. Same height, corners, padding and type size as Save, so the two line up exactly. The
-   space between them is the same as between the status pill and Save (16px): the wrapper's 8px
-   gap + 8px margin, with the divider in the middle. The :not(#id)s outweigh the toolbar's
-   "margin: 0 !important" on adopted buttons (alantech_branding alantech_page_chrome.css). */
+/* The drawer's header: breadcrumb with the status below it at the left, one row of buttons at the
+   right: Bulk Actions, Save | Close (form_drawer.js add_controls). The buttons listed in Bulk
+   Actions are hidden here; Save must stay displayed, Frappe's Ctrl+S clicks it only while it is
+   :visible. The :not(#id)s outweigh the toolbar's own !important rules (alantech_branding
+   alantech_page_chrome.css, alantech_global_tab_design.css). */
+html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions) > :not(.alt-drawer-actions, .standard-actions):not(#alt-a):not(#alt-b),
+html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions) > .standard-actions > :not(.primary-action-group, .alt-drawer-close):not(#alt-a):not(#alt-b) {
+	display: none !important;
+}
+html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions):not(#alt-a),
+html body.alt-drawer-open .alt-drawer .page-actions > .alt-drawer-actions:not(.hide):not(#alt-a),
+html body.alt-drawer-open .alt-drawer .page-actions > .standard-actions:not(#alt-a) {
+	display: flex !important;
+	flex: 0 0 auto !important;
+	flex-wrap: nowrap !important;
+	align-items: center !important;
+	justify-content: flex-end;
+	gap: 8px;
+	max-width: none !important;
+	margin-left: 0;
+}
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead:not(#alt-a) {
+	display: flex;
+	flex-flow: column nowrap;
+	align-items: flex-start;
+	justify-content: flex-start;
+	gap: 4px;
+}
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead .navbar-breadcrumbs:not(#alt-a) {
+	max-width: 100%;
+	min-width: 0;
+}
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead .at-pa__pill:not(#alt-a) {
+	align-self: flex-start;
+}
+/* Close: right after Save, after a divider. Same height, corners, padding and type size as Save, so
+   the two line up exactly. The space between them is 16px: the wrapper's 8px gap + 8px margin, with
+   the divider in the middle. */
 body.alt-drawer-open .alt-drawer .alt-drawer-close {
 	display: inline-flex;
 	align-items: center;
@@ -554,12 +587,22 @@ html[data-theme="dark"] body.alt-drawer-open .alt-drawer .alt-drawer-close {
 	border-color: rgba(248, 113, 113, 0.5) !important;
 	color: #fca5a5 !important;
 }
+/* phones: smaller paddings, so the three buttons still fit on one line */
+@media (max-width: 420px) {
+	html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions):not(#alt-a) {
+		gap: 6px;
+	}
+	html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions) :is(.alt-drawer-actions > button, .primary-action, .alt-drawer-close):not(#alt-a):not(#alt-b):not(#alt-c) {
+		gap: 5px;
+		padding: 0 9px !important;
+		font-size: 12.5px;
+	}
+}
 /* ---- Form header: Save / Add and Close on one row, at the right (every add / edit form) -------
    alantech_branding's toolbar (.at-pa) adopts Frappe's buttons: on forms the whole .page-actions,
    so Save is in .standard-actions; on list-style pages Save is moved into .at-pa-extra--primary.
-   The drawer's Close joins Save in that wrapper (form_drawer.js add_controls). The wrapper is one
-   unbreakable row that never shrinks: the buttons can not wrap apart, stack or be squeezed, and
-   are centred on the same line. Other buttons (custom groups) may still wrap, before this pair. */
+   The wrapper is one unbreakable row that never shrinks: the buttons can not wrap apart, stack or be squeezed, and
+   are centred on the same line. Other buttons (custom groups) may still wrap, before it. */
 html body .at-pa .at-pa__native .at-pa-extra--primary.at-pa-extra--primary,
 html body[data-route^="Form/"] .at-pa .at-pa__native .standard-actions.standard-actions:not(.hide) {
 	display: inline-flex !important;
@@ -576,17 +619,7 @@ html body[data-route^="Form/"] .at-pa .at-pa__native .standard-actions > * {
 	flex-shrink: 0 !important;
 	max-width: none !important;
 }
-/* phones: the toolbar flattens its wrappers (display: contents) so buttons wrap one by one; the
-   wrapper holding Save + Close stays a box, so the pair still keeps one row at the right */
-@media (max-width: 600px) {
-	html body.alt-drawer-open .alt-drawer .at-pa .at-pa__native :is(.standard-actions, .at-pa-extra--primary):has(> .alt-drawer-close):not(#alt-a) {
-		display: inline-flex !important;
-		flex-wrap: nowrap !important;
-		align-items: center !important;
-		margin-left: auto !important;
-	}
-}
-/* the button block keeps at least its widest unbreakable unit (the pair above): the trail at the
+/* the button block keeps at least its widest unbreakable unit (the wrapper above): the trail at the
    left truncates instead, so the buttons never overlap it or overflow the header */
 html body[data-route^="Form/"] .at-pa .at-pa__native.at-pa__native {
 	min-width: auto !important;
