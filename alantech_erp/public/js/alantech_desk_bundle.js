@@ -3133,7 +3133,7 @@ alantech.approval.pick_next = function (frm, action) {
 //            with its description as subtitle and its Check fields as chips in the panel header.
 //            Ctrl+Up / Ctrl+Down: previous / next row, Esc: close
 //   edit     Frappe's own row form (every field, event and fetch as before), with a # chip and the
-//            status badge in the title, View Mode / previous / next / close beside its row actions,
+//            status badge in the title, View Mode / previous / next / close at the right of the title, row actions below,
 //            single-column sections laid out in 3 columns, the conditional panel as above, and
 //            Cancel (puts the row back as it was when opened) / Save & Close (closes; saves the
 //            document if it is already saved and has changes) in the footer
@@ -3445,7 +3445,7 @@ alantech.approval.pick_next = function (frm, action) {
 			$shortcuts.replaceWith(shortcuts_html());
 			$w.find(".grid-footer-toolbar").append(`<div class="alt-rv-foot-actions">
 				<button type="button" class="btn alt-rv-btn" data-act="cancel">${__("Cancel")}</button>
-				<button type="button" class="btn alt-rv-btn is-primary" data-act="save">${icon("check", 14)}${__("Save & Close")}</button>
+				<button type="button" class="btn btn-primary alt-rv-btn" data-act="save">${icon("check", 14)}${__("Save & Close")}</button>
 			</div>`);
 			// core closes the row on any click in the heading / footer: handled (and stopped) on our
 			// own button groups, which sit inside them
@@ -4640,20 +4640,21 @@ frappe.provide("alantech");
 
 ;/* ---- sidebar_accordion.js ---- */
 // Sidebar navigation, every module (Frappe's workspace sidebar, frappe/ui/sidebar):
+// 0. Every group starts closed when the sidebar is drawn (reload, change of module), whatever was
+//    open before; only the group holding the active row is opened (see 2).
 // 1. Accordion: opening a menu group (Employee, Attendance, ...) closes the other open groups at
 //    the same level. Only real clicks on a group heading do this; groups nested inside the opened
 //    one keep their own state.
 // 2. On every page change the sidebar shows the active row: its group (and any parent group) is
 //    opened, the other groups at those levels are closed, and the sidebar scrolls smoothly so the
-//    highlighted row is in view (only when it is not already fully visible).
+//    highlighted row is in view (only when it is not already fully visible). Moving to a row
+//    outside every group (Home) closes them all.
 // Frappe still builds every row, link and permission check, and still lights the active row
 // (find_active_item / .active-sidebar); this only opens / closes groups and scrolls. In the
 // collapsed icon rail Frappe shows every group open on purpose, so no group is closed there.
-// The open / closed state is saved the same way Frappe saves a click (localStorage
-// "section-breaks-state", per module), so a re-drawn sidebar keeps it.
+// Frappe saves each click in localStorage ("section-breaks-state"); that is not used here, since
+// groups always start closed.
 (function () {
-	const STORE = "section-breaks-state";
-
 	const sidebar = () => frappe.app && frappe.app.sidebar;
 	const el_of = (item) => item && item.wrapper && item.wrapper[0];
 
@@ -4681,37 +4682,14 @@ frappe.provide("alantech");
 	// the icon rail: Frappe opens every group while it is collapsed (sidebar-expand)
 	const in_rail = (s) => !s.sidebar_expanded && !(s.panel_can_close && s.panel_can_close());
 
-	// Frappe's own save keeps a copy per group read when the group was made, so one group's save
-	// could undo another's. One fresh object, written here and shared with every group.
-	function save(changed) {
-		if (!changed.length) return;
-		let state = {};
-		try {
-			state = JSON.parse(localStorage.getItem(STORE) || "{}") || {};
-		} catch (e) {
-			state = {};
-		}
-		changed.forEach((g) => {
-			const module = g.current_module;
-			if (!module || !g.item || !g.item.label) return;
-			(state[module] = state[module] || {})[g.item.label] = g.collapsed;
-		});
-		try {
-			localStorage.setItem(STORE, JSON.stringify(state));
-		} catch (e) {
-			// no storage: the state lasts until the sidebar is drawn again
-		}
-		groups().forEach((g) => (g.section_breaks_state = state));
-	}
-
-	// close the open groups beside `keep` (same parent), returns the ones it closed
+	// close the open groups beside `keep` (same parent), returns how many it closed
 	function close_siblings(keep, all) {
 		const parent = el_of(keep).parentElement;
-		const closed = [];
+		let closed = 0;
 		all.forEach((g) => {
 			if (g === keep || g.collapsed || el_of(g).parentElement !== parent) return;
 			g.close();
-			closed.push(g);
+			closed++;
 		});
 		return closed;
 	}
@@ -4763,9 +4741,7 @@ frappe.provide("alantech");
 		const all = groups(s);
 		const opened = all.find((g) => g.wrapper.find(".standard-sidebar-item")[0] === heading);
 		if (!opened || opened.collapsed) return;
-		const closed = close_siblings(opened, all);
-		save(closed);
-		if (closed.length) {
+		if (close_siblings(opened, all)) {
 			// the groups above may have shrunk: keep the opened group where the user can see it
 			requestAnimationFrame(() => reveal(heading, null));
 		}
@@ -4773,6 +4749,7 @@ frappe.provide("alantech");
 
 	// ---- 2. active row on every page change -----------------------------------------------------
 	let pending = 0;
+	let last_row = null; // the active row last time, to tell a page change from a mere refresh
 	function show_active() {
 		const s = sidebar();
 		const row = s && s.active_item && s.active_item[0];
@@ -4780,16 +4757,16 @@ frappe.provide("alantech");
 		const all = groups(s);
 		// the groups holding the row, outermost first
 		const chain = all.filter((g) => el_of(g).contains(row));
-		if (!in_rail(s) && chain.length) {
-			const changed = [];
+		const moved = row !== last_row;
+		last_row = row;
+		if (!in_rail(s)) {
 			chain.forEach((g) => {
-				if (g.collapsed) {
-					g.open();
-					changed.push(g);
-				}
-				changed.push(...close_siblings(g, all));
+				if (g.collapsed) g.open();
+				close_siblings(g, all);
 			});
-			save(changed);
+			// a row outside every group (Home): only on arrival, so a group opened by hand while
+			// staying on the page is left alone
+			if (!chain.length && moved) all.forEach((g) => !g.collapsed && g.close());
 		}
 		const inner = chain[chain.length - 1];
 		reveal(row, inner ? inner.wrapper.find(".standard-sidebar-item")[0] : null);
@@ -4815,6 +4792,18 @@ frappe.provide("alantech");
 		if (!Sidebar || !frappe.ui.sidebar_item || !frappe.ui.sidebar_item.TypeSectionBreak) {
 			return setTimeout(patch, 50);
 		}
+		// every group is drawn closed, after Frappe has applied the saved state
+		const section = frappe.ui.sidebar_item.TypeSectionBreak.prototype;
+		if (!section.__altStartClosed) {
+			section.__altStartClosed = true;
+			const enable_collapsible = section.enable_collapsible;
+			section.enable_collapsible = function (...args) {
+				const out = enable_collapsible.apply(this, args);
+				if (this.$drop_icon) this.close();
+				return out;
+			};
+		}
+
 		const proto = Sidebar.prototype;
 		if (proto.__altAccordion) return;
 		proto.__altAccordion = true;

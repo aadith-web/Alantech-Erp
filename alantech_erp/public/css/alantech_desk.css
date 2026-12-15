@@ -980,16 +980,14 @@ html[data-theme="dark"] {
 }
 .btn.alt-rv-btn:hover:not(:disabled) { background: var(--alt-rv-soft); }
 .btn.alt-rv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.alt-rv-btn.is-icon { width: 32px; padding: 0; }
+.btn.alt-rv-btn.is-icon { flex: none; width: var(--atb-h, 32px); padding: 0; }
 .btn.alt-rv-btn.is-dark { border-color: var(--alt-rv-dark); background: var(--alt-rv-dark); color: var(--alt-rv-bg); }
 .btn.alt-rv-btn.is-dark:hover:not(:disabled) { background: var(--alt-rv-dark); opacity: 0.88; }
-.btn.alt-rv-btn.is-primary { border-color: var(--al-accent); background: var(--al-accent); color: var(--al-accent-fg); }
-.btn.alt-rv-btn.is-primary:hover:not(:disabled) { background: var(--al-accent-hover); }
 .btn.alt-rv-btn.is-mint { border-color: var(--al-accent-outline); background: var(--al-accent-subtle); color: var(--al-accent-ink); }
 .btn.alt-rv-btn.is-mint:hover:not(:disabled) { background: var(--al-accent-subtle-hover); }
-.alt-rv-nav { display: inline-flex; }
-.alt-rv-nav .btn.alt-rv-btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.alt-rv-nav .btn.alt-rv-btn:last-child { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* previous / next: two separate buttons, spaced like the ones beside them */
+.alt-rv-nav { display: inline-flex; align-items: center; gap: 8px; }
+:is(.alt-rv-nav, .alt-rv-head-actions, .alt-rv-edit-actions, .alt-rv-foot-actions) .btn.alt-rv-btn { margin: 0; }
 
 /* badge, # chip, chips, links */
 .alt-rv-badge {
@@ -1138,7 +1136,7 @@ body.alt-rv-open { overflow: hidden; }
 .alt-rv-title { font-size: 16px; font-weight: 700; }
 .alt-rv-head-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .alt-rv-body { flex: 1 1 auto; min-height: 0; padding: 20px 22px; overflow-y: auto; overscroll-behavior: contain; }
-.alt-rv-section + .alt-rv-section { margin-top: 20px; }
+.alt-rv-section + .alt-rv-section { margin-top: 28px; }
 .alt-rv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 24px; }
 .alt-rv-cell { min-width: 0; }
 .alt-rv-cell.is-long { grid-column: 1 / -1; }
@@ -1164,11 +1162,9 @@ body.alt-rv-open { overflow: hidden; }
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	margin-bottom: 16px;
-	padding-bottom: 12px;
-	border-bottom: 1px solid var(--alt-rv-line);
+	margin-bottom: 14px;
 }
-.alt-rv-section.is-panel .alt-rv-sec-head { border-bottom-color: var(--alt-rv-amber-line); }
+.alt-rv-section.is-panel .alt-rv-sec-head { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--alt-rv-amber-line); }
 .alt-rv-sec-icon {
 	display: inline-flex;
 	align-items: center;
@@ -1201,6 +1197,8 @@ body.alt-rv-open { overflow: hidden; }
 	font-size: 12px;
 }
 .alt-rv-shortcuts kbd {
+	display: inline-flex; /* Frappe's fixed height + 0.9em line-height puts the text at the top */
+	align-items: center;
 	padding: 2px 6px;
 	border: 1px solid var(--alt-rv-line);
 	border-radius: 4px;
@@ -1212,14 +1210,15 @@ body.alt-rv-open { overflow: hidden; }
 }
 .alt-rv-shortcuts b { margin: 0 4px; font-weight: 400; opacity: 0.5; }
 
-/* ---- edit modal (Frappe's .form-in-grid) ---- */
+/* ---- edit modal (Frappe's .form-in-grid) ----
+   first line: # chip, title, badge ... View Mode, previous / next, close (as in the view modal)
+   second line: Frappe's row actions */
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar { flex-wrap: wrap; justify-content: flex-start; gap: 10px; }
-html body .form-in-grid.alt-rv-edit .grid-header-toolbar::before { content: ""; order: 4; flex-basis: 100%; height: 0; }
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-idx { order: 1; }
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar .panel-title { order: 2; font-weight: 700; }
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-edit-badge { order: 3; display: inline-flex; }
-html body .form-in-grid.alt-rv-edit .grid-header-toolbar .row-actions { order: 5; justify-content: flex-start; }
-html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-edit-actions { order: 6; display: flex; align-items: center; gap: 8px; }
+html body .form-in-grid.alt-rv-edit .grid-header-toolbar .row-actions { order: 5; flex: 0 0 100%; }
+html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-edit-actions { order: 4; display: flex; align-items: center; gap: 8px; margin-left: auto; }
 html body .form-in-grid.alt-rv-edit .grid-collapse-row { display: none !important; }
 html body .form-in-grid.alt-rv-edit .grid-footer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 html body .form-in-grid.alt-rv-edit .alt-rv-foot-actions { display: flex; gap: 8px; }
