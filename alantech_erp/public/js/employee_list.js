@@ -161,11 +161,10 @@
 		if (act === "view") {
 			frappe.set_route("Form", "Employee", name);
 		} else if (act === "salary") {
-			frappe.new_doc("Salary Structure Assignment", {
-				employee: name,
-				employee_name: row.employee_name,
-				company: row.company,
-			});
+			// ClickUp 14yr2e5964a: the same as the form's Create Salary Structure button, payroll
+			// fields checked first: the form opens and runs it (employee.js alt_salary_button)
+			frappe.alt_salary_intent = name;
+			frappe.set_route("Form", "Employee", name);
 		} else if (act === "shift") {
 			frappe.new_doc("Shift Assignment", {
 				employee: name,

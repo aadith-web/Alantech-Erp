@@ -7,7 +7,7 @@ ClickUp: https://app.clickup.com/t/14yr2e586v6 (parent https://app.clickup.com/t
 Covered:
 - Grade details: Default Salary Structure and the grade's enabled sub bands with gross amounts.
 - Create: Base = the sub band's Gross Amount, the grade's Default Salary Structure, Sub Band kept,
-  submitted (button switches to View) or left as draft.
+  submitted or left as draft (the button switches to View either way).
 - An employee without a grade gets the chosen one saved; one with a grade cannot use another.
 - Refused: no grade / sub band, sub band not on the grade, grade without Default Salary Structure,
   an assignment (draft too) with the same From Date; a failed submit saves nothing, not the grade.
@@ -159,7 +159,9 @@ class TestSalaryStructurePopup(TestCase):
 		emp = self.employee("Draft")
 		result = self.create(emp.name, sub_band="A", submit=0)
 		self.assertEqual(result["docstatus"], 0)
-		self.assertEqual(get_salary_structure_button(emp.name)["action"], "create")
+		# ClickUp 14yr2e59bna: a draft switches the button to View (its record)
+		state = get_salary_structure_button(emp.name)
+		self.assertEqual((state["action"], state["pending"]["name"]), ("view", result["name"]))
 
 	def test_grade_saved_to_employee_without_grade(self):
 		emp = self.employee("No Grade", grade=None)

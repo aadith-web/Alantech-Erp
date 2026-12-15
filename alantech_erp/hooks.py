@@ -620,9 +620,12 @@ doc_events = {
         # HRMS's validate refuses an empty slab when the structure has a tax component.
         "before_validate": "alantech_erp.setup.income_tax_slab.set_income_tax_slab",
         "before_submit": "alantech_erp.setup.employee_payroll_fields.salary_structure_assignment_before_submit",
-        # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5)
+        # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5;
+        # drafts too, ClickUp 14yr2e59bna)
+        "after_insert": "alantech_erp.setup.salary_structure_button.notify_change",
         "on_submit": "alantech_erp.setup.salary_structure_button.notify_change",
         "on_cancel": "alantech_erp.setup.salary_structure_button.notify_change",
+        "on_trash": "alantech_erp.setup.salary_structure_button.notify_change",
     },
     "Payroll Entry": {
         "before_submit": "alantech_erp.setup.employee_payroll_fields.payroll_entry_before_submit",
