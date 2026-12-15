@@ -654,6 +654,9 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid
 body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-moved { display: none !important; }
 body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field > .control-label { display: none; }
 .alt-tc { margin-top: 8px; }
+/* the hidden grid's empty footer above the cards: no gap, unless it shows a button of its own */
+body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-footer .btn-custom:not(.hidden))) .grid-footer { padding: 0 !important; }
+body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-footer .btn-custom:not(.hidden))) > .alt-tc { margin-top: 0; }
 .alt-tc__bar {
 	display: flex;
 	align-items: center;
@@ -787,17 +790,30 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 .alt-tc__grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 12px 16px;
-	margin-top: 12px;
+	gap: 0 16px;
+	margin: 12px 0 -12px;
 	padding-top: 12px;
 	border-top: 1px solid var(--border-color, #e2e8f0);
 }
 .alt-tc__grid:empty { display: none; }
 @media (max-width: 575.98px) { .alt-tc__grid { grid-template-columns: minmax(0, 1fr); } }
-.alt-tc__cell { min-width: 0; }
+/* label, control and "... is required." line each share a track with the other cells of the row: a
+   label on two lines or a message under one field leaves the controls level */
+.alt-tc__cell {
+	display: grid;
+	grid-row: span 3;
+	grid-template-rows: subgrid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+	margin-bottom: 12px;
+}
+.alt-tc__cell > .alt-tc__label { grid-row: 1; }
+.alt-tc__cell > :is(.alt-tc__input, .alt-tc__value) { grid-row: 2; align-self: center; min-width: 0; }
+.alt-tc__cell > .at-reqd-msg { grid-row: 3; }
 .alt-tc__cell.is-wide { grid-column: 1 / -1; }
 .alt-tc__section {
 	grid-column: 1 / -1;
+	margin-bottom: 12px;
 	color: var(--heading-color, var(--text-color));
 	font-size: 13px;
 	font-weight: 600;
@@ -830,6 +846,7 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 .alt-tc__stepper {
 	display: flex;
 	align-items: stretch;
+	width: 100%;
 	max-width: 160px;
 	border: 1px solid var(--border-color, #e2e8f0);
 	border-radius: 8px;
@@ -837,7 +854,8 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 }
 .alt-tc__stepper .frappe-control { flex: 1; min-width: 0; }
 .alt-tc__stepper input {
-	height: 34px !important;
+	height: calc(var(--at-input-h, 36px) - 2px) !important; /* with the frame: as high as the other inputs */
+	min-height: 0 !important;
 	border: 0 !important;
 	border-radius: 0 !important;
 	box-shadow: none !important;

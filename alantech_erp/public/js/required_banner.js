@@ -53,6 +53,11 @@
 
 	function missing_fields(frm) {
 		const missing = [];
+		// the Name box of a new record the user names: on the layout only, not in the DocType's fields
+		const name_box = frm.fields_dict.__newname;
+		if (frm.is_new() && name_box?.df.reqd && name_box.get_status() === "Write" && !(frm.doc.__newname || "").trim()) {
+			missing.push(__(name_box.df.label));
+		}
 		for (const field of frm.meta.fields || []) {
 			if (frappe.model.no_value_type.includes(field.fieldtype) && field.fieldtype !== "Table" && field.fieldtype !== "Table MultiSelect") continue;
 			// the copy frm.toggle_reqd / set_df_property change, as check_mandatory reads it
