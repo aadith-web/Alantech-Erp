@@ -370,6 +370,8 @@ fixtures = [
         ["name", "=", "Gender-main-allow_rename"],
         ["name", "=", "Customer-main-quick_entry"],
         ["name", "=", "Opportunity-main-field_order"],
+        ["name", "=", "Quotation-main-default_print_format"],
+        ["name", "=", "Sales Order-main-default_print_format"],
         ["name", "in", [
             "Employee-employment_type-label",
             "Employee-employee_number-label",
