@@ -245,6 +245,33 @@
  {
   "docstatus": 0,
   "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-11 12:26:44.890117",
+  "name": "Pending Managing Director Approval",
+  "style": "Warning",
+  "workflow_state_name": "Pending Managing Director Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-11 12:26:44.961698",
+  "name": "Pending Finance Approval",
+  "style": "Warning",
+  "workflow_state_name": "Pending Finance Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
+  "icon": null,
+  "modified": "2026-12-11 12:26:47.275395",
+  "name": "Pending Operations Approval",
+  "style": "Warning",
+  "workflow_state_name": "Pending Operations Approval"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow State",
   "icon": "",
   "modified": "2025-06-27 14:55:16.695882",
   "name": "Initiated",
@@ -331,32 +358,5 @@
   "name": "Converted",
   "style": "",
   "workflow_state_name": "Converted"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-11 12:26:44.890117",
-  "name": "Pending Managing Director Approval",
-  "style": "Warning",
-  "workflow_state_name": "Pending Managing Director Approval"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-11 12:26:44.961698",
-  "name": "Pending Finance Approval",
-  "style": "Warning",
-  "workflow_state_name": "Pending Finance Approval"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow State",
-  "icon": null,
-  "modified": "2026-12-11 12:26:47.275395",
-  "name": "Pending Operations Approval",
-  "style": "Warning",
-  "workflow_state_name": "Pending Operations Approval"
  }
 ]

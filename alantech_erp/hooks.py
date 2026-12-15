@@ -379,6 +379,12 @@ fixtures = [
         ["name", "=", "Event-main-field_order"],
         ["name", "=", "Gender-main-allow_rename"],
         ["name", "=", "Customer-main-quick_entry"],
+        ["name", "in", [
+            "Contact-main-quick_entry",
+            "Address-main-quick_entry",
+            "Customer Group-main-quick_entry",
+            "Supplier-main-quick_entry",
+        ]],
         ["name", "=", "Opportunity-main-field_order"],
         ["name", "=", "Quotation-main-default_print_format"],
         ["name", "=", "Sales Order-main-default_print_format"],
