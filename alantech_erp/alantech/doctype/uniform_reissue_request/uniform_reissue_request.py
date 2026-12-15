@@ -150,20 +150,34 @@ class UniformReissueRequest(Document):
 		if self.status != DRAFT:
 			throw(_("Only a Draft request can be sent for approval."))
 		self.set_status(PENDING)
-		notify(get_hr_users(), _("Uniform reissue request from {0}: {1}").format(self.employee_label(), self.item_label()),
-		       self, _("{0} asks for a new {1} (Qty {2}). Reason: {3}.").format(
-			       self.employee_label(), self.item_label(), flt(self.qty), _(self.reason))
-		       + "<br>" + frappe.utils.escape_html(self.reason_detail or "") + "<br><br>"
-		       + _("Open {0} to Approve or Reject it.").format(get_link_to_form(DOCTYPE, self.name)))
+		from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+			render_notification,
+		)
+
+		subject, message = render_notification("uniform_reissue_request", {
+			"employee": self.employee_label(),
+			"item": self.item_label(),
+			"qty": f"{flt(self.qty):g}",
+			"reason": _(self.reason),
+			"reason_detail": frappe.utils.escape_html(self.reason_detail or ""),
+			"link": get_link_to_form(DOCTYPE, self.name),
+		})
+		notify(get_hr_users(), subject, self, message)
 		return self.status
 
 	@frappe.whitelist()
 	def approve(self):
 		self.check_can_decide()
 		self.set_status(APPROVED, approved_by=frappe.session.user, approved_on=now_datetime(), rejection_reason=None)
-		notify(self.employee_users(), _("Uniform reissue approved: {0}").format(self.item_label()), self,
-		       _("Your request {0} for a new {1} is approved. Collect it from the store.").format(
-			       get_link_to_form(DOCTYPE, self.name), self.item_label()))
+		from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+			render_notification,
+		)
+
+		subject, message = render_notification("uniform_reissue_approved", {
+			"item": self.item_label(),
+			"link": get_link_to_form(DOCTYPE, self.name),
+		})
+		notify(self.employee_users(), subject, self, message)
 		return self.status
 
 	@frappe.whitelist()
@@ -173,9 +187,16 @@ class UniformReissueRequest(Document):
 			throw(_("Enter the reason for rejecting the request."))
 		self.set_status(REJECTED, approved_by=frappe.session.user, approved_on=now_datetime(),
 		                rejection_reason=rejection_reason.strip())
-		notify(self.employee_users(), _("Uniform reissue rejected: {0}").format(self.item_label()), self,
-		       _("Your request {0} for a new {1} is rejected: {2}").format(
-			       get_link_to_form(DOCTYPE, self.name), self.item_label(), frappe.utils.escape_html(self.rejection_reason)))
+		from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
+			render_notification,
+		)
+
+		subject, message = render_notification("uniform_reissue_rejected", {
+			"item": self.item_label(),
+			"link": get_link_to_form(DOCTYPE, self.name),
+			"reason": self.rejection_reason,
+		})
+		notify(self.employee_users(), subject, self, message)
 		return self.status
 
 	def check_can_decide(self):

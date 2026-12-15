@@ -3,6 +3,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_days, cint, get_fullname, get_link_to_form, getdate, now_datetime, today
 
+from alantech_erp.alantech.email_design import is_framed, wrap
 from alantech_erp.alantech.doctype.document.document_files import file_restrictions, validate_attachments
 from alantech_erp.alantech.doctype.document.document_number import validate_document_number
 from alantech_erp.alantech.doctype.document.employee_numbers import fill_from_employee, update_employee
@@ -327,7 +328,7 @@ def send_email(email, subject, message, doc):
 	be the HR Manager who approved, or the employee who uploaded, instead of the recipient."""
 	queue = frappe.sendmail(
 		recipients=[email], subject=frappe.utils.strip_html(subject),
-		message=f"<p>{message}</p><p>{get_link_to_form(doc.doctype, doc.name)}</p>",
+		message=wrap(message if is_framed(message) else f"<p>{message}</p><p>{get_link_to_form(doc.doctype, doc.name)}</p>"),
 		reference_doctype=doc.doctype, reference_name=doc.name,
 	)
 	if queue and getattr(queue, "name", None):
