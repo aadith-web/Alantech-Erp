@@ -14,17 +14,23 @@
 //   was, so its sticky header and tab strip stay put (shifting the page up by the scroll offset slid
 //   the tabs over the content). alantech_branding moves its page header / toolbar into the drawer
 //   and leaves a static copy here ([data-at-ghost]); it is removed on close.
-// * Close: the Close button in the drawer's toolbar (after Save) or Esc, back to the page behind (or
-//   the DocType's list when the form was opened directly). A click on the dimmed area does not close
-//   it (half-filled forms were lost by a stray click). The button is added to alantech_branding's
-//   toolbar (or Frappe's page head without it) and put back when the toolbar is redrawn. After Save
-//   the record is no longer new: it shows as the full page.
+// * The drawer's toolbar is one row: Bulk Actions, Save, Close. Bulk Actions is a dropdown in place of
+//   every other button (Get Items From, Tools...). Those stay in the page, hidden, and the menu is
+//   built from them every time it opens: button groups are submenus, a row clicks its button. So
+//   permissions, handlers and buttons added later by form scripts work as before. Without any such
+//   button, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
+//   page, with its normal buttons.
+//   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
+// * Close: the Close button (after Save) or Esc, back to the page behind (or the DocType's list when
+//   the form was opened directly). A click on the dimmed area does not close it (half-filled forms
+//   were lost by a stray click).
 (() => {
 	const OPEN = "alt-drawer-open";
 	let base = null; // last page that was not a drawer
 	let behind = null; // page shown behind the open drawer
 	let overlay = null;
-	let watcher = null; // keeps the Close button in the drawer's toolbar
+	let watcher = null; // keeps Bulk Actions and Close in the drawer's toolbar
+	let actions = null; // the Bulk Actions dropdown (frappe.ui.Dropdown)
 
 	const drawer = () => (document.body.classList.contains(OPEN) ? document.querySelector(".page-container.alt-drawer") : null);
 
@@ -44,6 +50,11 @@
 	const teardown = () => {
 		document.body.classList.remove(OPEN);
 		document.querySelectorAll(".alt-drawer").forEach((p) => p.classList.remove("alt-drawer"));
+		// After Save the same form page stays as the full page: without Bulk Actions its own buttons
+		// show again (alantech_desk.css), and Close would do nothing there.
+		actions?.destroy();
+		actions = null;
+		document.querySelectorAll(".alt-drawer-actions, .alt-drawer-close").forEach((el) => el.remove());
 		if (behind) {
 			behind.classList.remove("alt-drawer-behind");
 			behind.style.removeProperty("top");
@@ -58,27 +69,102 @@
 		watcher = null;
 	};
 
-	// Close button after the page's actions. Only added when missing, so the observer that calls
-	// this settles at once.
+	// ---- Bulk Actions ----
+	const LABEL = __("Bulk Actions");
+	const GROUP_ICONS = { [__("Get Items From")]: "import", [__("Tools")]: "wrench" };
+
+	// switched off by Frappe or a form script; the responsive classes (hidden-xs...) do not count
+	const is_off = (el) => el.classList.contains("hide") || el.hidden || el.style.display === "none";
+
+	const button_label = ($btn) =>
+		($btn.find(".es-button__label").first().text() || $btn.text()).trim() ||
+		$btn.attr("aria-label") ||
+		$btn.attr("data-original-title") ||
+		$btn.attr("title") ||
+		"";
+
+	// the menu closes (and takes the focus back) right after a row's click: act once that is done, so
+	// a dialog or the first missing field keeps the focus
+	const after_menu = (fn) => () => setTimeout(fn);
+
+	const button_row = (el) => {
+		const $btn = $(el);
+		if (!el || is_off(el) || !button_label($btn)) return [];
+		return [
+			{
+				label: button_label($btn),
+				icon: ($btn.find("svg use").attr("href") || "").split("#icon-")[1],
+				disabled: el.disabled || $btn.attr("aria-busy") === "true",
+				onclick: after_menu(() => $btn.trigger("click")),
+			},
+		];
+	};
+
+	// a button with its own dropdown: a submenu with the same rows
+	const group_row = (label, dropdown) => {
+		if (!dropdown) return [];
+		const rows = typeof dropdown.options === "function" ? dropdown.options() : dropdown.options;
+		if (Array.isArray(rows) && !rows.length) return [];
+		if (label === LABEL && Array.isArray(rows)) return rows; // a form's own Bulk Actions (employee.js)
+		return [{ label, icon: GROUP_ICONS[label] || "list", submenu: Array.isArray(rows) ? rows : () => rows }];
+	};
+
+	const toolbar_rows = ($container) =>
+		$container
+			.filter((_, el) => !is_off(el))
+			.children()
+			.get()
+			.filter((el) => !is_off(el))
+			.flatMap((el) => {
+				if (el.matches("button, a")) return button_row(el);
+				return group_row(button_label($(el).children("button")), $(el).data("es_dropdown"));
+			});
+
+	const action_rows = (page) => [
+		...toolbar_rows(page.custom_actions),
+		...toolbar_rows(page.custom_mobile_actions),
+		...toolbar_rows(page.icon_group),
+		...button_row(page.btn_secondary[0]),
+		...(is_off(page.actions_btn_group[0]) ? [] : group_row(__("Actions"), page.actions_dropdown)),
+	];
+
+	// Both go in Frappe's .page-actions, which alantech_branding's toolbar takes over as a whole, so
+	// they move along with it: Bulk Actions first, Close right after Save in .standard-actions. Only
+	// changed when needed, so the observer that calls this settles at once.
 	const add_controls = () => {
 		const panel = drawer();
-		if (!panel) return;
-		if (!panel.querySelector(".alt-drawer-close")) {
-			const bar = panel.querySelector(".at-pa") || panel.querySelector(".page-head .page-actions");
-			if (bar) {
-				$(`<button type="button" class="btn alt-drawer-close" title="${__("Close")} (Esc)">
-					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-						stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-					<span>${__("Close")}</span></button>`)
-					.on("click", close)
-					.appendTo(bar);
-			}
+		const page = panel?.page;
+		const host = page?.page_actions?.[0];
+		const standard = page?.standard_actions?.[0];
+		if (!host || !standard) return;
+
+		if (!actions) {
+			actions = new frappe.ui.Dropdown({
+				button: { label: LABEL, icon_right: "chevrons-up-down" },
+				align: "end",
+				options: () => action_rows(page),
+			});
+			$('<div class="alt-drawer-actions"></div>').append(actions.$trigger);
+			// buttons shown or hidden later
+			watcher?.observe(host, { subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden"] });
 		}
+		const wrap = actions.trigger_el.parentNode;
+		if (host.firstElementChild !== wrap) host.prepend(wrap);
+		const empty = !action_rows(page).length;
+		if (wrap.classList.contains("hide") !== empty) wrap.classList.toggle("hide", empty);
+
+		let btn = panel.querySelector(".alt-drawer-close");
+		if (!btn) {
+			btn = $(`<button type="button" class="btn alt-drawer-close" title="${__("Close")} (Esc)">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+					stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+				<span>${__("Close")}</span></button>`).on("click", close)[0];
+		}
+		if (btn.parentNode !== standard || btn.nextElementSibling) standard.appendChild(btn);
 	};
 
 	let pending = 0;
 	const watch = (panel) => {
-		add_controls();
 		watcher = new MutationObserver(() => {
 			if (pending) return;
 			pending = requestAnimationFrame(() => {
@@ -87,6 +173,7 @@
 			});
 		});
 		watcher.observe(panel, { childList: true, subtree: true });
+		add_controls();
 	};
 
 	$(document).on("page-change", () => {
@@ -122,6 +209,7 @@
 	$(document).on("keydown", (e) => {
 		if (e.key !== "Escape" || !drawer()) return;
 		if ($(".modal:visible").length || $(".awesomplete > ul:not([hidden])").length) return;
+		if (actions?.is_open) return actions.close("escape"); // the menu first, then the drawer
 		close();
 	});
 

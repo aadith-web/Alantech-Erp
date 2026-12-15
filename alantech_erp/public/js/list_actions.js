@@ -19,6 +19,9 @@
   cursor: pointer; text-decoration: none;
 }
 .alt-actions-popup .alt-actions-item:hover { background: var(--fg-hover-color, #f3f3f3); text-decoration: none; }
+/* Delete in a row menu: red, also on hover (the menu skin in alantech_page_chrome.css sets one colour for all items) */
+html body .es-menu .es-menu__item.alt-row-delete.alt-row-delete,
+html body .alt-actions-popup .alt-actions-item.alt-row-delete { color: var(--ink-red-6, #cc2929) !important; }
 `;
   document.head.appendChild(style);
 })();
@@ -33,7 +36,7 @@ window.alt_actions_popup = function ($btn, items) {
   items.forEach((i) => {
     $("<li>")
       .append(
-        $('<a class="alt-actions-item"></a>').text(i.label).on("click", (e) => {
+        $('<a class="alt-actions-item"></a>').addClass(i.css_class || "").text(i.label).on("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
           $p.remove();
@@ -57,7 +60,7 @@ window.alt_actions_popup = function ($btn, items) {
 // Row "⋮" menu in the same design as the page "..." menu: Frappe v16's frappe.ui.Dropdown, an
 // .es-menu card with section headings, dividers and keyboard navigation (skinned in
 // alantech_branding's alantech_page_chrome.css). get_items() runs on every open and returns
-// [{ label, action, group?, icon?, theme? }]; items in a row with the same `group` form one
+// [{ label, action, group?, icon?, theme?, css_class? }]; items in a row with the same `group` form one
 // section under that heading, items without one form an unlabeled section.
 // On a Frappe without frappe.ui.Dropdown it falls back to alt_actions_popup above.
 window.alt_row_menu = function (btn, get_items) {
@@ -76,7 +79,7 @@ window.alt_row_menu = function (btn, get_items) {
             s = { group, hide_label: !group, options: [] };
             sections.push(s);
           }
-          s.options.push({ label: i.label, icon: i.icon, theme: i.theme, onclick: () => i.action() });
+          s.options.push({ label: i.label, icon: i.icon, theme: i.theme, css_class: i.css_class, onclick: () => i.action() });
         });
         return sections;
       },
@@ -90,6 +93,37 @@ window.alt_row_menu = function (btn, get_items) {
     e.stopPropagation();
     window.alt_actions_popup($btn, get_items());
   });
+};
+
+// "Delete" item of a row's menu, for that row only (also used by employee_list.js). Returns [] when
+// the user may not delete: same rule as Delete in the list's bulk Actions menu (ListView
+// get_actions_menu_items). Confirming runs Frappe's own bulk delete with this one name, so permission and
+// link checks and error messages are the same. Rows ticked for a bulk action stay ticked.
+window.alt_row_delete_items = function (lv, docname) {
+  const doctype = lv.doctype;
+  const name = String(docname);
+  if (!frappe.model.can_delete(doctype)) return [];
+  if (frappe.model.has_workflow(doctype) && !lv.list_view_settings?.allow_edit) return [];
+
+  const after_delete = () => {
+    lv.checked_docnames?.delete(docname);
+    lv.checked_docnames?.delete(name);
+    lv.last_args = null; // refresh() skips a request repeated within 3 seconds: always reload here
+    lv.refresh().then(() => lv.on_row_checked());
+  };
+  return [{
+    label: __("Delete"),
+    theme: "red",
+    css_class: "alt-row-delete",
+    action: () =>
+      // same dialog as the bulk Delete: red dot, Cancel and a red Delete button
+      frappe.warn(
+        __("Confirm"),
+        __("Are you sure you want to delete this record?"),
+        () => new frappe.ui.BulkOperations({ doctype }).delete([name], after_delete),
+        __("Delete")
+      ),
+  }];
 };
 
 $(document).on("click.alt_popup keydown.alt_popup scroll.alt_popup", (e) => {
@@ -155,6 +189,7 @@ $(document).on("app_ready", () => {
               },
             }]
             : []),
+          ...window.alt_row_delete_items(lv, name),
       ]));
 
       $cell.on("click", (e) => e.stopPropagation());

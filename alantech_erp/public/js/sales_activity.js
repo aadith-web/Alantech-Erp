@@ -181,8 +181,9 @@ frappe.provide("alantech.activity");
 	// ------------------------------------------------------------------ panel on Lead / Customer / Deal
 	alantech.activity.refresh = function (frm) {
 		if (frm.is_new()) return;
-		frappe.call({ method: `${API}.get_activity_summary`, args: { doctype: frm.doctype, name: frm.doc.name } }).then(({ message: s }) => {
-			if (!s || frm.docname !== frm.doc.name) return;
+		const name = frm.doc.name;
+		frappe.call({ method: `${API}.get_activity_summary`, args: { doctype: frm.doctype, name } }).then(({ message: s }) => {
+			if (!s || frm.doc.name !== name) return; // another record was opened meanwhile
 			render_panel(frm, s);
 		});
 	};
@@ -229,9 +230,9 @@ frappe.provide("alantech.activity");
 		const all = `<div style="margin-top:8px"><a class="alt-act-all small">${__("View all activities")}</a></div>`;
 		const html = `<div class="alt-activities">${head}${pending}${recent}${all}</div>`;
 
-		$(frm.dashboard.wrapper).find(".alt-activities").closest(".form-dashboard-section").remove();
-		frm.dashboard.add_section(html, __("Activities"));
-		const $w = $(frm.dashboard.wrapper);
+		// one card per form (.alt-act-card in alantech_desk.css); dashboard.parent holds every section
+		frm.dashboard.parent.find(".alt-act-card").remove();
+		const $w = $(frm.dashboard.add_section(html, __("Activities"), "custom alt-act-card"));
 		$w.find(".alt-act-complete").on("click", function () {
 			const a = s.pending.find((x) => x.name === $(this).data("name"));
 			alantech.activity.complete(a, () => alantech.activity.refresh(frm));

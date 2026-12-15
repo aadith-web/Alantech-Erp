@@ -506,28 +506,76 @@ body.alt-drawer-open .alt-drawer .layout-main-section-wrapper {
 	flex: 1 1 100%;
 	max-width: 100%;
 }
-/* Close button (form_drawer.js add_controls): last in the toolbar, after a divider */
+/* The drawer's header: breadcrumb with the status below it at the left, one row of buttons at the
+   right: Bulk Actions, Save | Close (form_drawer.js add_controls). The buttons listed in Bulk
+   Actions are hidden here; Save must stay displayed, Frappe's Ctrl+S clicks it only while it is
+   :visible. The :not(#id)s outweigh the toolbar's own !important rules (alantech_branding
+   alantech_page_chrome.css, alantech_global_tab_design.css). */
+html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions) > :not(.alt-drawer-actions, .standard-actions):not(#alt-a):not(#alt-b),
+html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions) > .standard-actions > :not(.primary-action-group, .alt-drawer-close):not(#alt-a):not(#alt-b) {
+	display: none !important;
+}
+html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions):not(#alt-a),
+html body.alt-drawer-open .alt-drawer .page-actions > .alt-drawer-actions:not(.hide):not(#alt-a),
+html body.alt-drawer-open .alt-drawer .page-actions > .standard-actions:not(#alt-a) {
+	display: flex !important;
+	flex: 0 0 auto !important;
+	flex-wrap: nowrap !important;
+	align-items: center !important;
+	justify-content: flex-end;
+	gap: 8px;
+	max-width: none !important;
+	margin-left: 0;
+}
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead:not(#alt-a) {
+	display: flex;
+	flex-flow: column nowrap;
+	align-items: flex-start;
+	justify-content: flex-start;
+	gap: 4px;
+}
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead .navbar-breadcrumbs:not(#alt-a) {
+	max-width: 100%;
+	min-width: 0;
+}
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead .at-pa__pill:not(#alt-a) {
+	align-self: flex-start;
+}
+/* Close: right after Save, after a divider. Same height, corners, padding and type size as Save, so
+   the two line up exactly. The space between them is 16px: the wrapper's 8px gap + 8px margin, with
+   the divider in the middle. */
 body.alt-drawer-open .alt-drawer .alt-drawer-close {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
+	align-self: center;
 	gap: 6px;
-	margin-left: 6px;
-	padding: 6px 14px;
+	box-sizing: border-box;
+	height: var(--at-ctrl-h, 32px) !important;
+	min-height: 0 !important;
+	padding: 0 14px !important;
+	line-height: 1 !important;
 	border: 1px solid #fca5a5 !important;
 	border-radius: 8px;
 	background: #fef2f2 !important;
 	color: #dc2626 !important;
-	font-size: 13px;
+	font-size: 13.5px;
 	font-weight: 600;
+	white-space: nowrap;
+	flex-shrink: 0;
 	box-shadow: none !important;
 	position: relative;
+	vertical-align: middle;
+}
+html body.alt-drawer-open .alt-drawer .alt-drawer-close.alt-drawer-close:not(#alt-a):not(#alt-b) {
+	margin: 0 0 0 8px !important;
 }
 body.alt-drawer-open .alt-drawer .alt-drawer-close::before {
 	content: "";
 	position: absolute;
-	left: -10px;
-	top: 4px;
-	bottom: 4px;
+	left: -8px; /* middle of the 16px between Save and Close */
+	top: 6px;
+	bottom: 6px;
 	border-left: 1px solid var(--border-color, #e5e7eb);
 }
 body.alt-drawer-open .alt-drawer .alt-drawer-close:hover {
@@ -539,6 +587,47 @@ html[data-theme="dark"] body.alt-drawer-open .alt-drawer .alt-drawer-close {
 	border-color: rgba(248, 113, 113, 0.5) !important;
 	color: #fca5a5 !important;
 }
+/* phones: smaller paddings, so the three buttons still fit on one line */
+@media (max-width: 420px) {
+	html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions):not(#alt-a) {
+		gap: 6px;
+	}
+	html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions) :is(.alt-drawer-actions > button, .primary-action, .alt-drawer-close):not(#alt-a):not(#alt-b):not(#alt-c) {
+		gap: 5px;
+		padding: 0 9px !important;
+		font-size: 12.5px;
+	}
+}
+/* ---- Form header: Save / Add and Close on one row, at the right (every add / edit form) -------
+   alantech_branding's toolbar (.at-pa) adopts Frappe's buttons: on forms the whole .page-actions,
+   so Save is in .standard-actions; on list-style pages Save is moved into .at-pa-extra--primary.
+   The wrapper is one unbreakable row that never shrinks: the buttons can not wrap apart, stack or be squeezed, and
+   are centred on the same line. Other buttons (custom groups) may still wrap, before it. */
+html body .at-pa .at-pa__native .at-pa-extra--primary.at-pa-extra--primary,
+html body[data-route^="Form/"] .at-pa .at-pa__native .standard-actions.standard-actions:not(.hide) {
+	display: inline-flex !important;
+	flex: 0 0 auto !important;
+	flex-wrap: nowrap !important;
+	align-items: center !important;
+	justify-content: flex-end;
+	max-width: none !important;
+	margin-left: auto;
+	white-space: nowrap;
+}
+html body .at-pa .at-pa__native .at-pa-extra--primary > *,
+html body[data-route^="Form/"] .at-pa .at-pa__native .standard-actions > * {
+	flex-shrink: 0 !important;
+	max-width: none !important;
+}
+/* the button block keeps at least its widest unbreakable unit (the wrapper above): the trail at the
+   left truncates instead, so the buttons never overlap it or overflow the header */
+html body[data-route^="Form/"] .at-pa .at-pa__native.at-pa__native {
+	min-width: auto !important;
+}
+html body[data-route^="Form/"] .at-pa .at-pa__lead {
+	min-width: 0 !important;
+}
+
 @keyframes alt-drawer-slide {
 	from { transform: translateX(40px); opacity: 0.6; }
 	to { transform: none; opacity: 1; }
@@ -588,8 +677,10 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 	cursor: pointer;
 }
 .alt-tc__btn:hover { border-color: var(--gray-400, #94a3b8); }
-.alt-tc__btn--primary { border-color: var(--primary, #2490ef); background: var(--primary, #2490ef); color: #fff; }
-.alt-tc__btn--primary:hover { border-color: var(--primary, #2490ef); filter: brightness(0.95); }
+/* same gradient as Save (alantech_branding, alantech_buttons.css) */
+.alt-tc__btn--primary { border-color: transparent; background: var(--atb-grad, var(--primary, #2490ef)) border-box; color: var(--atb-on-fill, #fff); }
+.alt-tc__btn--primary:hover { border-color: transparent; background: var(--atb-grad-hover, var(--primary, #2490ef)) border-box; box-shadow: var(--atb-lift, none); }
+.alt-tc__btn--primary:active { background: var(--atb-grad-active, var(--primary, #2490ef)) border-box; box-shadow: none; }
 .alt-tc__link {
 	border: 0;
 	background: transparent;
@@ -658,6 +749,7 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 	font-family: var(--font-family-monospace, monospace);
 	font-size: 11px;
 }
+.alt-tc__edit,
 .alt-tc__del {
 	display: inline-flex;
 	padding: 4px;
@@ -669,6 +761,19 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 }
 .alt-tc__del:hover { background: var(--red-50, #fef2f2); color: var(--red-600, #dc2626); }
 .alt-tc__del[hidden] { display: none; }
+.alt-tc__edit { position: relative; }
+.alt-tc__edit:hover { background: var(--subtle-fg, #f1f5f9); color: var(--text-color); }
+/* a required field only the expanded card shows is still empty */
+.alt-tc__edit.has-missing::after {
+	content: "";
+	position: absolute;
+	top: 1px;
+	right: 1px;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--red-600, #dc2626);
+}
 .alt-tc__meta {
 	display: flex;
 	flex-wrap: wrap;
@@ -691,6 +796,13 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 @media (max-width: 575.98px) { .alt-tc__grid { grid-template-columns: minmax(0, 1fr); } }
 .alt-tc__cell { min-width: 0; }
 .alt-tc__cell.is-wide { grid-column: 1 / -1; }
+.alt-tc__section {
+	grid-column: 1 / -1;
+	color: var(--heading-color, var(--text-color));
+	font-size: 13px;
+	font-weight: 600;
+}
+.alt-tc__section:not(:first-child) { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border-color, #e2e8f0); }
 .alt-tc__label {
 	margin-bottom: 6px;
 	color: var(--text-muted);
@@ -710,6 +822,11 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 }
 .alt-tc__dash { color: var(--text-light, #94a3b8); }
 .alt-tc__input .frappe-control { margin-bottom: 0 !important; }
+/* Holiday List: a holiday's Description is a few words, so a short editor (drag its corner for more) */
+.page-container[data-page-route="Holiday List"] .alt-tc__cell[data-fieldname="description"] .ql-editor {
+	height: 90px;
+	min-height: 60px;
+}
 .alt-tc__stepper {
 	display: flex;
 	align-items: stretch;
@@ -757,14 +874,13 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field >
 	font-style: normal;
 	font-weight: 500;
 }
-.alt-tc__add { color: var(--primary, #2490ef); font-weight: 600; }
 .alt-tc__card { transition: box-shadow 0.3s, border-color 0.3s; }
 .alt-tc__card.is-flash {
 	border-color: var(--primary, #2490ef);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2490ef) 18%, transparent);
 }
 
-/* Add Multiple Assets dialog (employee_asset_handover.js, alt_pick_assets) */
+/* Add Asset dialog (employee_asset_handover.js, alt_pick_assets) */
 .alt-pick .modal-body { padding: 0; }
 .alt-pick__filters {
 	display: grid;
@@ -864,16 +980,14 @@ html[data-theme="dark"] {
 }
 .btn.alt-rv-btn:hover:not(:disabled) { background: var(--alt-rv-soft); }
 .btn.alt-rv-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.alt-rv-btn.is-icon { width: 32px; padding: 0; }
+.btn.alt-rv-btn.is-icon { flex: none; width: var(--atb-h, 32px); padding: 0; }
 .btn.alt-rv-btn.is-dark { border-color: var(--alt-rv-dark); background: var(--alt-rv-dark); color: var(--alt-rv-bg); }
 .btn.alt-rv-btn.is-dark:hover:not(:disabled) { background: var(--alt-rv-dark); opacity: 0.88; }
-.btn.alt-rv-btn.is-primary { border-color: var(--al-accent); background: var(--al-accent); color: var(--al-accent-fg); }
-.btn.alt-rv-btn.is-primary:hover:not(:disabled) { background: var(--al-accent-hover); }
 .btn.alt-rv-btn.is-mint { border-color: var(--al-accent-outline); background: var(--al-accent-subtle); color: var(--al-accent-ink); }
 .btn.alt-rv-btn.is-mint:hover:not(:disabled) { background: var(--al-accent-subtle-hover); }
-.alt-rv-nav { display: inline-flex; }
-.alt-rv-nav .btn.alt-rv-btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.alt-rv-nav .btn.alt-rv-btn:last-child { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* previous / next: two separate buttons, spaced like the ones beside them */
+.alt-rv-nav { display: inline-flex; align-items: center; gap: 8px; }
+:is(.alt-rv-nav, .alt-rv-head-actions, .alt-rv-edit-actions, .alt-rv-foot-actions) .btn.alt-rv-btn { margin: 0; }
 
 /* badge, # chip, chips, links */
 .alt-rv-badge {
@@ -1032,7 +1146,7 @@ body.alt-rv-open { overflow: hidden; }
 .alt-rv-title { font-size: 16px; font-weight: 700; }
 .alt-rv-head-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .alt-rv-body { flex: 1 1 auto; min-height: 0; padding: 20px 22px; overflow-y: auto; overscroll-behavior: contain; }
-.alt-rv-section + .alt-rv-section { margin-top: 20px; }
+.alt-rv-section + .alt-rv-section { margin-top: 28px; }
 .alt-rv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 24px; }
 .alt-rv-cell { min-width: 0; }
 .alt-rv-cell.is-long { grid-column: 1 / -1; }
@@ -1058,11 +1172,9 @@ body.alt-rv-open { overflow: hidden; }
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	margin-bottom: 16px;
-	padding-bottom: 12px;
-	border-bottom: 1px solid var(--alt-rv-line);
+	margin-bottom: 14px;
 }
-.alt-rv-section.is-panel .alt-rv-sec-head { border-bottom-color: var(--alt-rv-amber-line); }
+.alt-rv-section.is-panel .alt-rv-sec-head { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--alt-rv-amber-line); }
 .alt-rv-sec-icon {
 	display: inline-flex;
 	align-items: center;
@@ -1095,6 +1207,8 @@ body.alt-rv-open { overflow: hidden; }
 	font-size: 12px;
 }
 .alt-rv-shortcuts kbd {
+	display: inline-flex; /* Frappe's fixed height + 0.9em line-height puts the text at the top */
+	align-items: center;
 	padding: 2px 6px;
 	border: 1px solid var(--alt-rv-line);
 	border-radius: 4px;
@@ -1106,14 +1220,15 @@ body.alt-rv-open { overflow: hidden; }
 }
 .alt-rv-shortcuts b { margin: 0 4px; font-weight: 400; opacity: 0.5; }
 
-/* ---- edit modal (Frappe's .form-in-grid) ---- */
+/* ---- edit modal (Frappe's .form-in-grid) ----
+   first line: # chip, title, badge ... View Mode, previous / next, close (as in the view modal)
+   second line: Frappe's row actions */
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar { flex-wrap: wrap; justify-content: flex-start; gap: 10px; }
-html body .form-in-grid.alt-rv-edit .grid-header-toolbar::before { content: ""; order: 4; flex-basis: 100%; height: 0; }
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-idx { order: 1; }
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar .panel-title { order: 2; font-weight: 700; }
 html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-edit-badge { order: 3; display: inline-flex; }
-html body .form-in-grid.alt-rv-edit .grid-header-toolbar .row-actions { order: 5; justify-content: flex-start; }
-html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-edit-actions { order: 6; display: flex; align-items: center; gap: 8px; }
+html body .form-in-grid.alt-rv-edit .grid-header-toolbar .row-actions { order: 5; flex: 0 0 100%; }
+html body .form-in-grid.alt-rv-edit .grid-header-toolbar .alt-rv-edit-actions { order: 4; display: flex; align-items: center; gap: 8px; margin-left: auto; }
 html body .form-in-grid.alt-rv-edit .grid-collapse-row { display: none !important; }
 html body .form-in-grid.alt-rv-edit .grid-footer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 html body .form-in-grid.alt-rv-edit .alt-rv-foot-actions { display: flex; gap: 8px; }
@@ -1218,3 +1333,189 @@ body:not(.alt-ess-portal) .alt-ess-only { display: none !important; }
 /* sidebar header with no menu rows left (sidebar_header_menu.js): no arrow, no pointer */
 .sidebar-header.alt-no-menu .drop-icon { display: none !important; }
 .sidebar-header.alt-no-menu { cursor: default; }
+
+/* Linked-document cards at the bottom of the form's side panel (connections_sidebar.js), as Employee
+   Grade's Linked HR Workflows. Frappe's markup: .form-links > .section-body > .transactions >
+   .form-documents > .row > .col-md-4 > .document-link. The --sb-* variables are alantech_branding's
+   (alantech_global_tab_design.css); the long selector beats its Shift Type card layout. */
+html body .at-gtd.page-container .layout-side-section .form-sidebar .at-side-conn {
+	padding: 4px var(--sb-pad, 16px) 20px !important;
+
+	/* no links for this document, or the form script hid the dashboard */
+	&:not(:has(.document-link)),
+	&:has(> .form-links:is(.hide-control, .at-side-conn-off)) {
+		display: none;
+	}
+
+	& .at-side-conn__title {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-bottom: 10px;
+		color: var(--sb-label, var(--text-muted));
+		font-size: 11.5px;
+		font-weight: 700;
+		letter-spacing: .04em;
+		text-transform: uppercase;
+	}
+	& .at-side-conn__title svg {
+		flex: none;
+		color: var(--green-600, #16a34a);
+	}
+
+	/* Frappe's wrappers: one plain column, no card, no grid gutters */
+	& :is(.form-links, .section-body, .transactions, .form-documents, .row, .col-md-4) {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		gap: 10px;
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	& .form-link-title {
+		margin: 4px 0 -2px;
+		padding: 0;
+		color: var(--sb-faint, var(--text-light));
+		font-size: 12px;
+		font-weight: 500;
+	}
+	& .form-link-title:not(:has(> span:not(:empty))) {
+		display: none;
+	}
+
+	& .document-link {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+		margin: 0;
+		padding: 10px 12px;
+		border: 1px solid var(--border-color);
+		border-radius: 10px;
+		background: var(--card-bg, #fff);
+		cursor: pointer;
+	}
+	& .document-link:hover {
+		border-color: var(--gray-300, #d1d5db);
+	}
+	& .document-link:has(a:focus-visible) {
+		outline: 2px solid var(--green-600, #16a34a);
+		outline-offset: 1px;
+	}
+
+	& .at-side-conn__icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 8px;
+		background: #eff6ff;
+		color: #2563eb;
+	}
+	& .at-side-conn__icon[data-tone="green"] {
+		background: #ecfdf5;
+		color: #059669;
+	}
+	& .at-side-conn__icon[data-tone="amber"] {
+		background: #fffbeb;
+		color: #d97706;
+	}
+
+	& :is(.document-link-badge, .report-link-badge) {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0;
+		min-width: 0;
+		height: auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		white-space: normal;
+	}
+	& :is(.document-link-badge, .report-link-badge) a {
+		max-width: 100%;
+		color: var(--text-color);
+		font-size: 12.5px;
+		font-weight: 600;
+		line-height: 1.4;
+		outline: none;
+		overflow-wrap: anywhere;
+		white-space: normal;
+		text-decoration: none;
+	}
+	/* the line under the name says it */
+	& .document-link-badge .count {
+		display: none;
+	}
+
+	& .at-side-conn__sub {
+		color: var(--text-muted);
+		font-size: 11.5px;
+	}
+	& .at-side-conn__sub:empty {
+		display: none;
+	}
+
+	& .open-notification {
+		flex: none;
+		margin: 0;
+	}
+
+	& .btn-new:not(.hidden) {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 26px;
+		height: 26px;
+		min-width: 0;
+		margin: 0;
+		padding: 0 !important;
+		border: 1px solid var(--border-color) !important;
+		border-radius: 8px;
+		background: var(--card-bg, #fff) !important;
+	}
+}
+
+/* the cards' extras belong to the panel: in the form (small screens) Frappe's own look */
+.form-dashboard :is(.at-side-conn__icon, .at-side-conn__sub) {
+	display: none;
+}
+
+html[data-theme="dark"] body .at-gtd.page-container .layout-side-section .form-sidebar .at-side-conn .at-side-conn__icon[data-tone] {
+	background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+/* Activities on Lead, Customer and Deal (sales_activity.js): in a card like the Connections ones */
+html body .form-dashboard .form-dashboard-section.alt-act-card {
+	margin: 20px 0 !important;
+	padding: 16px 20px !important;
+	border: 1px solid var(--border-color) !important;
+	border-radius: 16px;
+	background: var(--card-bg, #fff);
+	box-shadow: none;
+
+	& > .section-head {
+		margin: 0 !important;
+		padding: 0 !important;
+	}
+	& > .section-body {
+		margin: 12px 0 0 !important;
+		padding: 0 !important;
+	}
+}
