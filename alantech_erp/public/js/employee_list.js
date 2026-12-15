@@ -144,16 +144,20 @@
 
 	// the items of one row's menu, worked out on every open so they follow the row's current status.
 	// Suspended, Inactive and Left employees get View Details plus, for HR, the Account Status items
-	// that apply (none for Left, see their `show`); no HR Actions.
+	// that apply (none for Left, see their `show`); no HR Actions. Delete comes last on every row.
 	function alt_row_menu_items(name, listview) {
 		const row = (listview.data || []).find((d) => d.name === name) || { name };
 		const items = ALT_ROW_ITEMS.filter((item) => item.show(row) &&
 			(!row.status || row.status === "Active" || item.act === "view" || item.group === G_STATUS));
-		return items.map((item) => ({
-			label: item.label,
-			group: item.group,
-			action: () => alt_row_action(item.act, name, listview),
-		}));
+		return [
+			...items.map((item) => ({
+				label: item.label,
+				group: item.group,
+				action: () => alt_row_action(item.act, name, listview),
+			})),
+			// Delete, for any status, when the user may delete employees (list_actions.js)
+			...window.alt_row_delete_items(listview, name),
+		];
 	}
 
 	function alt_row_action(act, name, listview) {
