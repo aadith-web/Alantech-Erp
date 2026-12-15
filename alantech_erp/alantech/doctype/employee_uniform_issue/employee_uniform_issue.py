@@ -6,6 +6,15 @@ On submit a Material Issue Stock Entry takes the items out of the source warehou
 to the Uniform Expense Account (debit expense, credit the warehouse's stock account); cancelling
 this document cancels that Stock Entry. A non-blocking warning shows when an item was already issued to the employee within the
 Re-issue Warning Days of Uniform Issue Settings. The register report is a separate subtask.
+
+Source (ClickUp 14yr2e590xt): Regular (the yearly issue), Reissue Request (made from an Approved
+Uniform Reissue Request, which becomes Issued on submit and Approved again on cancel) or Direct (an HR
+reissue without a request). A reissue needs a Reason and Reason in Detail; whether it is deducted from
+salary is worked out on save (uniform_reissue_request.reissue_deduction) and, on submit, an Additional
+Salary ("Uniform Deduction") is made for the amount and cancelled with this document.
+
+ClickUp 14yr2e595ga: no issue until the employee's payroll fields and Salary Structure Assignment are in
+place ("Cannot issue - Payroll / Salary Structure not completed", setup/issue_payroll_check.py).
 """
 
 import frappe
@@ -18,6 +27,19 @@ from erpnext.stock.stock_ledger import get_previous_sle
 from alantech_erp.alantech.doctype.uniform_issue_settings.uniform_issue_settings import (
 	get_uniform_defaults,
 )
+from alantech_erp.setup.issue_payroll_check import check_payroll_completed
+from alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request import (
+	FROM_REQUEST,
+	REGULAR,
+	check_change_reason,
+	is_hr,
+	on_issue_cancel,
+	on_issue_submit,
+	reissue_deduction,
+	validate_reason,
+)
+
+ISSUE_DOCTYPE = "Employee Uniform Issue"
 
 
 class EmployeeUniformIssue(Document):
@@ -27,6 +49,7 @@ class EmployeeUniformIssue(Document):
 		# a draft never has a Stock Entry (a new one is made on submit).
 		if self.docstatus == 0:
 			self.stock_entry = None
+			self.additional_salary = None
 		super()._validate_links()
 
 	def before_validate(self):
@@ -38,8 +61,10 @@ class EmployeeUniformIssue(Document):
 		self.validate_items()
 		self.set_rates_and_amounts()
 		self.calculate_totals()
+		self.validate_reissue()
 		self.validate_stock_availability()
-		self.warn_recent_reissue()
+		if self.source == REGULAR:
+			self.warn_recent_reissue()
 
 	def before_submit(self):
 		# checked before anything is posted, so a missing account never leaves a half-done submit
@@ -47,11 +72,15 @@ class EmployeeUniformIssue(Document):
 
 	def on_submit(self):
 		self.make_stock_entry()
+		self.make_reissue_deduction()
+		on_issue_submit(self)
 
 	def on_cancel(self):
-		# the Stock Entry made on submit is cancelled below, so it must not block this cancel
-		self.ignore_linked_doctypes = ("Stock Entry",)
+		# the Stock Entry / Additional Salary made on submit are cancelled below, so they must not block this cancel
+		self.ignore_linked_doctypes = ("Stock Entry", "Additional Salary")
+		self.cancel_reissue_deduction()
 		self.cancel_stock_entry()
+		on_issue_cancel(self)
 
 	def set_defaults(self):
 		if not self.company:
@@ -60,6 +89,7 @@ class EmployeeUniformIssue(Document):
 			)
 		if not self.source_warehouse:
 			self.source_warehouse = get_uniform_defaults(company=self.company).default_source_warehouse
+		self.source = self.source or REGULAR
 
 	def validate_employee(self):
 		emp = get_employee_details(self.employee, _check_permission=False)
@@ -69,6 +99,8 @@ class EmployeeUniformIssue(Document):
 					frappe.bold(self.employee), frappe.bold(_(emp.status or "not found"))
 				)
 			)
+		# a uniform may be deducted from salary later, so payroll must be set up first (ClickUp 14yr2e595ga)
+		check_payroll_completed(self.employee, self.issue_date)
 		# set here, not by fetch_from: Stock roles may only select employees, not read them
 		self.employee_name = emp.employee_name
 		self.department = emp.department
@@ -145,13 +177,14 @@ class EmployeeUniformIssue(Document):
 				)
 
 		if shortages:
+			# business rule 3 of the reissue (ClickUp 14yr2e590xt): "Stock not available"
 			frappe.throw(
-				_("Insufficient stock in warehouse {0} on {1}:").format(
+				_("Stock not available. Insufficient stock in warehouse {0} on {1}:").format(
 					frappe.bold(self.source_warehouse), frappe.format(self.issue_date, "Date")
 				)
 				+ "<br>"
 				+ "<br>".join(shortages),
-				title=_("Insufficient Stock"),
+				title=_("Stock not available"),
 			)
 
 	def warn_recent_reissue(self):
@@ -205,6 +238,127 @@ class EmployeeUniformIssue(Document):
 			title=_("Recent Uniform Issue"),
 			indicator="orange",
 		)
+
+	# --- Reissue (ClickUp 14yr2e590xt) ------------------------------------
+	def validate_reissue(self):
+		"""Reissue Request / Direct: the request is Approved and matches, a reason is given, and the
+		salary deduction is worked out. Regular: no deduction."""
+		if self.source == REGULAR:
+			self.uniform_reissue_request = None
+			self.deduction_set_manually = 0
+			self.set_deduction(frappe._dict(applicable=0, amount=0, basis=None, last_issue_date=None,
+			                                days_since_last_issue=None))
+			return
+		if self.source == FROM_REQUEST:
+			self.validate_reissue_request()
+		else:
+			self.uniform_reissue_request = None
+		validate_reason(self.reissue_reason, self.reason_detail)
+
+		joined = frappe.db.get_value("Employee", self.employee, "date_of_joining")
+		self.set_deduction(reissue_deduction(
+			self.employee, [(row.item_code, flt(row.amount)) for row in self.items], self.issue_date, joined,
+			exclude_issue=None if self.is_new() else self.name, manual=self.manual_deduction(),
+			reason=self.deduction_change_reason,
+		))
+		check_change_reason(self)
+
+	def manual_deduction(self):
+		"""HR's own Salary Deduction Applicable (0/1) on this issue, else the one HR set on its request,
+		else None (automatic). Only HR may set it: anyone else's change is ignored."""
+		if self.deduction_set_manually and is_hr():
+			return 1 if self.salary_deduction_applicable else 0
+		if self.source == FROM_REQUEST and self.uniform_reissue_request:
+			req = frappe.db.get_value("Uniform Reissue Request", self.uniform_reissue_request,
+			                          ["deduction_set_manually", "salary_deduction_applicable", "deduction_change_reason"],
+			                          as_dict=True)
+			if req and req.deduction_set_manually:
+				self.deduction_set_manually = 1
+				self.deduction_change_reason = req.deduction_change_reason
+				return 1 if req.salary_deduction_applicable else 0
+		self.deduction_set_manually = 0
+		return None
+
+	def validate_reissue_request(self):
+		if not self.uniform_reissue_request:
+			frappe.throw(_("Select the Uniform Reissue Request this uniform is issued against."))
+		req = frappe.db.get_value(
+			"Uniform Reissue Request", self.uniform_reissue_request,
+			["employee", "status", "uniform_item", "reason", "reason_detail", "employee_uniform_issue"], as_dict=True,
+		)
+		link = get_link_to_form("Uniform Reissue Request", self.uniform_reissue_request)
+		if not req:
+			frappe.throw(_("Uniform Reissue Request {0} does not exist.").format(frappe.bold(self.uniform_reissue_request)))
+		if req.employee != self.employee:
+			frappe.throw(_("Uniform Reissue Request {0} is for employee {1}, not {2}.").format(
+				link, frappe.bold(req.employee), frappe.bold(self.employee)))
+		if req.status != "Approved" and req.employee_uniform_issue != self.name:
+			frappe.throw(_("Uniform Reissue Request {0} is {1}. Only an Approved request can be issued.").format(
+				link, frappe.bold(_(req.status))), title=_("Request Not Approved"))
+		other = frappe.db.get_value(ISSUE_DOCTYPE, {"uniform_reissue_request": self.uniform_reissue_request,
+		                                            "docstatus": 1, "name": ["!=", self.name or ""]}, "name")
+		if other:
+			frappe.throw(_("Uniform Reissue Request {0} was already issued in {1}.").format(
+				link, get_link_to_form(ISSUE_DOCTYPE, other)))
+		wrong = [row.item_code for row in self.items if row.item_code != req.uniform_item]
+		if wrong:
+			frappe.throw(_("Uniform Reissue Request {0} is for item {1} only. Remove {2}.").format(
+				link, frappe.bold(req.uniform_item), ", ".join(frappe.bold(c) for c in sorted(set(wrong)))))
+		# the reason is the request's, as the employee gave it
+		self.reissue_reason = req.reason
+		self.reason_detail = req.reason_detail
+
+	def set_deduction(self, result):
+		self.last_issue_date = result.last_issue_date
+		self.days_since_last_issue = result.days_since_last_issue
+		self.salary_deduction_applicable = result.applicable
+		self.deduction_amount = result.amount
+		self.deduction_basis = result.basis
+		self.deduction_set_manually = result.get("overridden") or 0
+
+	def make_reissue_deduction(self):
+		"""Additional Salary ("Uniform Deduction" Deduction component) for a deducted reissue, on the
+		next open payroll date."""
+		if not (self.salary_deduction_applicable and flt(self.deduction_amount) > 0):
+			return
+		from alantech_erp.alantech.doctype.uniform_deduction.uniform_deduction import ensure_component, payroll_date_for
+
+		record = frappe.get_doc({
+			"doctype": "Additional Salary",
+			"employee": self.employee,
+			"company": self.company,
+			"currency": frappe.get_cached_value("Company", self.company, "default_currency"),
+			"salary_component": ensure_component(),
+			"amount": flt(self.deduction_amount),
+			"payroll_date": payroll_date_for(self.employee),
+			"overwrite_salary_structure_amount": 0,
+			"ref_doctype": self.doctype,
+			"ref_docname": self.name,
+		})
+		# the store may not have rights on Additional Salary; this document is the permission check
+		record.flags.ignore_permissions = True
+		record.insert()
+		record.submit()
+		self.db_set("additional_salary", record.name)
+
+	def cancel_reissue_deduction(self):
+		if not self.additional_salary or frappe.db.get_value("Additional Salary", self.additional_salary, "docstatus") != 1:
+			return
+		slip = frappe.db.get_value(
+			"Salary Detail",
+			{"additional_salary": self.additional_salary, "parenttype": "Salary Slip", "docstatus": 1}, "parent",
+		)
+		if slip:
+			frappe.throw(
+				_("The reissue deduction {0} was already deducted in Salary Slip {1}, so this issue cannot be cancelled. "
+				  "Cancel the Salary Slip first.").format(
+					get_link_to_form("Additional Salary", self.additional_salary), get_link_to_form("Salary Slip", slip)),
+				title=_("Salary Already Processed"),
+			)
+		record = frappe.get_doc("Additional Salary", self.additional_salary)
+		record.flags.ignore_permissions = True
+		record.flags.ignore_links = True
+		record.cancel()
 
 	# --- Stock Entry -------------------------------------------------------
 	def get_accounting_defaults(self):
@@ -313,6 +467,36 @@ def get_employee_details(employee, _check_permission=True):
 		"Employee", employee, ["employee_name", "department", "designation", "status"], as_dict=True
 	)
 	return emp or frappe._dict()
+
+
+@frappe.whitelist()
+def get_employee_uniforms(employee):
+	"""Employee profile, Uniform section: the submitted uniform issues of this employee, newest first.
+
+	Each row has the issue's date, source, pieces and its items (name, size, qty). Amounts are left out.
+	"""
+	frappe.has_permission("Employee", "read", doc=employee, throw=True)
+	issues = frappe.get_all(
+		ISSUE_DOCTYPE,
+		filters={"employee": employee, "docstatus": 1},
+		fields=["name", "issue_date", "source", "total_qty"],
+		order_by="issue_date desc, creation desc",
+	)
+	if not issues:
+		return []
+
+	items = frappe.get_all(
+		"Employee Uniform Issue Item",
+		filters={"parenttype": ISSUE_DOCTYPE, "parent": ["in", [i.name for i in issues]]},
+		fields=["parent", "item_name", "size", "qty"],
+		order_by="idx",
+	)
+	by_issue = {}
+	for row in items:
+		by_issue.setdefault(row.parent, []).append(row)
+	for issue in issues:
+		issue.items = by_issue.get(issue.name, [])
+	return issues
 
 
 @frappe.whitelist()

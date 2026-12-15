@@ -11,7 +11,8 @@ month (skipped when there is none): a resignation within the period raises a Pen
 deduction and notifies HR Managers; Confirm creates one submitted Additional Salary ("Uniform
 Deduction" Deduction); Skip creates none; uniforms outside the period, period 0 and no uniforms raise
 nothing; withdrawing the resignation cancels the deduction and its Additional Salary; HR User cannot
-confirm.
+confirm. ClickUp 14yr2e595ga: an employee who left a year ago, whose final salary slip is processed,
+is still deducted (Additional Salary on the next unprocessed payroll date, after the Relieving Date).
 Data: each test runs in a savepoint that is rolled back.
 """
 
@@ -200,3 +201,26 @@ class IntegrationTestUniformDeduction(IntegrationTestCase):
 		with self.assertRaises(UniformDeductionError):
 			self.resign(None, None)
 		self.assertEqual(frappe.db.get_value(DOCTYPE, request.name, "status"), CONFIRMED)
+
+
+	def test_left_a_year_ago_still_deducted(self):
+		"""ClickUp 14yr2e595ga: Left status and an old Relieving Date do not block the deduction."""
+		from unittest.mock import patch
+
+		from frappe.utils import getdate
+
+		relieving = getdate(add_years(nowdate(), -1))
+		self.uniform(add_days(relieving, -60), 1400)
+		self.resign(add_days(relieving, -30))
+		request = self.request()
+		self.assertEqual(request.status, PENDING)
+		# relieved a year ago (set directly: ERPNext's Left checks on reports-to are not part of this rule)
+		frappe.db.set_value("Employee", self.employee, {"status": "Left", "relieving_date": relieving})
+		with patch("alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.paid_slip",
+		           side_effect=lambda employee, date: "SAL-FINAL" if getdate(date) == relieving else None):
+			request.confirm()
+		request.reload()
+		self.assertEqual(request.status, CONFIRMED)
+		self.assertGreater(getdate(request.payroll_date), relieving)
+		salary = frappe.get_doc("Additional Salary", request.additional_salary)
+		self.assertEqual((salary.docstatus, flt(salary.amount)), (1, 1400))

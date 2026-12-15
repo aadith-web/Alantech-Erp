@@ -55,7 +55,9 @@ def masters():
 		"branch": ensure("Branch", "branch", f"{PREFIX} Branch"),
 		"designation": ensure("Designation", "designation_name", f"{PREFIX} Designation"),
 		"employment_type": ensure("Employment Type", "employee_type_name", f"{PREFIX} Permanent"),
-		"grade": ensure("Employee Grade", None, f"{PREFIX} Grade"),
+		# a real grade: a new one needs Level, Band, Employee Category, Minimum Gross and Sub Bands
+		# (setup/employee_grade.py); the rule only links to it
+		"grade": frappe.db.get_value("Employee Grade", {}, "name", order_by="name asc"),
 		"loan_product": frappe.db.get_value("Loan Product", {"company": comp}, "name"),
 	}
 

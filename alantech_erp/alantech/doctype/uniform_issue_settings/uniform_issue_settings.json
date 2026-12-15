@@ -14,6 +14,12 @@
     "reissue_section",
     "reissue_warning_days",
     "uniform_reissue_months",
+    "reissue_deduction_section",
+    "reissue_deduction_days",
+    "column_break_reissue_deduction",
+    "reissue_min_service_months",
+    "reissue_service_deduction_rule",
+    "reissue_service_fixed_amount",
     "deduction_section",
     "uniform_deduction_period",
     "uniform_deduction_rule",
@@ -79,6 +85,49 @@
       "non_negative": 1
     },
     {
+      "fieldname": "reissue_deduction_section",
+      "fieldtype": "Section Break",
+      "label": "Uniform Reissue Deduction",
+      "description": "Reissue of a damaged / lost uniform (Uniform Reissue Request, or Employee Uniform Issue with Source Direct)."
+    },
+    {
+      "default": "365",
+      "description": "A reissue within this many days of the employee's last issue of the same item is deducted from salary (full value of the reissued items). 0 = never deducted by this rule.",
+      "fieldname": "reissue_deduction_days",
+      "fieldtype": "Int",
+      "label": "Reissue Deduction Days",
+      "non_negative": 1
+    },
+    {
+      "fieldname": "column_break_reissue_deduction",
+      "fieldtype": "Column Break"
+    },
+    {
+      "default": "12",
+      "description": "An employee with less service than this is always deducted for a reissue, by the rule below, whatever the days since the last issue. 0 turns this rule off.",
+      "fieldname": "reissue_min_service_months",
+      "fieldtype": "Int",
+      "label": "Minimum Service for Reissue (Months)",
+      "non_negative": 1
+    },
+    {
+      "default": "Full Uniform Value",
+      "depends_on": "eval:doc.reissue_min_service_months > 0",
+      "description": "Full Uniform Value: the value of the reissued items. Fixed Amount: the amount below, once per reissue.",
+      "fieldname": "reissue_service_deduction_rule",
+      "fieldtype": "Select",
+      "label": "Deduction Rule (Service below Minimum)",
+      "options": "Full Uniform Value\nFixed Amount"
+    },
+    {
+      "depends_on": "eval:doc.reissue_min_service_months > 0 && doc.reissue_service_deduction_rule == 'Fixed Amount'",
+      "mandatory_depends_on": "eval:doc.reissue_min_service_months > 0 && doc.reissue_service_deduction_rule == 'Fixed Amount'",
+      "fieldname": "reissue_service_fixed_amount",
+      "fieldtype": "Currency",
+      "label": "Fixed Reissue Deduction Amount",
+      "non_negative": 1
+    },
+    {
       "fieldname": "deduction_section",
       "fieldtype": "Section Break",
       "label": "Uniform Deduction on Resignation"
@@ -112,7 +161,7 @@
   "index_web_pages_for_search": 1,
   "issingle": 1,
   "links": [],
-  "modified": "2026-12-04 10:00:00.000000",
+  "modified": "2026-12-14 10:00:00.000000",
   "modified_by": "Administrator",
   "module": "AlanTech",
   "name": "Uniform Issue Settings",

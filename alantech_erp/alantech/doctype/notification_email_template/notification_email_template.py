@@ -18,7 +18,58 @@ from frappe.utils.jinja import validate_template
 
 MANAGER_ROLES = ("System Manager", "HR Manager")
 
+from alantech_erp.alantech.email_design import card as _branded_card
+
+
 NOTIFICATIONS = {
+	"uniform_reissue_request": {
+		"label": "Uniform reissue request: sent to HR for approval",
+		"subject": "Uniform reissue request from {{ employee }}: {{ item }}",
+		"message": _branded_card(
+			"A uniform reissue request is waiting for your approval.",
+			[
+				("Employee", "{{ employee|e }}"),
+				("Uniform", "{{ item|e }}"),
+				("Quantity", "{{ qty|e }}"),
+				("Reason", "{{ reason|e }}{% if reason_detail %}<br>{{ reason_detail }}{% endif %}"),
+			],
+			'<p style="margin:20px 0 0;font-size:14px">{{ link }}</p>'
+			'<p style="margin:12px 0 0;color:#6b6b6b;font-size:13px">Open the request to approve or reject it.</p>',
+		),
+		"variables": {
+			"employee": ("Employee name and ID", "Anu Anu (HR-EMP-00106)"),
+			"item": ("Uniform item", "Uniform"),
+			"qty": ("Quantity", "1"),
+			"reason": ("Reason", "Torn"),
+			"reason_detail": ("Reason in detail (may be empty)", "uniform Torn issue, please Issue new one"),
+			"link": ("Link to the request (HTML)", "URR-2026-00001"),
+		},
+	},
+	"uniform_reissue_approved": {
+		"label": "Uniform reissue approved: sent to the employee",
+		"subject": "Uniform reissue approved: {{ item }}",
+		"message": _branded_card(
+			"Your uniform reissue request has been approved. Collect the new uniform from the store.",
+			[("Uniform", "{{ item|e }}"), ("Request", "{{ link }}")],
+		),
+		"variables": {
+			"item": ("Uniform item", "Uniform"),
+			"link": ("Link to the request (HTML)", "URR-2026-00001"),
+		},
+	},
+	"uniform_reissue_rejected": {
+		"label": "Uniform reissue rejected: sent to the employee",
+		"subject": "Uniform reissue rejected: {{ item }}",
+		"message": _branded_card(
+			"Your uniform reissue request has been rejected.",
+			[("Uniform", "{{ item|e }}"), ("Request", "{{ link }}"), ("Reason", "{{ reason|e }}")],
+		),
+		"variables": {
+			"item": ("Uniform item", "Uniform"),
+			"link": ("Link to the request (HTML)", "URR-2026-00001"),
+			"reason": ("Rejection reason", "Size does not fit"),
+		},
+	},
 	"asset_not_returned": {
 		"label": "Assets not returned (relieved or resigned employee)",
 		"subject": "Assets not returned: {{ who }} {{ when }} and still holds {{ count }} asset(s)",
@@ -171,8 +222,11 @@ NOTIFICATIONS = {
 	},
 	"document_expiry_hr": {
 		"label": "Document expiry alert (to HR Managers)",
-		"subject": "{{ document_type }} for {{ reference }} {{ expiry_text }}",
-		"message": "{{ document_type }} ({{ number }}) for {{ reference }} expires on {{ expiry_on }}.",
+		"subject": "{{ document_type }} of {{ reference }} {{ expiry_text }} - Please update",
+		"message": (
+			"{{ document_type }} ({{ number }}) of {{ reference }} expires on {{ expiry_on }}. "
+			"Please make sure the employee renews it and uploads the new document."
+		),
 		"variables": {
 			"document_type": ("Document type", "Driving License"),
 			"reference": ("Employee the document is for", "Anjali Menon"),
@@ -183,7 +237,7 @@ NOTIFICATIONS = {
 	},
 	"document_expiry_employee": {
 		"label": "Document expiry alert (to the employee)",
-		"subject": "Your {{ document_type }} {{ expiry_text }}",
+		"subject": "Your {{ document_type }} {{ expiry_text }} - Please update",
 		"message": (
 			"Your {{ document_type }} ({{ number }}) expires on {{ expiry_on }}. "
 			"Please renew it and upload the new document."
@@ -210,10 +264,37 @@ WORKFLOW_MESSAGE = (
 	"{{ doctype }} {{ name }} is waiting for your action (status: {{ workflow_state }}). "
 	"Open it to review, then approve or reject."
 )
+WORKFLOW_MESSAGE_DESIGNED = _branded_card(
+	"{{ doctype|e }} {{ name|e }} is waiting for your action.",
+	[("Document", "{{ doctype|e }} {{ name|e }}"), ("Status", "{{ workflow_state|e }}")],
+	'<p style="margin:20px 0 0;color:#6b6b6b;font-size:13px">Open it to review, then approve or reject.</p>',
+)
 WORKFLOW_VARIABLES = {
 	"doctype": ("Document type", "Leave Application"),
 	"name": ("Document name", "HR-LAP-2026-00001"),
 	"workflow_state": ("Current workflow state", "Pending Approval"),
+}
+
+# Quotation approval: the party, the amount and an AlanTech-branded HTML layout (brand blue #258db6).
+QUOTATION_WORKFLOW = "ALT Quotation Approval"
+QUOTATION_SUBJECT = "Approval needed: Quotation {{ name }} for {{ customer_name or party_name|e }}"
+QUOTATION_MESSAGE = _branded_card(
+	"A quotation is waiting for your approval.",
+	[
+		("Party", "{{ customer_name or party_name|e }}"),
+		("Amount", "{{ fmt_money(grand_total, currency=currency) }}"),
+		("Quotation", "{{ name|e }}"),
+		("Status", "{{ workflow_state|e }}"),
+	],
+	'<p style="margin:20px 0 0;color:#6b6b6b;font-size:13px">Open the quotation in AlanTech ERP to review, then approve or reject.</p>',
+)
+QUOTATION_VARIABLES = {
+	"name": ("Quotation number", "SAL-QTN-2026-00004"),
+	"customer_name": ("Customer name (party)", "Diploma"),
+	"party_name": ("Party name, used when there is no customer name", "Diploma"),
+	"grand_total": ("Grand total", 900000000),
+	"currency": ("Currency", "INR"),
+	"workflow_state": ("Current workflow state", "Pending Managing Director Approval"),
 }
 
 
@@ -250,11 +331,18 @@ def meta_for(key):
 	if key in NOTIFICATIONS:
 		return NOTIFICATIONS[key]
 	workflow = workflow_name_of(key)
+	if workflow == QUOTATION_WORKFLOW and frappe.db.exists("Workflow", workflow):
+		return {
+			"label": f"Workflow email: {workflow}",
+			"subject": QUOTATION_SUBJECT,
+			"message": QUOTATION_MESSAGE,
+			"variables": QUOTATION_VARIABLES,
+		}
 	if workflow and is_alantech_workflow(workflow) and frappe.db.exists("Workflow", workflow):
 		return {
 			"label": f"Workflow email: {workflow}",
 			"subject": WORKFLOW_SUBJECT,
-			"message": WORKFLOW_MESSAGE,
+			"message": WORKFLOW_MESSAGE_DESIGNED,
 			"variables": WORKFLOW_VARIABLES,
 		}
 	return None
@@ -380,6 +468,18 @@ def ensure_templates():
 	for workflow in workflow_emails():
 		key = WORKFLOW_PREFIX + workflow
 		if frappe.db.exists("Notification Email Template", key):
+			# a saved workflow email still on the plain default gets the AlanTech design (and Quotation wording)
+			if frappe.db.get_value("Notification Email Template", key, "message") == WORKFLOW_MESSAGE:
+				is_quotation = workflow == QUOTATION_WORKFLOW
+				frappe.db.set_value(
+					"Notification Email Template",
+					key,
+					{
+						"subject": QUOTATION_SUBJECT if is_quotation else WORKFLOW_SUBJECT,
+						"message": QUOTATION_MESSAGE if is_quotation else WORKFLOW_MESSAGE_DESIGNED,
+					},
+					update_modified=False,
+				)
 			sync_email_template(key)
 		else:
 			frappe.get_doc({
@@ -387,7 +487,7 @@ def ensure_templates():
 				"key": key,
 				"enabled": 1,
 				"subject": WORKFLOW_SUBJECT,
-				"message": WORKFLOW_MESSAGE,
+				"message": WORKFLOW_MESSAGE_DESIGNED,
 			}).insert(ignore_permissions=True)  # on_update copies it to the Email Template
 
 

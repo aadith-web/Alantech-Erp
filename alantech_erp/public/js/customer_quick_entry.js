@@ -29,6 +29,8 @@
 					if (EMAIL_FIELDS.includes(df.fieldname)) df.reqd = 1;
 					if (MOBILE_FIELDS.includes(df.fieldname)) {
 						df.reqd = 1;
+						// hint inside the empty box (the Phone field shows its country code beside it)
+						df.placeholder = df.placeholder || __("Enter Mobile No");
 						// country code picker (+91-9847012345), as on Employee Mobile
 						if (df.fieldtype === "Data") {
 							df.fieldtype = "Phone";

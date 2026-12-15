@@ -16,12 +16,16 @@ returned damaged, by a deduction from salary.
   first use), on the Payroll Date, submitted; the salary slip of that date deducts it.
 - Cancel: cancels its Additional Salary; refused once a submitted Salary Slip has deducted it.
   Cancelling the Receipt cancels its deductions (same rule).
+- Left / relieved employees (ClickUp 14yr2e595ga): the Left status and the Relieving Date never block
+  a deduction, however long ago the employee was relieved. The Payroll Date is the final salary slip
+  when it is still unprocessed, else the next unprocessed payroll date (deduction_payroll_date), and
+  the Additional Salary is accepted after the Relieving Date (setup/recovery_additional_salary.py).
 """
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_days, cint, flt, fmt_money, formatdate, get_link_to_form, getdate, nowdate
+from frappe.utils import add_days, add_months, cint, flt, fmt_money, formatdate, get_link_to_form, get_first_day, getdate, nowdate
 
 COMPONENT, COMPONENT_ABBR = "Asset Recovery", "ASR"
 MISSING, DAMAGED = "Missing", "Damaged"
@@ -121,11 +125,9 @@ class AssetSalaryDeduction(Document):
 	def validate_payroll_date(self):
 		from alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case import paid_slip
 
-		employee = frappe.db.get_value("Employee", self.employee, ["date_of_joining", "relieving_date"], as_dict=True)
+		# no Relieving Date limit: a Left employee's deduction is still made (ClickUp 14yr2e595ga)
+		employee = frappe.db.get_value("Employee", self.employee, ["date_of_joining"], as_dict=True)
 		date = getdate(self.payroll_date)
-		if employee.relieving_date and date > getdate(employee.relieving_date):
-			throw(_("The Payroll Date cannot be after the employee's Relieving Date {0}.").format(
-				formatdate(employee.relieving_date)), title=_("Invalid Payroll Date"))
 		if employee.date_of_joining and date < getdate(employee.date_of_joining):
 			throw(_("The Payroll Date cannot be before the employee's Date of Joining {0}.").format(
 				formatdate(employee.date_of_joining)), title=_("Invalid Payroll Date"))
@@ -268,14 +270,33 @@ def open_payroll_date(employee, date=None):
 	return date
 
 
-def handover_payroll_date(handover):
-	"""The first unpaid payroll date from the Receipt's date; for a relieved employee no later than
-	the Relieving Date, so their last (final) salary slip takes the deduction (ClickUp 14yr2e595dm)."""
-	date = open_payroll_date(handover.employee, handover.transaction_date)
-	relieving = frappe.db.get_value("Employee", handover.employee, "relieving_date")
-	if relieving and date > getdate(relieving):
-		date = open_payroll_date(handover.employee, relieving)
+def deduction_payroll_date(employee, date=None):
+	"""Payroll date of a recovery deduction: the first unprocessed payroll date from `date`. For a
+	recently relieved employee (Relieving Date in this or the previous month), the Relieving Date while
+	their final salary slip is still unprocessed, so that slip takes it (ClickUp 14yr2e595dm). Otherwise
+	(final slip processed, or relieved long ago) the next unprocessed payroll date: the Left status /
+	Relieving Date never block the deduction, and it is never dated back to an old payroll that will
+	not be run again (ClickUp 14yr2e595ga)."""
+	from alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case import paid_slip
+
+	date = open_payroll_date(employee, date)
+	relieving = frappe.db.get_value("Employee", employee, "relieving_date")
+	if (relieving and date > getdate(relieving) and getdate(relieving) >= get_first_day(add_months(date, -1))
+			and not paid_slip(employee, getdate(relieving))):
+		date = getdate(relieving)
 	return date
+
+
+def handover_payroll_date(handover):
+	"""Payroll date of a Receipt's deduction, from the Receipt's date."""
+	return deduction_payroll_date(handover.employee, handover.transaction_date)
+
+
+@frappe.whitelist()
+def get_payroll_date(employee):
+	"""Form: the Payroll Date a deduction of this employee takes by default."""
+	frappe.has_permission("Asset Salary Deduction", "create", throw=True)
+	return deduction_payroll_date(employee)
 
 
 def make_from_handover(handover, row, submit=True):

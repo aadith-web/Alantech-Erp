@@ -11,8 +11,9 @@
   is raised as Pending Confirmation and every HR Manager is notified (bell, plus email when outgoing
   email is set up); the notification opens it. Nothing is raised for uniforms outside the period.
 - Confirm (HR Manager, on the Uniform Deduction): creates and submits an Additional Salary with the
-  "Uniform Deduction" Deduction component (created on first use) on the next open payroll date, not
-  after the Relieving Date, so the final salary slip deducts it. Skip, or no answer: nothing is
+  "Uniform Deduction" Deduction component (created on first use) on the next open payroll date: the
+  final salary slip while it is unprocessed, else the next one. A Left employee or a past Relieving
+  Date (even years ago) never blocks it (ClickUp 14yr2e595ga). Skip, or no answer: nothing is
   deducted; a Skipped one can still be confirmed later. The Employee form shows it to HR (employee.js).
 - One open deduction per employee: a pending one is refreshed when the dates change; a confirmed or
   skipped one is kept as decided.
@@ -174,18 +175,12 @@ def ensure_component():
 
 
 def payroll_date_for(employee):
-	"""Next payroll date without a processed salary slip, not after the Relieving Date."""
-	from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import open_payroll_date
-	from alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case import paid_slip
+	"""Next payroll date without a processed salary slip: the final slip while it is unprocessed, else
+	the next one. A Left employee or a past Relieving Date never blocks it (ClickUp 14yr2e595ga)."""
+	from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import deduction_payroll_date
 
-	emp = frappe.db.get_value("Employee", employee, ["employee_name", "relieving_date", "date_of_joining"], as_dict=True)
-	date = open_payroll_date(employee, nowdate())
-	if emp.relieving_date and date > getdate(emp.relieving_date):
-		date = getdate(emp.relieving_date)
-		slip = paid_slip(employee, date)
-		if slip:
-			throw(_("The final salary of {0} is already processed (Salary Slip {1}), so the deduction cannot be added.").format(
-				frappe.bold(emp.employee_name), get_link_to_form("Salary Slip", slip)), title=_("Payroll Already Processed"))
+	emp = frappe.db.get_value("Employee", employee, ["employee_name"], as_dict=True)
+	date = deduction_payroll_date(employee, nowdate())
 	if not frappe.db.exists("Salary Structure Assignment",
 	                        {"employee": employee, "docstatus": 1, "from_date": ["<=", date]}):
 		throw(_("{0} has no Salary Structure Assignment on {1}, so payroll cannot deduct the amount.").format(
@@ -209,13 +204,15 @@ def resignation_date_of(employee):
 
 
 def uniforms_in_period(employee, resignation_date, years):
-	"""Submitted uniform issues dated within `years` before the resignation date (inclusive)."""
+	"""Submitted uniform issues dated within `years` before the resignation date (inclusive). A reissue
+	already deducted from salary (its own Additional Salary, ClickUp 14yr2e590xt) is not counted again."""
 	if not (resignation_date and years):
 		return []
 	end = getdate(resignation_date)
 	return frappe.get_all(
 		"Employee Uniform Issue",
-		filters={"employee": employee, "docstatus": 1, "issue_date": ["between", [add_years(end, -years), end]]},
+		filters={"employee": employee, "docstatus": 1, "issue_date": ["between", [add_years(end, -years), end]],
+		         "additional_salary": ["is", "not set"]},
 		fields=["name", "issue_date", "total_qty", "total_amount"],
 		order_by="issue_date asc, name asc",
 	)

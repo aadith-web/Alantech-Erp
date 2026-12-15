@@ -38,6 +38,7 @@ class UniformIssueSettings(Document):
 	def validate(self):
 		self.validate_reissue_warning_days()
 		self.validate_uniform_deduction()
+		self.validate_reissue_deduction()
 		self.validate_warehouse()
 		self.validate_item_group()
 		self.validate_account()
@@ -58,6 +59,17 @@ class UniformIssueSettings(Document):
 		if self.uniform_deduction_period and self.uniform_deduction_rule == "Fixed Amount" \
 				and flt(self.uniform_deduction_fixed_amount) <= 0:
 			frappe.throw(_("Enter a Fixed Deduction Amount above zero, or use the Full Uniform Value rule."))
+
+	def validate_reissue_deduction(self):
+		"""Uniform reissue deduction (ClickUp 14yr2e590xt, uniform_reissue_request.py)."""
+		self.reissue_deduction_days = cint(self.reissue_deduction_days)
+		self.reissue_min_service_months = cint(self.reissue_min_service_months)
+		if self.reissue_deduction_days < 0 or self.reissue_min_service_months < 0:
+			frappe.throw(_("Reissue Deduction Days and Minimum Service for Reissue cannot be negative. Use 0 to turn the rule off."))
+		self.reissue_service_deduction_rule = self.reissue_service_deduction_rule or "Full Uniform Value"
+		if self.reissue_min_service_months and self.reissue_service_deduction_rule == "Fixed Amount" \
+				and flt(self.reissue_service_fixed_amount) <= 0:
+			frappe.throw(_("Enter a Fixed Reissue Deduction Amount above zero, or use the Full Uniform Value rule."))
 
 	def validate_warehouse(self):
 		if not self.default_source_warehouse:
@@ -142,6 +154,7 @@ def get_uniform_defaults(company=None):
 	"""
 	defaults = frappe._dict({field: None for field in LINK_FIELDS})
 	defaults.reissue_warning_days = 0
+	defaults.reissue_deduction_days = 0
 
 	try:
 		settings = frappe.get_single(SETTINGS)
@@ -153,6 +166,8 @@ def get_uniform_defaults(company=None):
 	for field in LINK_FIELDS:
 		defaults[field] = settings.get(field) or None
 	defaults.reissue_warning_days = max(cint(settings.get("reissue_warning_days")), 0)
+	# Employee list row menu: Request Uniform Reissue within this many days of the last issue (14yr2e590xt)
+	defaults.reissue_deduction_days = max(cint(settings.get("reissue_deduction_days")), 0)
 
 	if company:
 		for field, doctype in COMPANY_FIELDS.items():

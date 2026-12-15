@@ -5,7 +5,8 @@
 //             Employee, moved here from above the table), Clear all
 //   empty     a "No assets added yet" box saying how to add rows
 //   card      # · title (a "... Name" field, e.g. Asset Name) · ID chip (the row's main Link, e.g. the
-//             Asset) · delete; a muted line of the read-only details (Location, Warranty...); then the
+//             Asset) · delete (after a confirmation when the child DocType has grid_row_views.js'
+//             row_delete option); a muted line of the read-only details (Location, Warranty...); then the
 //             fields in 3 columns: read-only numbers as badges, editable fields as real Frappe controls
 //             (numbers with − / +), long text full width. depends_on is followed (doc = row,
 //             parent = the form), so Damage Details appears once Condition is Damaged.
@@ -208,7 +209,11 @@
 			<div class="alt-tc__grid"></div>`;
 		el.querySelector(".alt-tc__del").addEventListener("click", () => {
 			const grid_row = grid.grid_rows_by_docname?.[row.name];
-			if (grid_row) grid_row.remove();
+			if (!grid_row) return;
+			// grid_row_views.js option row_delete: ask first (ClickUp 14yr2e597h6)
+			if (frappe.ui.form.alt_row_views?.[grid.df.options]?.row_delete) {
+				frappe.confirm(__("Are you sure you want to delete this row?"), () => grid_row.remove());
+			} else grid_row.remove();
 		});
 		return { el, controls: {} };
 	}

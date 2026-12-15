@@ -34,6 +34,9 @@ IGNORE_TEST_RECORD_DEPENDENCIES = [
 	"UOM",
 	"Item Group",
 	"Stock Entry",
+	# reissue links (ClickUp 14yr2e590xt)
+	"Uniform Reissue Request",
+	"Additional Salary",
 ]
 
 STOCK_BALANCE = "alantech_erp.alantech.doctype.employee_uniform_issue.employee_uniform_issue.get_stock_balance"
@@ -407,6 +410,23 @@ class IntegrationTestEmployeeUniformIssue(IntegrationTestCase):
 		frappe.db.set_value("Employee", self.other_employee.name, "status", "Inactive")
 		self.addCleanup(frappe.db.set_value, "Employee", self.other_employee.name, "status", "Active")
 		self.assert_rejected(self.make_doc(employee=self.other_employee.name), "Active employees")
+
+	# --- 14yr2e595ga: payroll / salary structure completed ----------------
+	def check_issue_payroll(self, problems):
+		frappe.flags.alt_check_issue_payroll = True
+		self.addCleanup(setattr, frappe.flags, "alt_check_issue_payroll", None)
+		patcher = patch("alantech_erp.setup.issue_payroll_check.payroll_problems", return_value=problems)
+		self.addCleanup(patcher.stop)
+		return patcher.start()
+
+	def test_issue_refused_without_completed_payroll(self):
+		self.check_issue_payroll(["No submitted Salary Structure Assignment"])
+		self.assert_rejected(self.make_doc(), "Cannot issue - Payroll / Salary Structure not completed")
+
+	def test_issue_allowed_with_completed_payroll(self):
+		check = self.check_issue_payroll([])
+		self.make_doc().insert()
+		self.assertEqual(check.call_args.args[0], self.employee.name)
 
 	def test_group_warehouse_rejected(self):
 		if not self.group_warehouse:

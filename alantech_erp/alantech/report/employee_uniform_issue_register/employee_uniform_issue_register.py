@@ -32,6 +32,13 @@ def get_columns():
 		{"fieldname": "rate", "label": _("Rate"), "fieldtype": "Currency", "width": 110, "disable_total": 1},
 		{"fieldname": "amount", "label": _("Amount"), "fieldtype": "Currency", "width": 120},
 		{"fieldname": "stock_entry", "label": _("Stock Entry"), "fieldtype": "Link", "options": "Stock Entry", "width": 150},
+		# reissue of a damaged uniform (ClickUp 14yr2e590xt)
+		{"fieldname": "source", "label": _("Source"), "fieldtype": "Data", "width": 120},
+		{"fieldname": "reissue_reason", "label": _("Reason"), "fieldtype": "Data", "width": 100},
+		{"fieldname": "uniform_reissue_request", "label": _("Reissue Request"), "fieldtype": "Link",
+		 "options": "Uniform Reissue Request", "width": 150},
+		{"fieldname": "salary_deduction_applicable", "label": _("Salary Deduction"), "fieldtype": "Check", "width": 90,
+		 "disable_total": 1},
 	]
 
 
@@ -55,6 +62,10 @@ def get_data(filters):
 			item.rate,
 			item.amount,
 			issue.stock_entry,
+			issue.source,
+			issue.reissue_reason,
+			issue.uniform_reissue_request,
+			issue.salary_deduction_applicable,
 		)
 		.where(issue.docstatus == 1)
 		.orderby(issue.issue_date, order=frappe.qb.desc)
@@ -72,6 +83,8 @@ def get_data(filters):
 		query = query.where(issue.employee == filters.employee)
 	if filters.item_code:
 		query = query.where(item.item_code == filters.item_code)
+	if filters.source:
+		query = query.where(issue.source == filters.source)
 	if filters.department:
 		query = query.where(issue.department.isin(get_departments(filters.department)))
 

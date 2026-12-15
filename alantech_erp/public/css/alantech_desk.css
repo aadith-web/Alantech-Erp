@@ -984,6 +984,16 @@ html body .form-grid.alt-rv .grid-row > .row > .col:last-child:not(.grid-data-la
 }
 .form-grid.alt-rv .btn-open-row.alt-rv-actions a:hover { color: var(--alt-rv-text); }
 .form-grid.alt-rv.alt-rv-readonly .btn-open-row.alt-rv-actions .alt-rv-pencil { display: none; }
+/* option row_delete (e.g. Employee Grade Sub Bands): eye + pencil + trash, so a wider column */
+html body .form-grid.alt-rv .grid-row:has(.alt-rv-trash) > .row > .col:last-child:not(.grid-data-last),
+html body .form-grid.alt-rv:has(.alt-rv-trash) .grid-heading-row .grid-row > .row > .col:last-child:not(.grid-data-last) {
+	flex: 0 0 100px;
+	width: 100px;
+	min-width: 100px;
+	max-width: 100px;
+}
+.form-grid.alt-rv .btn-open-row.alt-rv-actions .alt-rv-trash:hover { color: var(--red-600, #dc2626); }
+.form-grid.alt-rv.alt-rv-readonly .btn-open-row.alt-rv-actions .alt-rv-trash { display: none; }
 .form-grid.alt-rv .grid-body .data-row:not(.editable-row) .grid-static-col { cursor: pointer; }
 .form-grid.alt-rv .grid-static-col .alt-rv-badge { height: 22px; }
 

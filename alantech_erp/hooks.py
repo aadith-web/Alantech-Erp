@@ -81,6 +81,8 @@ web_include_css = [
 web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # web_include_js = "/assets/alantech_erp/js/alantech_web.js"
 
+# web_include_js = "/assets/alantech_erp/js/alantech_web.js"
+
 # include custom scss in every website theme (without file extension ".scss")
 # website_theme_scss = "alantech_erp/public/scss/website"
 
@@ -163,6 +165,8 @@ doctype_list_js = {
     "Employee Checkin": "public/js/employee_checkin_list.js",
     # enabled roles by default (ClickUp 14yr2e5942j)
     "Role": "public/js/role_list.js",
+    # delete icon per row with a confirmation (ClickUp 14yr2e597h6)
+    "Employee Grade": "public/js/employee_grade_list.js",
 }
 
 # Svg Icons
@@ -275,6 +279,8 @@ permission_query_conditions = {
 	"Disciplinary Case": "alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.get_permission_query_conditions",
 	# issued letters: whoever can read the case (14yr2e58rwv)
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.get_permission_query_conditions",
+	# Uniform Reissue Request: HR all; the employee their own; the store Approved / Issued ones (14yr2e590xt)
+	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_permission_query_conditions",
 }
 has_permission = {
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.has_permission",
@@ -290,6 +296,7 @@ has_permission = {
 	"Employee Notice Period": "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.has_permission",
 	"Disciplinary Case": "alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.has_permission",
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.has_permission",
+	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.has_permission",
 	**{
 		doctype: f"{_SALES_HIERARCHY}.has_permission"
 		for doctype in (
@@ -317,6 +324,9 @@ override_doctype_class = {
     "Appraisal": "alantech_erp.setup.year_end_appraisal.AlantechAppraisal",
     # no Contact for a Lead without Mobile No or Email ID (sales/lead.py)
     "Lead": "alantech_erp.sales.lead.AlantechLead",
+    # uniform / asset recovery deductions of a Left employee, after the Relieving Date (ClickUp 14yr2e595ga,
+    # setup/recovery_additional_salary.py)
+    "Additional Salary": "alantech_erp.setup.recovery_additional_salary.AlantechAdditionalSalary",
 }
 
 # Employee import: every error of the file listed together before importing (ClickUp 14yr2e587b3,
@@ -695,7 +705,11 @@ doc_events = {
     "Lead": {
         # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
         "validate": "alantech_erp.sales.lead.validate",
-        "on_update": "alantech_erp.sales.lead.on_update",
+        "on_update": [
+            "alantech_erp.sales.lead.on_update",
+            # Address Line 1 on the Lead goes to its Address (sales/lead.py address_on_update)
+            "alantech_erp.sales.lead.address_on_update",
+        ],
     },
     # Local customer: billing address in India; Overseas: outside India
     "Address": {
@@ -997,6 +1011,10 @@ after_migrate = [
     "alantech_erp.setup.shift_times.execute",
     "alantech_erp.setup.leave_fields.execute",
     "alantech_erp.setup.sales_flow.execute",
+    # "Opportunity" shown as "Deal" on forms, sections, reports (Translation records)
+    "alantech_erp.setup.deal_labels.execute",
+    # Address Postal Code optional (setup/address_pincode.py)
+    "alantech_erp.setup.address_pincode.execute",
     "alantech_erp.org_structure.fill_missing_reports_to",
     "alantech_erp.setup.approvers.execute",
     "alantech_erp.setup.leave_workflow.execute",

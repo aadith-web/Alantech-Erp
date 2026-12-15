@@ -795,7 +795,7 @@ class IntegrationTestDocument(IntegrationTestCase):
 		self.assertNotIn(doc.reference_title, own[0].subject)
 		hr = self.notifications(doc, self.hr_manager2)
 		self.assertEqual(len(hr), 1)
-		self.assertIn(f"for {doc.reference_title} expires today", hr[0].subject)
+		self.assertEqual(f"{PASSPORT} of {doc.reference_title} expires today - Please update", hr[0].subject)
 
 	def test_expiry_alert_for_hr_managers_own_document(self):
 		doc = self.expiring(3, employee=self.hr_emp)
@@ -968,8 +968,8 @@ class IntegrationTestDocument(IntegrationTestCase):
 		doc = self.make_doc(expiry_date=add_days(today(), 20))  # as Administrator: approved
 		self.assertEqual(doc.approval_status, APPROVED)
 		own = [n.subject for n in self.notifications(doc, self.emp_user)]
-		self.assertEqual(own, [f"Your {PASSPORT} expires in 20 days"])
-		self.assertIn(f"{PASSPORT} for {doc.reference_title} expires in 20 days",
+		self.assertEqual(own, [f"Your {PASSPORT} expires in 20 days - Please update"])
+		self.assertIn(f"{PASSPORT} of {doc.reference_title} expires in 20 days - Please update",
 			[n.subject for n in self.notifications(doc, self.hr_manager2)])
 		self.assertEqual(str(frappe.db.get_value("Document", doc.name, "expiry_alert_sent_for")), str(doc.expiry_date))
 		send_expiry_alerts()
@@ -990,4 +990,4 @@ class IntegrationTestDocument(IntegrationTestCase):
 		doc = self.make_doc(expiry_date=today())
 		send_expiry_alerts()
 		subjects = [n.subject for n in self.notifications(doc, self.emp_user)]
-		self.assertEqual(subjects, [f"Your {PASSPORT} expires today"])
+		self.assertEqual(subjects, [f"Your {PASSPORT} expires today - Please update"])
