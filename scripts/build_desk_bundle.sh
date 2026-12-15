@@ -8,14 +8,17 @@ FILES=(
   employee_profile_upload.js
   phone_control.js
   customer_quick_entry.js
+  address_quick_entry.js
   contact_quick_entry.js
   checkin_reminder.js
   notification_read.js
   employee_company_policy_list.js
+  employee_uniform_profile.js
   asset_assign_override.js
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
+  workflow_approved_message.js
   default_list_sort.js
   employee_hub_fallback.js
   naming_series_hidden.js
@@ -26,6 +29,7 @@ FILES=(
   name_field_edit.js
   required_banner.js
   salutation_first_name.js
+  session_timeout.js
   ess_my_profile.js
   ess_own_records.js
   ess_appraisal.js

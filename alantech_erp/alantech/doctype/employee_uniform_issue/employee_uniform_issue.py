@@ -470,6 +470,36 @@ def get_employee_details(employee, _check_permission=True):
 
 
 @frappe.whitelist()
+def get_employee_uniforms(employee):
+	"""Employee profile, Uniform section: the submitted uniform issues of this employee, newest first.
+
+	Each row has the issue's date, source, pieces and its items (name, size, qty). Amounts are left out.
+	"""
+	frappe.has_permission("Employee", "read", doc=employee, throw=True)
+	issues = frappe.get_all(
+		ISSUE_DOCTYPE,
+		filters={"employee": employee, "docstatus": 1},
+		fields=["name", "issue_date", "source", "total_qty"],
+		order_by="issue_date desc, creation desc",
+	)
+	if not issues:
+		return []
+
+	items = frappe.get_all(
+		"Employee Uniform Issue Item",
+		filters={"parenttype": ISSUE_DOCTYPE, "parent": ["in", [i.name for i in issues]]},
+		fields=["parent", "item_name", "size", "qty"],
+		order_by="idx",
+	)
+	by_issue = {}
+	for row in items:
+		by_issue.setdefault(row.parent, []).append(row)
+	for issue in issues:
+		issue.items = by_issue.get(issue.name, [])
+	return issues
+
+
+@frappe.whitelist()
 def get_item_details(item_code, warehouse=None, _check_permission=True):
 	"""Item name, stock UOM and valuation rate for an item.
 

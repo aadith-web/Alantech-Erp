@@ -219,6 +219,38 @@ WORKFLOW_VARIABLES = {
 	"workflow_state": ("Current workflow state", "Pending Approval"),
 }
 
+# Quotation approval: the party, the amount and an AlanTech-branded HTML layout (brand blue #258db6).
+QUOTATION_WORKFLOW = "ALT Quotation Approval"
+QUOTATION_SUBJECT = "Approval needed: Quotation {{ name }} for {{ customer_name or party_name|e }}"
+QUOTATION_MESSAGE = """
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f8;padding:24px 0;font-family:Arial,Helvetica,sans-serif">
+<tr><td align="center">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;overflow:hidden;max-width:560px">
+<tr><td style="background:#258db6;padding:18px 24px;color:#ffffff;font-size:18px;font-weight:bold">AlanTech</td></tr>
+<tr><td style="padding:24px;color:#101828;font-size:15px;line-height:22px">
+<p style="margin:0 0 16px">A quotation is waiting for your approval.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;color:#101828">
+<tr><td style="padding:8px 0;color:#6b6b6b;width:40%">Party</td><td style="padding:8px 0;font-weight:bold">{{ customer_name or party_name|e }}</td></tr>
+<tr><td style="padding:8px 0;color:#6b6b6b">Amount</td><td style="padding:8px 0;font-weight:bold">{{ fmt_money(grand_total, currency=currency) }}</td></tr>
+<tr><td style="padding:8px 0;color:#6b6b6b">Quotation</td><td style="padding:8px 0">{{ name|e }}</td></tr>
+<tr><td style="padding:8px 0;color:#6b6b6b">Status</td><td style="padding:8px 0">{{ workflow_state|e }}</td></tr>
+</table>
+<p style="margin:20px 0 0;color:#6b6b6b;font-size:13px">Open the quotation in AlanTech ERP to review, then approve or reject.</p>
+</td></tr>
+<tr><td style="padding:14px 24px;background:#f4f6f8;color:#6b6b6b;font-size:12px">This is an automatic message from AlanTech ERP.</td></tr>
+</table>
+</td></tr>
+</table>
+"""
+QUOTATION_VARIABLES = {
+	"name": ("Quotation number", "SAL-QTN-2026-00004"),
+	"customer_name": ("Customer name (party)", "Diploma"),
+	"party_name": ("Party name, used when there is no customer name", "Diploma"),
+	"grand_total": ("Grand total", 900000000),
+	"currency": ("Currency", "INR"),
+	"workflow_state": ("Current workflow state", "Pending Managing Director Approval"),
+}
+
 
 def workflow_name_of(key):
 	"""The Workflow name of a workflow template key, else None."""
@@ -253,6 +285,13 @@ def meta_for(key):
 	if key in NOTIFICATIONS:
 		return NOTIFICATIONS[key]
 	workflow = workflow_name_of(key)
+	if workflow == QUOTATION_WORKFLOW and frappe.db.exists("Workflow", workflow):
+		return {
+			"label": f"Workflow email: {workflow}",
+			"subject": QUOTATION_SUBJECT,
+			"message": QUOTATION_MESSAGE,
+			"variables": QUOTATION_VARIABLES,
+		}
 	if workflow and is_alantech_workflow(workflow) and frappe.db.exists("Workflow", workflow):
 		return {
 			"label": f"Workflow email: {workflow}",
@@ -383,6 +422,16 @@ def ensure_templates():
 	for workflow in workflow_emails():
 		key = WORKFLOW_PREFIX + workflow
 		if frappe.db.exists("Notification Email Template", key):
+			# the Quotation wording replaces the generic default, but only while it is still that default
+			if workflow == QUOTATION_WORKFLOW and frappe.db.get_value(
+				"Notification Email Template", key, "message"
+			) == WORKFLOW_MESSAGE:
+				frappe.db.set_value(
+					"Notification Email Template",
+					key,
+					{"subject": QUOTATION_SUBJECT, "message": QUOTATION_MESSAGE},
+					update_modified=False,
+				)
 			sync_email_template(key)
 		else:
 			frappe.get_doc({
