@@ -1,5 +1,7 @@
-// Every form's linked-document cards (Frappe's Connections block: links, counts, open badges,
-// "+" buttons, reports) at the bottom of the right side panel, instead of above the fields.
+// Forms without a Connections tab: the linked-document cards (Frappe's Connections block: links,
+// counts, open badges, "+" buttons, reports) at the bottom of the right side panel, instead of above
+// the fields. A form that has a Connections tab keeps them there, and so keeps the tab
+// (alantech_branding's globalTabDesign.js draws it as the Employee form's).
 // Look: Employee Grade's Linked HR Workflows (employee_grade.js); styles: alantech_desk.css
 // (.at-side-conn), on top of alantech_branding's side panel design (.at-gtd).
 //
@@ -51,6 +53,10 @@
 
 	const esc = (value) => frappe.utils.escape_html(value == null ? "" : String(value));
 	const block = (frm) => frm.dashboard.links_area.wrapper[0];
+	// The tab the doctype gives to the block (Tab Break's Show Dashboard: Connections on most forms,
+	// Dashboard on Company and Expense Claim). Without one Frappe puts the block above the fields.
+	const hasOwnTab = (frm) =>
+		(frm.layout.tabs || []).some((tab) => tab.df.show_dashboard && tab.wrapper[0].contains(block(frm)));
 	const inPanel = (frm) => !!block(frm).closest(".at-side-conn");
 
 	// back to its place in the form (marked by an empty comment node)
@@ -136,7 +142,7 @@
 
 	function patch(frm) {
 		const dash = frm.dashboard;
-		if (!dash?.links_area || dash.__atConn) return;
+		if (!dash?.links_area || dash.__atConn || hasOwnTab(frm)) return;
 		dash.__atConn = true;
 
 		// Frappe empties the side panel and builds it again on every render (each save, each

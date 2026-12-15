@@ -72,7 +72,7 @@ app_include_css = [
 #   ess_attendance (ESS Attendance: no Add / Mark Attendance, Check In / Check Out button)
 #   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
 #   sidebar_accordion (sidebar: one menu group open at a time, active row opened and scrolled into view)
-#   connections_sidebar (every form: Connections cards at the bottom of the right side panel)
+#   connections_sidebar (forms without a Connections tab: its cards at the bottom of the right side panel)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]

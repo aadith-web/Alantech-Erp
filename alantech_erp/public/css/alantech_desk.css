@@ -1433,3 +1433,22 @@ html body .at-gtd.page-container .layout-side-section .form-sidebar .at-side-con
 html[data-theme="dark"] body .at-gtd.page-container .layout-side-section .form-sidebar .at-side-conn .at-side-conn__icon[data-tone] {
 	background: color-mix(in srgb, currentColor 16%, transparent);
 }
+
+/* Activities on Lead, Customer and Deal (sales_activity.js): in a card like the Connections ones */
+html body .form-dashboard .form-dashboard-section.alt-act-card {
+	margin: 20px 0 !important;
+	padding: 16px 20px !important;
+	border: 1px solid var(--border-color) !important;
+	border-radius: 16px;
+	background: var(--card-bg, #fff);
+	box-shadow: none;
+
+	& > .section-head {
+		margin: 0 !important;
+		padding: 0 !important;
+	}
+	& > .section-body {
+		margin: 12px 0 0 !important;
+		padding: 0 !important;
+	}
+}
