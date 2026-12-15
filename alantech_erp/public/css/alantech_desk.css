@@ -1266,3 +1266,170 @@ body:not(.alt-ess-portal) .alt-ess-only { display: none !important; }
 /* sidebar header with no menu rows left (sidebar_header_menu.js): no arrow, no pointer */
 .sidebar-header.alt-no-menu .drop-icon { display: none !important; }
 .sidebar-header.alt-no-menu { cursor: default; }
+
+/* Linked-document cards at the bottom of the form's side panel (connections_sidebar.js), as Employee
+   Grade's Linked HR Workflows. Frappe's markup: .form-links > .section-body > .transactions >
+   .form-documents > .row > .col-md-4 > .document-link. The --sb-* variables are alantech_branding's
+   (alantech_global_tab_design.css); the long selector beats its Shift Type card layout. */
+html body .at-gtd.page-container .layout-side-section .form-sidebar .at-side-conn {
+	padding: 4px var(--sb-pad, 16px) 20px !important;
+
+	/* no links for this document, or the form script hid the dashboard */
+	&:not(:has(.document-link)),
+	&:has(> .form-links:is(.hide-control, .at-side-conn-off)) {
+		display: none;
+	}
+
+	& .at-side-conn__title {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-bottom: 10px;
+		color: var(--sb-label, var(--text-muted));
+		font-size: 11.5px;
+		font-weight: 700;
+		letter-spacing: .04em;
+		text-transform: uppercase;
+	}
+	& .at-side-conn__title svg {
+		flex: none;
+		color: var(--green-600, #16a34a);
+	}
+
+	/* Frappe's wrappers: one plain column, no card, no grid gutters */
+	& :is(.form-links, .section-body, .transactions, .form-documents, .row, .col-md-4) {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		gap: 10px;
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	& .form-link-title {
+		margin: 4px 0 -2px;
+		padding: 0;
+		color: var(--sb-faint, var(--text-light));
+		font-size: 12px;
+		font-weight: 500;
+	}
+	& .form-link-title:not(:has(> span:not(:empty))) {
+		display: none;
+	}
+
+	& .document-link {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+		margin: 0;
+		padding: 10px 12px;
+		border: 1px solid var(--border-color);
+		border-radius: 10px;
+		background: var(--card-bg, #fff);
+		cursor: pointer;
+	}
+	& .document-link:hover {
+		border-color: var(--gray-300, #d1d5db);
+	}
+	& .document-link:has(a:focus-visible) {
+		outline: 2px solid var(--green-600, #16a34a);
+		outline-offset: 1px;
+	}
+
+	& .at-side-conn__icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 8px;
+		background: #eff6ff;
+		color: #2563eb;
+	}
+	& .at-side-conn__icon[data-tone="green"] {
+		background: #ecfdf5;
+		color: #059669;
+	}
+	& .at-side-conn__icon[data-tone="amber"] {
+		background: #fffbeb;
+		color: #d97706;
+	}
+
+	& :is(.document-link-badge, .report-link-badge) {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0;
+		min-width: 0;
+		height: auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		white-space: normal;
+	}
+	& :is(.document-link-badge, .report-link-badge) a {
+		max-width: 100%;
+		color: var(--text-color);
+		font-size: 12.5px;
+		font-weight: 600;
+		line-height: 1.4;
+		outline: none;
+		overflow-wrap: anywhere;
+		white-space: normal;
+		text-decoration: none;
+	}
+	/* the line under the name says it */
+	& .document-link-badge .count {
+		display: none;
+	}
+
+	& .at-side-conn__sub {
+		color: var(--text-muted);
+		font-size: 11.5px;
+	}
+	& .at-side-conn__sub:empty {
+		display: none;
+	}
+
+	& .open-notification {
+		flex: none;
+		margin: 0;
+	}
+
+	& .btn-new:not(.hidden) {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 26px;
+		height: 26px;
+		min-width: 0;
+		margin: 0;
+		padding: 0 !important;
+		border: 1px solid var(--border-color) !important;
+		border-radius: 8px;
+		background: var(--card-bg, #fff) !important;
+	}
+}
+
+/* the cards' extras belong to the panel: in the form (small screens) Frappe's own look */
+.form-dashboard :is(.at-side-conn__icon, .at-side-conn__sub) {
+	display: none;
+}
+
+html[data-theme="dark"] body .at-gtd.page-container .layout-side-section .form-sidebar .at-side-conn .at-side-conn__icon[data-tone] {
+	background: color-mix(in srgb, currentColor 16%, transparent);
+}

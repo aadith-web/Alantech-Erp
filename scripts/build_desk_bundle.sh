@@ -38,6 +38,7 @@ FILES=(
   ess_attendance.js
   sidebar_header_menu.js
   sidebar_accordion.js
+  connections_sidebar.js
 )
 OUT=alantech_desk_bundle.js
 {
