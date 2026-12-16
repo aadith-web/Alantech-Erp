@@ -5,12 +5,13 @@
 ClickUp: https://app.clickup.com/t/14yr2e586v5 (parent https://app.clickup.com/t/14yr2e586v0)
 
 Covered:
-- No assignment, a draft, a cancelled one, or only a future-dated one: "create", with the
-  employee, company, grade's Default Salary Structure and Default Base Pay, From Date today.
+- No assignment, or only cancelled ones: "create", with the employee, company, grade's Default
+  Salary Structure and Default Base Pay, From Date today.
+- Only a draft or a future-dated one (ClickUp 14yr2e59bna): "view" with it as `pending`, the latest.
 - A submitted assignment from today or earlier: "view" with it; of several, the latest From Date.
 - A user who may not create assignments gets no button for an employee without one; an employee
   sees "view" for their own assignment only, and is refused another employee.
-- Submit and cancel send the realtime event to the Employee's open form.
+- Save (new), submit, cancel and delete send the realtime event to the Employee's open form.
 
 Run:
     bench --site alantech.localhost run-tests --module alantech_erp.tests.test_salary_structure_button
@@ -94,12 +95,26 @@ class TestSalaryStructureButton(TestCase):
 			expected["base"] = grade.default_base_pay
 		self.assertEqual(state["new_assignment"], expected)
 
-	def test_draft_cancelled_or_future_is_not_active(self):
-		employee = self.employee("Not Active")
-		self.assignment(employee, get_first_day(getdate()), submit=False)  # draft
-		self.assignment(employee, add_days(getdate(), 10))  # future
+	def test_cancelled_only_is_create(self):
+		employee = self.employee("Cancelled")
 		cancelled = self.assignment(employee, add_months(getdate(), -3))
 		cancelled.cancel()
+		self.assertEqual(get_salary_structure_button(employee)["action"], "create")
+
+	def test_draft_or_future_is_view_pending(self):
+		"""ClickUp 14yr2e59bna: the button left Create once the popup made a draft / future one."""
+		employee = self.employee("Pending")
+		draft = self.assignment(employee, get_first_day(getdate()), submit=False)
+		state = get_salary_structure_button(employee)
+		self.assertEqual((state["action"], state["assignment"]), ("view", None))
+		self.assertEqual((state["pending"]["name"], state["pending"]["docstatus"]), (draft.name, 0))
+
+		future = self.assignment(employee, add_days(getdate(), 10))  # latest From Date wins
+		state = get_salary_structure_button(employee)
+		self.assertEqual((state["action"], state["pending"]["name"]), ("view", future.name))
+
+		frappe.delete_doc("Salary Structure Assignment", draft.name, ignore_permissions=True)
+		future.cancel()
 		self.assertEqual(get_salary_structure_button(employee)["action"], "create")
 
 	def test_view_latest_active_assignment(self):
@@ -140,10 +155,12 @@ class TestSalaryStructureButton(TestCase):
 	def test_submit_and_cancel_notify_open_form(self):
 		employee = self.employee("Notify")
 		with patch("frappe.publish_realtime") as publish:
-			doc = self.assignment(employee, add_months(getdate(), -1))
+			doc = self.assignment(employee, add_months(getdate(), -1))  # insert + submit
 			doc.cancel()
+			draft = self.assignment(employee, getdate(), submit=False)  # insert
+			frappe.delete_doc("Salary Structure Assignment", draft.name, ignore_permissions=True)
 		calls = [c for c in publish.call_args_list if c.args and c.args[0] == EVENT]
-		self.assertEqual(len(calls), 2)
+		self.assertEqual(len(calls), 5)
 		for call in calls:
 			self.assertEqual(call.args[1], {"employee": employee})
 			self.assertEqual((call.kwargs["doctype"], call.kwargs["docname"]), ("Employee", employee))

@@ -650,9 +650,12 @@ doc_events = {
         # HRMS's validate refuses an empty slab when the structure has a tax component.
         "before_validate": "alantech_erp.setup.income_tax_slab.set_income_tax_slab",
         "before_submit": "alantech_erp.setup.employee_payroll_fields.salary_structure_assignment_before_submit",
-        # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5)
+        # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5;
+        # drafts too, ClickUp 14yr2e59bna)
+        "after_insert": "alantech_erp.setup.salary_structure_button.notify_change",
         "on_submit": "alantech_erp.setup.salary_structure_button.notify_change",
         "on_cancel": "alantech_erp.setup.salary_structure_button.notify_change",
+        "on_trash": "alantech_erp.setup.salary_structure_button.notify_change",
     },
     "Payroll Entry": {
         "before_submit": "alantech_erp.setup.employee_payroll_fields.payroll_entry_before_submit",
@@ -1147,6 +1150,8 @@ extend_bootinfo = [
     # HR & Payroll / Sales & CRM sidebar items by designation, from the sidebar workbook
     # (ClickUp 14yr2e5942j; setup/sidebar_permissions.py)
     "alantech_erp.setup.sidebar_permissions.extend_bootinfo",
+    # HR & Payroll sidebars only for HR and employees (setup/hr_access.py)
+    "alantech_erp.setup.hr_access.extend_bootinfo",
     # Users module only for user managers (setup/user_management.py)
     "alantech_erp.setup.user_management.extend_bootinfo",
 ]
@@ -1157,6 +1162,10 @@ alantech_home_links = [
     "alantech_erp.hr_and_payroll.home.home_links",
     # no module card for a module the designation has no access to (ClickUp 14yr2e5942j)
     "alantech_erp.setup.sidebar_permissions.home_links",
+    # no business module card for a sidebar the user cannot open at all (setup/home_module_cards.py)
+    "alantech_erp.setup.home_module_cards.home_links",
+    # HR & Payroll home card only for HR and employees (setup/hr_access.py)
+    "alantech_erp.setup.hr_access.home_links",
     # User / Role Management links only for user managers (setup/user_management.py)
     "alantech_erp.setup.user_management.home_links",
 ]

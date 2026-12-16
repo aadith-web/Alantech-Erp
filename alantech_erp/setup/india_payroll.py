@@ -14,10 +14,17 @@ that already names India Payroll (also hidden by HR in Manage Dock) is left as i
 Once India Payroll ships its own `Dock` mount, Frappe mounts it on the Frappe HR rail itself and
 this entry merges with it (a dock entry is identified by its destination).
 
+EPF defaults (ClickUp 14yr2e596by): India Payroll's two Employee Provident Fund toggles on the
+Salary Structure Assignment (India Payroll tab), "EPF Applicable" and "Contribute on Actual PF
+Wage", start ticked on a new assignment (form, Create Salary Structure popup, API, import) instead
+of HR ticking them each time. Property Setters (default 1), India Payroll's fields stay its own.
+Existing assignments are left as they are; HR can still untick either.
+
 hooks.py: after_migrate.
 """
 
 import frappe
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 HOST_APP = "hrms"
 APP = "india_payroll"
@@ -25,8 +32,23 @@ MODULE = "India Payroll"
 ENTRY = {"link_type": "Sidebar", "link_to": MODULE, "icon": "badge-indian-rupee", "title": "India Payroll"}
 
 
+ASSIGNMENT = "Salary Structure Assignment"
+EPF_DEFAULT_ON = ("epf_applicable", "contribute_on_actual_pf_wage")
+
+
 def execute():
 	add_india_payroll_to_hr_rail()
+	set_epf_defaults()
+
+
+def set_epf_defaults():
+	"""New Salary Structure Assignments: both EPF toggles ticked (ClickUp 14yr2e596by)."""
+	meta = frappe.get_meta(ASSIGNMENT)
+	for fieldname in EPF_DEFAULT_ON:
+		if meta.has_field(fieldname):
+			make_property_setter(
+				ASSIGNMENT, fieldname, "default", "1", "Text", validate_fields_for_doctype=False
+			)
 
 
 def add_india_payroll_to_hr_rail():

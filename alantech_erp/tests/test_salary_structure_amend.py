@@ -100,6 +100,15 @@ class TestSalaryStructureAmend(TestCase):
 		self.assertNotIn("amended_from", result)
 		self.assertEqual(frappe.db.get_value("Salary Structure Assignment", self.current, "docstatus"), 1)
 
+	def test_edited_gross_amount(self):
+		"""ClickUp 14yr2e5964a: the Gross Amount edited in the Edit popup is the Base, both ways."""
+		amended = revise_salary_structure(self.emp, "D", mode="amend", gross_amount=61234)
+		self.assertEqual(frappe.db.get_value("Salary Structure Assignment", amended["name"], "base"), 61234)
+		new = revise_salary_structure(self.emp, "B", add_months(self.from_date, 1), gross_amount=71234)
+		self.assertEqual(frappe.db.get_value("Salary Structure Assignment", new["name"], "base"), 71234)
+		with self.assertRaises(SalaryStructurePopupError):
+			revise_salary_structure(self.emp, "B", add_months(self.from_date, 2), gross_amount=-5)
+
 	def test_only_hr_manager_and_known_modes(self):
 		with self.assertRaises(SalaryStructurePopupError):
 			revise_salary_structure(self.emp, "D", mode="rewrite")

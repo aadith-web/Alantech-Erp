@@ -6,7 +6,8 @@ setup/salary_structure_button.py (ClickUp 14yr2e586v5); the popup is in public/j
 - Grade: the employee's grade, read-only. An employee without a grade gets the one HR selects, saved
   to the Employee.
 - Sub Band: only the sub bands on the grade's Sub Bands table (enabled ones).
-- Gross Amount: read-only, from the grade + sub band row (employee_grade.get_gross_amount).
+- Gross Amount: filled from the grade + sub band row (employee_grade.get_gross_amount) and editable
+  (ClickUp 14yr2e5964a): the amount HR leaves there is the Base; blank or 0 -> the grade's.
 - Creates a Salary Structure Assignment: Base = Gross Amount, Salary Structure = the grade's
   Default Salary Structure (ClickUp 14yr2e586v4), Sub Band kept on the assignment
   (`alt_sub_band`, for the View popup). Submitted by default ("Submit" ticked), so it is the
@@ -165,7 +166,14 @@ def clean_employment_state(state):
 
 @frappe.whitelist()
 def create_salary_structure_assignment(
-	employee, grade, sub_band, from_date, submit=1, cost_centers=None, employment_state=None
+	employee,
+	grade,
+	sub_band,
+	from_date,
+	submit=1,
+	cost_centers=None,
+	employment_state=None,
+	gross_amount=None,
 ):
 	"""Create (and by default submit) the assignment; returns its name and docstatus."""
 	frappe.has_permission(DOCTYPE, "create", throw=True)
@@ -193,6 +201,11 @@ def create_salary_structure_assignment(
 	gross = next((flt(r.gross_amount) for r in details["sub_bands"] if r.sub_band == sub_band), None)
 	if gross is None:
 		fail(_("Sub Band {0} is not on Grade {1}.").format(frappe.bold(sub_band), frappe.bold(grade)))
+	# ClickUp 14yr2e5964a: Gross Amount edited in the popup (filled from the grade + sub band)
+	if flt(gross_amount) < 0:
+		fail(_("Gross Amount cannot be negative."))
+	if flt(gross_amount) > 0:
+		gross = flt(gross_amount)
 	if gross <= 0:
 		fail(_("Sub Band {0} of Grade {1} has no Gross Amount.").format(frappe.bold(sub_band), frappe.bold(grade)))
 	if not details["salary_structure"]:
