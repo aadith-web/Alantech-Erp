@@ -58,3 +58,7 @@ jspm_packages/
 
 # Redis dumps must never be served from public/
 *.rdb
+
+# Playwright UI test output
+ui_tests/test-results/
+ui_tests/playwright-report/

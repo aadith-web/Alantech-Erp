@@ -107,16 +107,23 @@ frappe.ui.form.on("Quotation", {
 		frappe.dom.unfreeze(); // the workflow froze the page; the dialog has to be usable
 		return new Promise((resolve, reject) => {
 			let done = false;
-			const dialog = frappe.prompt(
-				{
-					fieldname: "remarks",
-					fieldtype: "Small Text",
-					label: __("Reason for Rejection"),
-					description: __("The salesperson sees this and resubmits after the changes."),
-					reqd: 1,
-				},
-				({ remarks }) => {
+			// a Dialog, not frappe.prompt: prompt hides the dialog before its callback runs, so onhide would
+			// reject first and the workflow action would never start
+			const dialog = new frappe.ui.Dialog({
+				title: __("Reject Quotation {0}", [frm.doc.name]),
+				fields: [
+					{
+						fieldname: "remarks",
+						fieldtype: "Small Text",
+						label: __("Reason for Rejection"),
+						description: __("The salesperson sees this and resubmits after the changes."),
+						reqd: 1,
+					},
+				],
+				primary_action_label: __("Reject"),
+				primary_action({ remarks }) {
 					done = true;
+					dialog.hide();
 					frappe
 						.call({
 							method: "alantech_erp.sales.quotation.set_rejection_remarks",
@@ -128,12 +135,11 @@ frappe.ui.form.on("Quotation", {
 							resolve();
 						}, reject);
 				},
-				__("Reject Quotation {0}", [frm.doc.name]),
-				__("Reject")
-			);
+			});
 			dialog.onhide = () => {
 				if (!done) reject(); // cancelled: no workflow action
 			};
+			dialog.show();
 		});
 	},
 });

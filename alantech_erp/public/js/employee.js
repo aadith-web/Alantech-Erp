@@ -1292,10 +1292,10 @@ frappe.ui.form.on("Employee", {
 	},
 });
 
-// Salary: "Create Salary Structure" without an active Salary Structure Assignment, "View Salary
-// Structure" with one (ClickUp 14yr2e586v5, setup/salary_structure_button.py). Checked again on
-// every refresh, when the form is shown again, and when an assignment of this employee is
-// submitted or cancelled. Create and View open the popups below (ClickUp 14yr2e586v6 / v8).
+// Salary: "Create Salary Structure" without a Salary Structure Assignment, "View Salary Structure"
+// with one, a draft or future-dated one included (ClickUp 14yr2e586v5 / 14yr2e59bna,
+// setup/salary_structure_button.py). Checked again on every refresh, when the form is shown again,
+// and when an assignment of this employee is saved, submitted, cancelled or deleted. Create and View open the popups below (ClickUp 14yr2e586v6 / v8).
 const ALT_SALARY_BUTTONS = [__("Create Salary Structure"), __("View Salary Structure")];
 const ALT_SALARY_EVENT = "alt_salary_structure_assignment_changed";
 
@@ -1310,11 +1310,46 @@ function alt_salary_button(frm) {
 			if (token !== frm._alt_salary_token || !state) return; // a newer check is running
 			ALT_SALARY_BUTTONS.forEach((label) => frm.remove_custom_button(label));
 			if (state.action === "view") {
-				frm.add_custom_button(ALT_SALARY_BUTTONS[1], () => alt_view_salary_structure(frm));
+				frm.add_custom_button(ALT_SALARY_BUTTONS[1], () => alt_open_salary_structure(frm, state));
 			} else if (state.action === "create") {
 				frm.add_custom_button(ALT_SALARY_BUTTONS[0], () => alt_create_salary_structure(frm));
 			}
+			alt_salary_from_list(frm, state);
 		});
+}
+
+// Employee list row menu "Create Salary Structure" (employee_list.js, ClickUp 14yr2e5964a): opens
+// this form and runs the button here, so the payroll fields are checked before the popup.
+function alt_salary_from_list(frm, state) {
+	if (frappe.alt_salary_intent !== frm.doc.name) return;
+	delete frappe.alt_salary_intent;
+	if (state.action === "create") {
+		alt_create_salary_structure(frm);
+	} else if (state.action === "view") {
+		frappe.show_alert({
+			message: __("{0} already has an active salary structure.", [frappe.utils.escape_html(frm.doc.employee_name || frm.doc.name)]),
+			indicator: "blue",
+		});
+		alt_open_salary_structure(frm, state);
+	}
+}
+
+// View Salary Structure (ClickUp 14yr2e59bna): the active assignment in the View popup; with only a
+// draft or a future-dated one, that assignment's record (submit the draft there)
+function alt_open_salary_structure(frm, state) {
+	if (state.assignment) {
+		alt_view_salary_structure(frm);
+	} else if (state.pending) {
+		if (!state.pending.docstatus) {
+			frappe.show_alert({ message: __("The salary structure is still a draft. Submit it to make it active."), indicator: "orange" });
+		} else {
+			frappe.show_alert({
+				message: __("The salary structure starts on {0}.", [frappe.datetime.str_to_user(state.pending.from_date)]),
+				indicator: "blue",
+			});
+		}
+		frappe.set_route("Form", "Salary Structure Assignment", state.pending.name);
+	}
 }
 
 frappe.ui.form.on("Employee", {
@@ -1337,11 +1372,48 @@ frappe.ui.form.on("Employee", {
 // Default Salary Structure), submitted unless "Submit" is unticked.
 // Cost Centers table (ClickUp 14yr2e589er): the salary cost split across cost centers, total 100%,
 // copied to the assignment's Cost Centers (payroll_cost_centers), which payroll splits the cost by.
+// ClickUp 14yr2e5964a: the button first checks the payroll fields the assignment's submit needs
+// (setup/employee_payroll_fields.py, Payroll Bank Details first). Any missing: no popup, a message
+// listing them, and the form goes to the first one so HR can fill it at once.
 function alt_create_salary_structure(frm) {
 	if (frm.is_dirty()) {
 		frappe.msgprint(__("Save the employee first."));
 		return;
 	}
+	frappe
+		.xcall("alantech_erp.setup.employee_payroll_fields.get_missing_payroll_fieldnames", {
+			employee: frm.doc.name,
+		})
+		.then((missing) => {
+			if (missing && missing.length) alt_payroll_fields_missing(frm, missing);
+			else alt_open_create_salary_structure(frm);
+		});
+}
+
+function alt_payroll_fields_missing(frm, missing) {
+	const esc = (rows) => rows.map((r) => `<li>${frappe.utils.escape_html(r.label)}</li>`).join("");
+	const bank = missing.filter((r) => r.bank);
+	const other = missing.filter((r) => !r.bank);
+	let message = "";
+	if (bank.length) message += `<p>${__("Please fill Payroll Bank Details fields:")}</p><ul>${esc(bank)}</ul>`;
+	if (other.length) {
+		message += `<p>${
+			bank.length ? __("And these payroll fields:") : __("Please fill these payroll fields:")
+		}</p><ul>${esc(other)}</ul>`;
+	}
+	const first = missing[0].fieldname;
+	const go = () => frm.fields_dict[first] && frm.scroll_to_field(first);
+	const dialog = frappe.msgprint({
+		title: __("Fill Payroll Details First"),
+		message,
+		indicator: "orange",
+	});
+	go(); // the field's tab is open behind the message
+	// and has the cursor once it closes (custom_onhide: frappe's own onhide clears the dialog)
+	if (dialog) dialog.custom_onhide = () => setTimeout(go, 100);
+}
+
+function alt_open_create_salary_structure(frm) {
 	const method = "alantech_erp.setup.salary_structure_popup.";
 	let grade_details = { sub_bands: [] };
 
@@ -1370,7 +1442,15 @@ function alt_create_salary_structure(frm) {
 				}),
 				onchange: () => set_gross(),
 			},
-			{ fieldname: "gross_amount", fieldtype: "Currency", label: __("Gross Amount"), read_only: 1 },
+			// ClickUp 14yr2e5964a: filled from Grade + Sub Band, HR may change it (the Base)
+			{
+				fieldname: "gross_amount",
+				fieldtype: "Currency",
+				label: __("Gross Amount"),
+				reqd: 1,
+				non_negative: 1,
+				description: __("From the Grade and Sub Band; change it if needed."),
+			},
 			{ fieldtype: "Column Break" },
 			{
 				fieldname: "from_date",
@@ -1407,6 +1487,7 @@ function alt_create_salary_structure(frm) {
 					employee: frm.doc.name,
 					grade: values.grade,
 					sub_band: values.sub_band,
+					gross_amount: values.gross_amount,
 					from_date: values.from_date,
 					employment_state: values.employment_state,
 					submit: values.submit ? 1 : 0,
@@ -1692,12 +1773,19 @@ function alt_edit_salary_structure(frm, view) {
 				reqd: 1,
 				default: view.sub_band,
 				get_query: () => ({ filters: { name: ["in", sub_bands.map((r) => r.sub_band)] } }),
-				onchange: () => {
-					const row = sub_bands.find((r) => r.sub_band === dialog.get_value("sub_band"));
-					dialog.set_value("gross_amount", row ? row.gross_amount : null);
-				},
+				onchange: () => set_gross(),
 			},
-			{ fieldname: "gross_amount", fieldtype: "Currency", label: __("Gross Amount"), read_only: 1 },
+			// ClickUp 14yr2e5964a: editable; the current Base while the Sub Band stays, else the
+			// new sub band's gross from the grade
+			{
+				fieldname: "gross_amount",
+				fieldtype: "Currency",
+				label: __("Gross Amount"),
+				reqd: 1,
+				non_negative: 1,
+				default: view.base,
+				description: __("From the Grade and Sub Band; change it if needed."),
+			},
 			{
 				fieldname: "from_date",
 				fieldtype: "Date",
@@ -1734,6 +1822,7 @@ function alt_edit_salary_structure(frm, view) {
 					cost_centers,
 					employee: frm.doc.name,
 					sub_band: values.sub_band,
+					gross_amount: values.gross_amount,
 					from_date: values.edit_mode === "amend" ? null : values.from_date,
 					employment_state: values.employment_state,
 					submit: values.submit ? 1 : 0,
@@ -1754,6 +1843,14 @@ function alt_edit_salary_structure(frm, view) {
 				.finally(() => dialog.enable_primary_action());
 		},
 	});
+	function set_gross() {
+		if (!ready) return;
+		const sub_band = dialog.get_value("sub_band");
+		if (sub_band === view.sub_band && view.base) return dialog.set_value("gross_amount", view.base);
+		const row = sub_bands.find((r) => r.sub_band === sub_band);
+		dialog.set_value("gross_amount", row ? row.gross_amount : null);
+	}
+
 	// the note and the From Date follow the chosen way; correcting keeps the current From Date
 	function set_mode() {
 		const amend = dialog.get_value("edit_mode") === "amend";
@@ -1784,8 +1881,7 @@ function alt_edit_salary_structure(frm, view) {
 	if (frm.doc.grade) {
 		frappe.xcall(method + "popup.get_grade_details", { grade: frm.doc.grade }).then((details) => {
 			sub_bands = details.sub_bands;
-			const row = sub_bands.find((r) => r.sub_band === dialog.get_value("sub_band"));
-			dialog.set_value("gross_amount", row ? row.gross_amount : null);
+			set_gross();
 		});
 	}
 }

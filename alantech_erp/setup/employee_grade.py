@@ -13,7 +13,7 @@ Rules (Employee Grade.validate, so the form, Data Import and the API all obey th
   `get_level_defaults`); HR may change them after. A new Level typed on the form as L<n>
   (e.g. L11) is created with Band B<n> (`create_level`).
 - An Employee Category belongs to one grade only: no two grades have the same category (the
-  form's dropdown lists only the categories still free, `category_query`).
+  form's dropdown marks the used ones, `category_query`).
 - A new grade is named by its Grade Code, Level-Band (e.g. L11-B11; `before_insert`), so the
   form asks for no Name. A name given explicitly (Data Import ID, API __newname) is kept.
 - Default Base Pay is always shown (HRMS shows it only after a Default Salary Structure).
@@ -35,6 +35,30 @@ grade is added to the master too, so existing grades stay valid. Listed after Su
 Employee Level / Employee Band masters: seeded with L1-B1 to L10-B10 on a site without levels;
 a level or band already on a grade is added too. Listed after Employee Category.
 
+ClickUp 14yr2e597h6 (Employee Grade testing fixes):
+- Level and Band are mandatory: a grade (new or saved, form, Data Import or API) is refused without
+  them, "Select a Level: an Employee Grade needs a Level and its Band." (`validate_level_band`).
+- Duplicates are shown on the form as soon as they are picked, without Save (employee_grade.js): a
+  Level another grade already has (`get_level_defaults` returns `used_by`) and a Sub Band already in
+  another row. The server still refuses both on save.
+- List: Employee Category, Minimum Gross and Maximum Gross are list columns and list filters
+  (decision: the grade has no single gross amount, so its gross range). Each list row has a delete
+  icon with a confirmation (employee_grade_list.js), as each Sub Bands row does on the form
+  (grid_row_views.js / drawer_table_cards.js option `row_delete`).
+
+ClickUp 14yr2e59611 (Add employee grade - make the fields mandatory):
+- Employee Category and Minimum Gross are mandatory too (decision with the product owner; Maximum
+  Gross stays optional: blank is "no upper limit", e.g. L10): `validate_required_fields`.
+- Employee Category dropdown lists every enabled category; one already on another grade shows
+  "Used by grade L3-B3" and is refused at once on the form (`category_owner_of`), still on save by
+  `validate_unique_category` (one category per grade). Before, the used ones were hidden, so the
+  dropdown was empty once every category had a grade.
+- Default Salary Structure (HRMS field) is mandatory too (follow-up on the task): property setter
+  reqd (`require_salary_structure`, HRMS JSON untouched) and `validate_required_fields`; a new grade
+  on the form starts with the "Default Salary Structure" (setup/default_salary_structure.py).
+- Form (employee_grade.js): Close button, the Linked HR Workflows panel replaced by a small
+  Connections button, delete confirmation at once and back to the list without a page reload.
+
 Hooked in hooks.py: after_migrate `execute` (custom fields, Sub Band A to E on a site without sub
 bands, sidebar) and doc_events Employee Grade validate. `get_gross_amount` is for the Create Salary Structure popup.
 """
@@ -47,6 +71,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.utils import flt
 
 LEVEL, BAND, SUB_BANDS = "alt_level", "alt_band", "alt_sub_bands"
+STRUCTURE = "default_salary_structure"  # HRMS field
 CATEGORY, MIN_GROSS, MAX_GROSS = "alt_employee_category", "alt_min_gross", "alt_max_gross"
 DEFAULT_SUB_BANDS = ("A", "B", "C", "D", "E")
 # PDF "Employee Grade, Level & Salary Band" Ver1, section 2: Level -> (Band, Employee category,
@@ -91,6 +116,7 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Link",
 			"options": "Employee Level",
 			"label": "Level",
+			"reqd": 1,
 			"in_list_view": 1,
 			"in_standard_filter": 1,
 			"insert_after": "alt_band_section",
@@ -101,6 +127,9 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Link",
 			"options": "Employee Category",
 			"label": "Employee Category",
+			"reqd": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
 			"insert_after": LEVEL,
 			"description": "e.g. Junior Executive / Junior Engineer",
 		},
@@ -111,6 +140,7 @@ CUSTOM_FIELDS = {
 			"options": "Employee Band",
 			"fetch_from": f"{LEVEL}.band",
 			"label": "Band",
+			"reqd": 1,
 			"in_list_view": 1,
 			"in_standard_filter": 1,
 			"insert_after": "alt_band_column",
@@ -122,6 +152,9 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Currency",
 			"label": "Minimum Gross",
 			"non_negative": 1,
+			"reqd": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
 			"insert_after": BAND,
 			"description": "Monthly gross salary range of the grade.",
 		},
@@ -130,6 +163,8 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Currency",
 			"label": "Maximum Gross",
 			"non_negative": 1,
+			"in_list_view": 1,
+			"in_standard_filter": 1,
 			"insert_after": MIN_GROSS,
 			"description": "Leave blank for no upper limit (e.g. L10: 1,20,000 onwards).",
 		},
@@ -156,7 +191,15 @@ class DuplicateGradeLevelError(frappe.ValidationError):
 	pass
 
 
+class LevelBandRequiredError(frappe.ValidationError):
+	pass
+
+
 class DuplicateCategoryError(frappe.ValidationError):
+	pass
+
+
+class GradeFieldRequiredError(frappe.ValidationError):
 	pass
 
 
@@ -191,10 +234,61 @@ def validate(doc, method=None):
 	# Band follows the Level (its Employee Level record: L1 -> B1 ...); no Level, no Band. An
 	# unknown Level is refused by the Link itself.
 	doc.set(BAND, (frappe.db.get_value("Employee Level", level, "band") if level else None) or None)
+	validate_level_band(doc)
+	validate_required_fields(doc)
 	validate_unique_level_band(doc)
 	validate_unique_category(doc)
 	validate_sub_bands(doc)
 	validate_gross_range(doc)
+
+
+def validate_level_band(doc):
+	"""Level and Band are mandatory (ClickUp 14yr2e597h6). The Band comes from the Level."""
+	if not doc.get(LEVEL):
+		frappe.throw(
+			_("Select a Level: an Employee Grade needs a Level and its Band."),
+			LevelBandRequiredError,
+			title=_("Level and Band Required"),
+		)
+	if not doc.get(BAND):
+		frappe.throw(
+			_("Level {0} has no Band. Set its Band in Employee Level {0}, then save the grade.").format(
+				frappe.bold(doc.get(LEVEL))
+			),
+			LevelBandRequiredError,
+			title=_("Level and Band Required"),
+		)
+
+
+def validate_required_fields(doc):
+	"""Employee Category, Minimum Gross and Default Salary Structure are mandatory (ClickUp 14yr2e59611)."""
+	if not (doc.get(CATEGORY) or "").strip():
+		frappe.throw(
+			_("Select an Employee Category for the grade."),
+			GradeFieldRequiredError,
+			title=_("Employee Category Required"),
+		)
+	if flt(doc.get(MIN_GROSS)) <= 0:
+		frappe.throw(
+			_("Enter a Minimum Gross above zero (the lowest monthly gross of the grade)."),
+			GradeFieldRequiredError,
+			title=_("Minimum Gross Required"),
+		)
+	# ignore_mandatory: only the PDF grades loader on a site with no salary structure yet
+	# (patches/v16/employee_grades_from_pdf.py); the default structure patch sets it after
+	if not doc.get(STRUCTURE) and not doc.flags.ignore_mandatory:
+		frappe.throw(
+			_("Select a Default Salary Structure for the grade (used when a salary structure is created for its employees)."),
+			GradeFieldRequiredError,
+			title=_("Default Salary Structure Required"),
+		)
+
+
+def level_owner(level, grade=None):
+	"""The grade (other than `grade`) that already has `level`, or None."""
+	if not level:
+		return None
+	return frappe.db.get_value("Employee Grade", {LEVEL: level, "name": ["!=", grade or ""]}, "name")
 
 
 def validate_unique_level_band(doc):
@@ -238,27 +332,39 @@ def validate_unique_category(doc):
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def category_query(doctype, txt, searchfield, start, page_len, filters, **kwargs):
-	"""Employee Category dropdown on the grade: enabled categories that no other grade has.
-	filters: {"grade": the open grade's name (its own category stays listed)}."""
+	"""Employee Category dropdown on the grade: every enabled category, the free ones first; one
+	that another grade has is described "Used by grade L3-B3" (picking it is refused, one category
+	per grade). filters: {"grade": the open grade's name (its own category counts as free)}.
+	Before ClickUp 14yr2e59611 the used ones were hidden, so the list was empty once every
+	category had a grade."""
 	grade = (filters or {}).get("grade") or ""
-	used = frappe.get_all(
-		"Employee Grade",
-		filters={CATEGORY: ["is", "set"], "name": ["!=", grade]},
-		pluck=CATEGORY,
+	owners = dict(
+		frappe.get_all(
+			"Employee Grade",
+			filters={CATEGORY: ["is", "set"], "name": ["!=", grade]},
+			fields=[CATEGORY, "name"],
+			as_list=True,
+		)
 	)
-	conditions = {"enabled": 1}
-	if used:
-		conditions["name"] = ["not in", used]
-	return frappe.get_list(
+	names = frappe.get_list(
 		"Employee Category",
-		filters=conditions,
+		filters={"enabled": 1},
 		or_filters={"name": ["like", f"%{txt}%"]} if txt else None,
-		fields=["name"],
+		pluck="name",
 		order_by="name asc",
-		limit_start=start,
-		limit_page_length=page_len,
-		as_list=True,
+		limit_page_length=0,
 	)
+	rows = [(name, _("Used by grade {0}").format(owners[name]) if name in owners else "") for name in names]
+	rows.sort(key=lambda row: bool(row[1]))  # free first, each part in name order
+	# a short master: all of them, not Frappe's 10 a page (the dropdown has no "more")
+	return rows
+
+
+@frappe.whitelist()
+def category_owner_of(category, grade=None):
+	"""The grade (other than `grade`) that already has `category`, for the form's inline check."""
+	frappe.has_permission("Employee Grade", "read", throw=True)
+	return category_owner(category, grade)
 
 
 def validate_sub_bands(doc):
@@ -320,7 +426,8 @@ def validate_gross_range(doc):
 
 @frappe.whitelist()
 def get_level_defaults(level, grade=None):
-	"""The Band of `level` (Employee Level), and for a PDF level its Employee Category, Minimum
+	"""The Band of `level` (Employee Level); `used_by` when another grade already has the level
+	(nothing else then). For a PDF level also its Employee Category, Minimum
 	and Maximum Gross and Sub Bands A to E with their Gross Amount, for the form. A category or
 	sub band the master no longer has enabled, or a category another grade already has (`grade`:
 	the open grade), is left out."""
@@ -328,6 +435,9 @@ def get_level_defaults(level, grade=None):
 	if not level or not frappe.db.exists("Employee Level", level):
 		return None
 	band = frappe.db.get_value("Employee Level", level, "band")
+	used_by = level_owner(level, grade)
+	if used_by:  # the form shows this at once and clears the Level (ClickUp 14yr2e597h6)
+		return {BAND: band, "used_by": used_by}
 	if level not in PDF_LEVELS:  # a level HR added: no PDF figures
 		return {BAND: band}
 	_pdf_band, category, low, high = PDF_LEVELS[level]
@@ -417,6 +527,15 @@ def execute():
 			frappe.get_doc({"doctype": "Sub Band", "sub_band": sub_band}).insert(ignore_permissions=True)
 	add_sub_band_to_sidebar()
 	show_base_pay()
+	require_salary_structure()
+
+
+def require_salary_structure():
+	"""Default Salary Structure mandatory on Employee Grade (ClickUp 14yr2e59611), as a property
+	setter: the HRMS field stays as it is."""
+	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+
+	make_property_setter("Employee Grade", STRUCTURE, "reqd", 1, "Check", validate_fields_for_doctype=False)
 
 
 def show_base_pay():

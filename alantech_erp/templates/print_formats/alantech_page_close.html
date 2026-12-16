@@ -1,0 +1,21 @@
+{# ---------- AlanTech page layout: CLOSE ----------
+   Pairs with alantech_page_open.html. Closes the page block and the wrapper
+   table, then emits the fixed browser-print header/footer and the PDF footer. #}
+
+  {% if footer and not no_letterhead %}<div class="pg-foot hidden-pdf">{{ footer }}</div>{% endif %}</div>
+</div>
+
+</td></tr></tbody>
+<tfoot class="hidden-pdf"><tr><td><div class="al-bottom-space"></div></td></tr></tfoot>
+</table>
+
+{% if letter_head and not no_letterhead %}
+<div class="at-print-header hidden-pdf"><div class="lh">{{ letter_head }}</div></div>
+{% endif %}
+
+{% if footer and not no_letterhead %}
+<div class="at-print-footer hidden-pdf">{{ footer }}</div>
+<div class="al-pdf-source">
+  <footer id="footer-html" class="visible-pdf"><div class="ft-box"><div class="ft-in">{{ footer }}</div></div></footer>
+</div>
+{% endif %}

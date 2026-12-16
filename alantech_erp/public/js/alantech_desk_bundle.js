@@ -395,169 +395,169 @@ function alt_digits_only(control) {
 // Only ONE popup is ever open: checks are debounced into a single run and a popup of the same
 // kind is never opened twice.
 (() => {
-  if (window.__alt_checkin_reminder) return; // script loaded twice: bind only once
-  window.__alt_checkin_reminder = true;
+	if (window.__alt_checkin_reminder) return; // script loaded twice: bind only once
+	window.__alt_checkin_reminder = true;
 
-  const API = "alantech_erp.api.checkin_reminder.";
-  const TITLE = "Check-in Reminder";
-  const REMIND_MS = 5 * 60 * 1000; // how long "Later" hides a popup (until a refresh)
+	const API = "alantech_erp.api.checkin_reminder.";
+	const TITLE = "Check-in Reminder";
+	const REMIND_MS = 5 * 60 * 1000; // how long "Later" hides a popup (until a refresh)
 
-  let active_dialog = null;
-  let active_kind = null;
-  let running = false;
-  let timer = null;
-  let realtime_bound = false;
-  const hidden_until = {}; // per kind: set by Later, cleared by a refresh (page reload)
+	let active_dialog = null;
+	let active_kind = null;
+	let running = false;
+	let timer = null;
+	let realtime_bound = false;
+	const hidden_until = {}; // per kind: set by Later, cleared by a refresh (page reload)
 
-  function dialog_open() {
-    return !!(active_dialog && active_dialog.display);
-  }
+	function dialog_open() {
+		return !!(active_dialog && active_dialog.display);
+	}
 
-  // Whatever opened it (this script, a stale cached copy, a realtime event), keep only the newest
-  // "Check-in Reminder" dialog open.
-  function dedupe() {
-    const same = (frappe.ui.open_dialogs || []).filter(
-      (d) => d.display && d.$wrapper && d.$wrapper.find(".modal-title").first().text().trim() === __(TITLE)
-    );
-    same.slice(0, -1).forEach((d) => {
-      d.onhide = null;
-      d.hide();
-    });
-  }
+	// Whatever opened it (this script, a stale cached copy, a realtime event), keep only the newest
+	// "Check-in Reminder" dialog open.
+	function dedupe() {
+		const same = (frappe.ui.open_dialogs || []).filter(
+			(d) => d.display && d.$wrapper && d.$wrapper.find(".modal-title").first().text().trim() === __(TITLE)
+		);
+		same.slice(0, -1).forEach((d) => {
+			d.onhide = null;
+			d.hide();
+		});
+	}
 
-  function show_dialog({ kind, message, label, action, later = true }) {
-    console.debug("[checkin-reminder] show", kind, new Error().stack.split("\n").slice(2, 5).join(" | "));
-    if (dialog_open() && active_kind === kind) return; // never two popups of the same kind
+	function show_dialog({ kind, message, label, action, later = true }) {
+		console.debug("[checkin-reminder] show", kind, new Error().stack.split("\n").slice(2, 5).join(" | "));
+		if (dialog_open() && active_kind === kind) return; // never two popups of the same kind
 
-    if (dialog_open()) {
-      active_dialog.onhide = null; // replaced by another kind: not a dismissal
-      active_dialog.hide();
-    }
+		if (dialog_open()) {
+			active_dialog.onhide = null; // replaced by another kind: not a dismissal
+			active_dialog.hide();
+		}
 
-    const dlg = new frappe.ui.Dialog({
-      title: __(TITLE),
-      primary_action_label: label,
-      primary_action: () => action(dlg),
-      ...(later && {
-        secondary_action_label: __("Later"),
-        secondary_action: () => dlg.hide(),
-      }),
-    });
-    dlg.$body.html(`<p>${frappe.utils.escape_html(message)}</p>`);
-    dlg.onhide = () => (hidden_until[kind] = Date.now() + REMIND_MS); // Later, X or Esc
-    dlg.show();
-    active_dialog = dlg;
-    active_kind = kind;
-  }
+		const dlg = new frappe.ui.Dialog({
+			title: __(TITLE),
+			primary_action_label: label,
+			primary_action: () => action(dlg),
+			...(later && {
+				secondary_action_label: __("Later"),
+				secondary_action: () => dlg.hide(),
+			}),
+		});
+		dlg.$body.html(`<p>${frappe.utils.escape_html(message)}</p>`);
+		dlg.onhide = () => (hidden_until[kind] = Date.now() + REMIND_MS); // Later, X or Esc
+		dlg.show();
+		active_dialog = dlg;
+		active_kind = kind;
+	}
 
-  function punch(employee, log_type, done_message, dlg) {
-    dlg.disable_primary_action();
-    frappe.call({
-      method: "frappe.client.insert",
-      args: {
-        doc: {
-          doctype: "Employee Checkin",
-          employee,
-          log_type,
-          time: frappe.datetime.now_datetime(),
-        },
-      },
-      callback() {
-        dlg.hide();
-        frappe.show_alert({ message: done_message, indicator: "green" });
-      },
-      error: () => dlg.enable_primary_action(),
-    });
-  }
+	function punch(employee, log_type, done_message, dlg) {
+		dlg.disable_primary_action();
+		frappe.call({
+			method: "frappe.client.insert",
+			args: {
+				doc: {
+					doctype: "Employee Checkin",
+					employee,
+					log_type,
+					time: frappe.datetime.now_datetime(),
+				},
+			},
+			callback() {
+				dlg.hide();
+				frappe.show_alert({ message: done_message, indicator: "green" });
+			},
+			error: () => dlg.enable_primary_action(),
+		});
+	}
 
-  function correction_dialog(kind, date) {
-    show_dialog({
-      kind,
-      message: __(
-        "Your check-out for {0} is missing. Please request correction of the previous day's check-out before checking in.",
-        [date]
-      ),
-      label: __("OK"),
-      action: (dlg) => dlg.hide(),
-      later: false,
-    });
-  }
+	function correction_dialog(kind, date) {
+		show_dialog({
+			kind,
+			message: __(
+				"Your check-out for {0} is missing. Please request correction of the previous day's check-out before checking in.",
+				[date]
+			),
+			label: __("OK"),
+			action: (dlg) => dlg.hide(),
+			later: false,
+		});
+	}
 
-  function show_checkin(d) {
-    if (d.missing_checkout) return correction_dialog("checkin", d.missing_checkout);
-    show_dialog({
-      kind: "checkin",
-      message: __("Hi {0}, you haven't marked your check-in for today ({1}).", [d.employee_name, d.date]),
-      label: __("Check In"),
-      action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
-    });
-  }
+	function show_checkin(d) {
+		if (d.missing_checkout) return correction_dialog("checkin", d.missing_checkout);
+		show_dialog({
+			kind: "checkin",
+			message: __("Hi {0}, you haven't marked your check-in for today ({1}).", [d.employee_name, d.date]),
+			label: __("Check In"),
+			action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
+		});
+	}
 
-  function show_reentry(d) {
-    hidden_until.reentry = 0; // pushed by the server: show it now
-    show_dialog({
-      kind: "reentry",
-      message: __(
-        "Hi {0}, you checked out before your shift ends at {1}. Do you want to check in again?",
-        [d.employee_name, d.shift_end]
-      ),
-      label: __("Check In"),
-      action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
-    });
-  }
+	function show_reentry(d) {
+		hidden_until.reentry = 0; // pushed by the server: show it now
+		show_dialog({
+			kind: "reentry",
+			message: __(
+				"Hi {0}, you checked out before your shift ends at {1}. Do you want to check in again?",
+				[d.employee_name, d.shift_end]
+			),
+			label: __("Check In"),
+			action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
+		});
+	}
 
-  function show_checkout(d) {
-    if (d.missing_checkout) return correction_dialog("checkout", d.missing_checkout);
-    show_dialog({
-      kind: "checkout",
-      message: __("Hi {0}, your shift ended at {1} and you haven't checked out. Do you want to check out now?", [
-        d.employee_name,
-        d.shift_end,
-      ]),
-      label: __("Check Out"),
-      action: (dlg) => punch(d.employee, "OUT", __("Checked out"), dlg),
-    });
-  }
+	function show_checkout(d) {
+		if (d.missing_checkout) return correction_dialog("checkout", d.missing_checkout);
+		show_dialog({
+			kind: "checkout",
+			message: __("Hi {0}, your shift ended at {1} and you haven't checked out. Do you want to check out now?", [
+				d.employee_name,
+				d.shift_end,
+			]),
+			label: __("Check Out"),
+			action: (dlg) => punch(d.employee, "OUT", __("Checked out"), dlg),
+		});
+	}
 
-  const SHOW = { checkin: show_checkin, reentry: show_reentry, checkout: show_checkout };
+	const SHOW = { checkin: show_checkin, reentry: show_reentry, checkout: show_checkout };
 
-  async function run_checks() {
-    if (running || !frappe.session || frappe.session.user === "Guest") return;
-    if (dialog_open()) return;
-    running = true;
-    try {
-      const d = (await frappe.call({ method: API + "get_reminder" })).message || {};
-      if (!d.show_popup || !SHOW[d.kind]) return;
-      if (Date.now() < (hidden_until[d.kind] || 0)) return; // dismissed with Later
-      SHOW[d.kind](d);
-    } finally {
-      running = false;
-    }
-  }
+	async function run_checks() {
+		if (running || !frappe.session || frappe.session.user === "Guest") return;
+		if (dialog_open()) return;
+		running = true;
+		try {
+			const d = (await frappe.call({ method: API + "get_reminder" })).message || {};
+			if (!d.show_popup || !SHOW[d.kind]) return;
+			if (Date.now() < (hidden_until[d.kind] || 0)) return; // dismissed with Later
+			SHOW[d.kind](d);
+		} finally {
+			running = false;
+		}
+	}
 
-  // app_ready, route changes and the timer all land here: one check per burst, never two
-  function schedule(delay = 600) {
-    clearTimeout(timer);
-    timer = setTimeout(run_checks, delay);
-  }
+	// app_ready, route changes and the timer all land here: one check per burst, never two
+	function schedule(delay = 600) {
+		clearTimeout(timer);
+		timer = setTimeout(run_checks, delay);
+	}
 
-  function bind_realtime() {
-    // the socket does not exist when this file loads: bind once the desk is ready
-    if (realtime_bound || !frappe.realtime.socket) return;
-    frappe.realtime.on("checkin_reentry_prompt", show_reentry);
-    realtime_bound = true;
-  }
+	function bind_realtime() {
+		// the socket does not exist when this file loads: bind once the desk is ready
+		if (realtime_bound || !frappe.realtime.socket) return;
+		frappe.realtime.on("checkin_reentry_prompt", show_reentry);
+		realtime_bound = true;
+	}
 
-  $(document).on("shown.bs.modal", dedupe);
-  $(document).on("app_ready", () => {
-    bind_realtime();
-    schedule(800);
-    setInterval(() => schedule(0), REMIND_MS);
-  });
-  frappe.router.on("change", () => {
-    bind_realtime();
-    schedule(600);
-  });
+	$(document).on("shown.bs.modal", dedupe);
+	$(document).on("app_ready", () => {
+		bind_realtime();
+		schedule(800);
+		setInterval(() => schedule(0), REMIND_MS);
+	});
+	frappe.router.on("change", () => {
+		bind_realtime();
+		schedule(600);
+	});
 })();
 ;/* ---- notification_read.js ---- */
 // Bell notifications are marked read when viewed (ClickUp 14yr2e57yr3).
@@ -606,7 +606,7 @@ function alt_digits_only(control) {
 				show_as_read(r.names);
 				set_count(r.unread);
 			})
-			.catch(() => {}); // never in the user's way; the next page load shows the server count
+			.catch(() => { }); // never in the user's way; the next page load shows the server count
 	}
 
 	// 1. click on a notification in the bell (Frappe also follows the link to the document)
@@ -1760,10 +1760,10 @@ frappe.provide("alantech.activity");
 // Its styles are added here (not in a .css file): without position: fixed the popup lands at
 // the bottom of the page, out of sight.
 (function alt_actions_popup_style() {
-  if (document.getElementById("alt-actions-popup-style")) return;
-  const style = document.createElement("style");
-  style.id = "alt-actions-popup-style";
-  style.textContent = `
+	if (document.getElementById("alt-actions-popup-style")) return;
+	const style = document.createElement("style");
+	style.id = "alt-actions-popup-style";
+	style.textContent = `
 .alt-actions-popup {
   position: fixed; z-index: 1060; margin: 0; padding: 4px; list-style: none; min-width: 180px;
   background: var(--fg-color, #fff); border: 1px solid var(--border-color, #e2e2e2);
@@ -1779,38 +1779,38 @@ frappe.provide("alantech.activity");
 html body .es-menu .es-menu__item.alt-row-delete.alt-row-delete,
 html body .alt-actions-popup .alt-actions-item.alt-row-delete { color: var(--ink-red-6, #cc2929) !important; }
 `;
-  document.head.appendChild(style);
+	document.head.appendChild(style);
 })();
 
 window.alt_actions_popup = function ($btn, items) {
-  const same = $btn.data("alt-open");
-  $(".alt-actions-popup").remove();
-  $(".alt-emp-dots").data("alt-open", false);
-  if (same) return;
+	const same = $btn.data("alt-open");
+	$(".alt-actions-popup").remove();
+	$(".alt-emp-dots").data("alt-open", false);
+	if (same) return;
 
-  const $p = $('<ul class="alt-actions-popup"></ul>');
-  items.forEach((i) => {
-    $("<li>")
-      .append(
-        $('<a class="alt-actions-item"></a>').addClass(i.css_class || "").text(i.label).on("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          $p.remove();
-          $btn.data("alt-open", false);
-          i.action();
-        })
-      )
-      .appendTo($p);
-  });
-  $("body").append($p);
+	const $p = $('<ul class="alt-actions-popup"></ul>');
+	items.forEach((i) => {
+		$("<li>")
+			.append(
+				$('<a class="alt-actions-item"></a>').addClass(i.css_class || "").text(i.label).on("click", (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					$p.remove();
+					$btn.data("alt-open", false);
+					i.action();
+				})
+			)
+			.appendTo($p);
+	});
+	$("body").append($p);
 
-  const r = $btn[0].getBoundingClientRect();
-  const w = $p.outerWidth(), h = $p.outerHeight();
-  let top = r.bottom + 4;
-  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
-  const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
-  $p.css({ top, left });
-  $btn.data("alt-open", true);
+	const r = $btn[0].getBoundingClientRect();
+	const w = $p.outerWidth(), h = $p.outerHeight();
+	let top = r.bottom + 4;
+	if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+	const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+	$p.css({ top, left });
+	$btn.data("alt-open", true);
 };
 
 // Row "⋮" menu in the same design as the page "..." menu: Frappe v16's frappe.ui.Dropdown, an
@@ -1820,35 +1820,35 @@ window.alt_actions_popup = function ($btn, items) {
 // section under that heading, items without one form an unlabeled section.
 // On a Frappe without frappe.ui.Dropdown it falls back to alt_actions_popup above.
 window.alt_row_menu = function (btn, get_items) {
-  const $btn = $(btn);
-  if (frappe.ui && frappe.ui.Dropdown) {
-    new frappe.ui.Dropdown({
-      trigger: $btn,
-      align: "end",
-      empty_text: __("No actions"),
-      options: () => {
-        const sections = [];
-        (get_items() || []).forEach((i) => {
-          const group = i.group || "";
-          let s = sections[sections.length - 1];
-          if (!s || s.group !== group) {
-            s = { group, hide_label: !group, options: [] };
-            sections.push(s);
-          }
-          s.options.push({ label: i.label, icon: i.icon, theme: i.theme, css_class: i.css_class, onclick: () => i.action() });
-        });
-        return sections;
-      },
-    });
-    // a click on the row opens its form: keep the trigger's click out of it
-    $btn.on("click", (e) => e.stopPropagation());
-    return;
-  }
-  $btn.on("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    window.alt_actions_popup($btn, get_items());
-  });
+	const $btn = $(btn);
+	if (frappe.ui && frappe.ui.Dropdown) {
+		new frappe.ui.Dropdown({
+			trigger: $btn,
+			align: "end",
+			empty_text: __("No actions"),
+			options: () => {
+				const sections = [];
+				(get_items() || []).forEach((i) => {
+					const group = i.group || "";
+					let s = sections[sections.length - 1];
+					if (!s || s.group !== group) {
+						s = { group, hide_label: !group, options: [] };
+						sections.push(s);
+					}
+					s.options.push({ label: i.label, icon: i.icon, theme: i.theme, css_class: i.css_class, onclick: () => i.action() });
+				});
+				return sections;
+			},
+		});
+		// a click on the row opens its form: keep the trigger's click out of it
+		$btn.on("click", (e) => e.stopPropagation());
+		return;
+	}
+	$btn.on("click", (e) => {
+		e.preventDefault();
+		e.stopPropagation();
+		window.alt_actions_popup($btn, get_items());
+	});
 };
 
 // "Delete" item of a row's menu, for that row only (also used by employee_list.js). Returns [] when
@@ -1856,105 +1856,154 @@ window.alt_row_menu = function (btn, get_items) {
 // get_actions_menu_items). Confirming runs Frappe's own bulk delete with this one name, so permission and
 // link checks and error messages are the same. Rows ticked for a bulk action stay ticked.
 window.alt_row_delete_items = function (lv, docname) {
-  const doctype = lv.doctype;
-  const name = String(docname);
-  if (!frappe.model.can_delete(doctype)) return [];
-  if (frappe.model.has_workflow(doctype) && !lv.list_view_settings?.allow_edit) return [];
+	const doctype = lv.doctype;
+	const name = String(docname);
+	if (!frappe.model.can_delete(doctype)) return [];
+	if (frappe.model.has_workflow(doctype) && !lv.list_view_settings?.allow_edit) return [];
 
-  const after_delete = () => {
-    lv.checked_docnames?.delete(docname);
-    lv.checked_docnames?.delete(name);
-    lv.last_args = null; // refresh() skips a request repeated within 3 seconds: always reload here
-    lv.refresh().then(() => lv.on_row_checked());
-  };
-  return [{
-    label: __("Delete"),
-    theme: "red",
-    css_class: "alt-row-delete",
-    action: () =>
-      // same dialog as the bulk Delete: red dot, Cancel and a red Delete button
-      frappe.warn(
-        __("Confirm"),
-        __("Are you sure you want to delete this record?"),
-        () => new frappe.ui.BulkOperations({ doctype }).delete([name], after_delete),
-        __("Delete")
-      ),
-  }];
+	const after_delete = () => {
+		lv.checked_docnames?.delete(docname);
+		lv.checked_docnames?.delete(name);
+		lv.last_args = null; // refresh() skips a request repeated within 3 seconds: always reload here
+		lv.refresh().then(() => lv.on_row_checked());
+	};
+	return [{
+		label: __("Delete"),
+		theme: "red",
+		css_class: "alt-row-delete",
+		action: () =>
+			// same dialog as the bulk Delete: red dot, Cancel and a red Delete button
+			frappe.warn(
+				__("Confirm"),
+				__("Are you sure you want to delete this record?"),
+				() => new frappe.ui.BulkOperations({ doctype }).delete([name], after_delete),
+				__("Delete")
+			),
+	}];
 };
 
 $(document).on("click.alt_popup keydown.alt_popup scroll.alt_popup", (e) => {
-  if (e.type === "keydown" && e.key !== "Escape") return;
-  $(".alt-actions-popup").remove();
-  $(".alt-emp-dots").data("alt-open", false);
+	if (e.type === "keydown" && e.key !== "Escape") return;
+	$(".alt-actions-popup").remove();
+	$(".alt-emp-dots").data("alt-open", false);
 });
 $(window).on("resize.alt_popup", () => $(".alt-actions-popup").remove());
 $(document).on("app_ready", () => {
-  const EXCLUDE = ["Employee"];
-  const proto = frappe.views.ListView.prototype;
-  const orig_render = proto.render;
+	const EXCLUDE = ["Employee"];
+	const proto = frappe.views.ListView.prototype;
+	const orig_render = proto.render;
 
-  proto.render = function () {
-    const r = orig_render.apply(this, arguments);
-    try {
-      alt_add_view_details(this);
-    } catch (e) {
-      console.error("Actions column:", e);
-    }
-    return r;
-  };
+	proto.render = function () {
+		const r = orig_render.apply(this, arguments);
+		try {
+			alt_add_view_details(this);
+		} catch (e) {
+			console.error("Actions column:", e);
+		}
+		return r;
+	};
 
-  // Per-doctype changes to a row's menu: window.alt_list_row_hooks[doctype](items, { lv, name, row })
-  // returns the items to show (e.g. ess_appraisal.js: Submit Self Appraisal in the ESS portal).
-  function alt_row_items(lv, name, items) {
-    const hook = (window.alt_list_row_hooks || {})[lv.doctype];
-    if (!hook) return items;
-    const row = (lv.data || []).find((d) => d.name === name) || {};
-    return hook(items, { lv, name, row }) || items;
-  }
+	// Per-doctype changes to a row's menu: window.alt_list_row_hooks[doctype](items, { lv, name, row })
+	// returns the items to show (e.g. ess_appraisal.js: Submit Self Appraisal in the ESS portal).
+	function alt_row_items(lv, name, items) {
+		const hook = (window.alt_list_row_hooks || {})[lv.doctype];
+		if (!hook) return items;
+		const row = (lv.data || []).find((d) => d.name === name) || {};
+		return hook(items, { lv, name, row }) || items;
+	}
 
-  function alt_add_view_details(lv) {
-    if (lv.view !== "List" || EXCLUDE.includes(lv.doctype)) return;
+	function alt_add_view_details(lv) {
+		if (lv.view !== "List" || EXCLUDE.includes(lv.doctype)) return;
 
-    const $head = lv.$result.find(".list-row-head .level-left").first();
-    if ($head.length && !$head.find(".alt-emp-actions-head").length) {
-      $head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
-    }
+		const $head = lv.$result.find(".list-row-head .level-left").first();
+		if ($head.length && !$head.find(".alt-emp-actions-head").length) {
+			$head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
+		}
 
-    lv.$result.find(".list-row").not(".list-row-head").each(function () {
-      const $row = $(this);
-      if ($row.find(".alt-emp-actions").length) return;
-      const name = $row.find(".list-row-checkbox").data("name");
-      if (!name) return;
+		lv.$result.find(".list-row").not(".list-row-head").each(function () {
+			const $row = $(this);
+			if ($row.find(".alt-emp-actions").length) return;
+			const name = $row.find(".list-row-checkbox").data("name");
+			if (!name) return;
 
-      const $cell = $(`
+			const $cell = $(`
 				<div class="list-row-col alt-emp-actions">
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots" aria-label="${__("Actions")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
 				</div>`);
 
-      window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
-          { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
-          ...(frappe.model.can_write(lv.doctype)
-            ? [{
-              label: __("Edit"),
-              action: () => {
-                if (frappe.get_meta(lv.doctype)?.allow_rename) {
-                  frappe.model.rename_doc(lv.doctype, name, () => lv.refresh());
-                } else {
-                  frappe.set_route("Form", lv.doctype, name);
-                }
-              },
-            }]
-            : []),
-          ...window.alt_row_delete_items(lv, name),
-      ]));
+			window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
+				{ label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
+				...(frappe.model.can_write(lv.doctype)
+					? [{
+						label: __("Edit"),
+						action: () => {
+							if (frappe.get_meta(lv.doctype)?.allow_rename) {
+								frappe.model.rename_doc(lv.doctype, name, () => lv.refresh());
+							} else {
+								frappe.set_route("Form", lv.doctype, name);
+							}
+						},
+					}]
+					: []),
+				...window.alt_row_delete_items(lv, name),
+			]));
 
-      $cell.on("click", (e) => e.stopPropagation());
-      $row.find(".level-left").first().append($cell);
-    });
-  }
+			$cell.on("click", (e) => e.stopPropagation());
+			$row.find(".level-left").first().append($cell);
+		});
+	}
 
-  $(document).on("click.alt_list_menu", () => $(".alt-emp-menu.show").removeClass("show"));
+	$(document).on("click.alt_list_menu", () => $(".alt-emp-menu.show").removeClass("show"));
 });
+;/* ---- workflow_approved_message.js ---- */
+// Workflow: after an approval (an action whose name starts with "Approve") the form shows an
+// "Approved successfully" confirmation, for every doctype. Frappe's own handler, frappe.ui.form.States
+// .handle_workflow_action, does the same steps but shows nothing on success; this copy keeps those steps
+// and adds the confirmation once the workflow action has been applied.
+(() => {
+	const APPROVE = /^approve/i;
+	const REJECT = /^reject/i;
+
+	function install() {
+		const States = frappe.ui && frappe.ui.form && frappe.ui.form.States;
+		if (!States || States.prototype.__alt_approved_msg) return;
+		States.prototype.__alt_approved_msg = true;
+
+		States.prototype.handle_workflow_action = function (transition) {
+			const frm = this.frm;
+			const action = transition.action;
+			frappe.dom.freeze();
+			frm.selected_workflow_action = action;
+			frm.script_manager
+				.trigger("before_workflow_action")
+				.then(() =>
+					frappe.xcall("frappe.model.workflow.apply_workflow", {
+						doc: frm.doc,
+						action,
+					}),
+				)
+				.then((doc) => {
+					frappe.model.sync(doc);
+					frm.refresh();
+					frm.selected_workflow_action = null;
+					frm.script_manager.trigger("after_workflow_action");
+					if (APPROVE.test(action)) {
+						frappe.show_alert({ message: __("Approved successfully"), indicator: "green" }, 5);
+					} else if (REJECT.test(action)) {
+						frappe.show_alert({ message: __("Rejected successfully"), indicator: "red" }, 5);
+					}
+				})
+				.finally(() => {
+					frappe.dom.unfreeze();
+				});
+		};
+	}
+
+	// the form classes load with the desk, so try now and again once the app is ready
+	install();
+	$(document).on("app_ready", install);
+})();
+
 ;/* ---- default_list_sort.js ---- */
 // Default list sort: every List View opens newest first (Created On, descending).
 //
@@ -1964,44 +2013,44 @@ $(document).on("app_ready", () => {
 // View opens with no sort_version, the saved sort is replaced by creation desc and stamped with
 // sort_version. After that the user's own column-header choice is kept.
 (function alt_default_list_sort() {
-  const SORT_VERSION = 2;
-  const DEFAULT_SORT_BY = "creation";
-  const DEFAULT_SORT_ORDER = "desc";
+	const SORT_VERSION = 2;
+	const DEFAULT_SORT_BY = "creation";
+	const DEFAULT_SORT_ORDER = "desc";
 
-  function install() {
-    const ListView = frappe.views && frappe.views.ListView;
-    if (!ListView || ListView.prototype.__alt_default_sort) return;
-    ListView.prototype.__alt_default_sort = true;
+	function install() {
+		const ListView = frappe.views && frappe.views.ListView;
+		if (!ListView || ListView.prototype.__alt_default_sort) return;
+		ListView.prototype.__alt_default_sort = true;
 
-    const original_setup_defaults = ListView.prototype.setup_defaults;
-    ListView.prototype.setup_defaults = function () {
-      try {
-        const view = this.view_name || "List";
-        this.user_settings = this.user_settings || {};
-        const saved = this.user_settings[view] || {};
+		const original_setup_defaults = ListView.prototype.setup_defaults;
+		ListView.prototype.setup_defaults = function () {
+			try {
+				const view = this.view_name || "List";
+				this.user_settings = this.user_settings || {};
+				const saved = this.user_settings[view] || {};
 
-        // Every list opens newest first: a sort saved from a column header is not reused on refresh
-        const wanted = saved.sort_by !== DEFAULT_SORT_BY || saved.sort_order !== DEFAULT_SORT_ORDER;
-        if (saved.sort_version !== SORT_VERSION || wanted) {
-          const patch = { sort_version: SORT_VERSION, sort_by: DEFAULT_SORT_BY, sort_order: DEFAULT_SORT_ORDER };
-          // Update in memory first so setup_defaults below uses the default sort.
-          this.user_settings[view] = Object.assign({}, saved, patch);
-          if (frappe.model && frappe.model.user_settings) {
-            frappe.model.user_settings.save(this.doctype, view, patch);
-          }
-        }
-      } catch (e) {
-        // Never block a list from opening because of this default.
-        console.warn("default list sort:", e);
-      }
-      return original_setup_defaults.apply(this, arguments);
-    };
-  }
+				// Every list opens newest first: a sort saved from a column header is not reused on refresh
+				const wanted = saved.sort_by !== DEFAULT_SORT_BY || saved.sort_order !== DEFAULT_SORT_ORDER;
+				if (saved.sort_version !== SORT_VERSION || wanted) {
+					const patch = { sort_version: SORT_VERSION, sort_by: DEFAULT_SORT_BY, sort_order: DEFAULT_SORT_ORDER };
+					// Update in memory first so setup_defaults below uses the default sort.
+					this.user_settings[view] = Object.assign({}, saved, patch);
+					if (frappe.model && frappe.model.user_settings) {
+						frappe.model.user_settings.save(this.doctype, view, patch);
+					}
+				}
+			} catch (e) {
+				// Never block a list from opening because of this default.
+				console.warn("default list sort:", e);
+			}
+			return original_setup_defaults.apply(this, arguments);
+		};
+	}
 
-  // The desk bundle loads before the List View class is defined in some builds, so try now and
-  // again once the app is ready.
-  install();
-  $(document).on("app_ready", install);
+	// The desk bundle loads before the List View class is defined in some builds, so try now and
+	// again once the app is ready.
+	install();
+	$(document).on("app_ready", install);
 })();
 
 ;/* ---- employee_hub_fallback.js ---- */
@@ -2101,8 +2150,8 @@ $(document).on("app_ready", () => {
 		"beforeunload",
 		(event) => {
 			try {
-				Object.defineProperty(event, "preventDefault", { value: () => {}, configurable: true });
-				Object.defineProperty(event, "returnValue", { get: () => "", set: () => {}, configurable: true });
+				Object.defineProperty(event, "preventDefault", { value: () => { }, configurable: true });
+				Object.defineProperty(event, "returnValue", { get: () => "", set: () => { }, configurable: true });
 			} catch (e) {
 				// leave the event as it is
 			}
@@ -2573,6 +2622,11 @@ alantech.approval.pick_next = function (frm, action) {
 //             Employee, moved here from above the table), Clear all
 //   empty     a "No assets added yet" box saying how to add rows
 //   card      # · title (a "... Name" field, e.g. Asset Name) · ID chip (the row's main Link, e.g. the
+//             Asset) · delete (after a confirmation when the child DocType has grid_row_views.js'
+//             row_delete option); a muted line of the read-only details (Location, Warranty...); then the
+//             fields in 3 columns: read-only numbers as badges, editable fields as real Frappe controls
+//             (numbers with − / +), long text full width. depends_on is followed (doc = row,
+//             parent = the form), so Damage Details appears once Condition is Damaged.
 //             Asset) · edit · delete. Compact by default: only the fields ticked In List View on the
 //             child DocType (Customize Form), the read-only details (Location, Warranty...) on a muted
 //             line, the rest in 3 columns: read-only values as badges, editable fields as real Frappe
@@ -2818,7 +2872,11 @@ alantech.approval.pick_next = function (frm, action) {
 			<div class="alt-tc__grid"></div>`;
 		el.querySelector(".alt-tc__del").addEventListener("click", () => {
 			const grid_row = grid.grid_rows_by_docname?.[row.name];
-			if (grid_row) grid_row.remove();
+			if (!grid_row) return;
+			// grid_row_views.js option row_delete: ask first (ClickUp 14yr2e597h6)
+			if (frappe.ui.form.alt_row_views?.[grid.df.options]?.row_delete) {
+				frappe.confirm(__("Are you sure you want to delete this row?"), () => grid_row.remove());
+			} else grid_row.remove();
 		});
 		const card = { el, controls: {}, heads: {}, open: false };
 		el.querySelector(".alt-tc__edit").addEventListener("click", () => {
@@ -3143,6 +3201,9 @@ alantech.approval.pick_next = function (frm, action) {
 //     badge_colors: { Good: "green", Damaged: "red" },
 //     sections: { damage_section: { icon: "shield", edit_hint: __("...") } },
 //     totals: [{ label, value(rows, frm) -> number, fieldtype: "Currency", tone: "red" }],
+//     row_delete: true,                           // trash icon on each row (editable table), deletes
+//                                                 // that row after "Are you sure you want to delete
+//                                                 // this row?" (also the drawer cards' delete)
 //   };
 // Styles: public/css/alantech_desk.css ("Grid row views").
 (() => {
@@ -3173,6 +3234,7 @@ alantech.approval.pick_next = function (frm, action) {
 		unchecked: '<rect width="18" height="18" x="3" y="3" rx="2"/>',
 		plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
 		check: '<path d="M20 6 9 17l-5-5"/>',
+		trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
 	};
 	const icon = (name, size = 16) =>
 		`<svg class="alt-rv-ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ""}</svg>`;
@@ -3292,9 +3354,8 @@ alantech.approval.pick_next = function (frm, action) {
 					const chip_html = chips
 						.map((f) => {
 							const on = cint(row.doc[f.fieldname]);
-							return `<span class="alt-rv-chip${on ? " is-on" : ""}">${icon(on ? "checked" : "unchecked", 14)}${
-								on ? __("Yes") : __("No")
-							} — ${esc(__(f.label))}</span>`;
+							return `<span class="alt-rv-chip${on ? " is-on" : ""}">${icon(on ? "checked" : "unchecked", 14)}${on ? __("Yes") : __("No")
+								} — ${esc(__(f.label))}</span>`;
 						})
 						.join("");
 					head = `<div class="alt-rv-sec-head">
@@ -3623,6 +3684,16 @@ alantech.approval.pick_next = function (frm, action) {
 		true
 	);
 
+	// option row_delete: delete one row after a confirmation
+	function confirm_delete_row(row) {
+		const grid = row && row.grid;
+		if (!grid || !grid.is_editable() || grid.cannot_delete_rows || grid.df.cannot_delete_rows) return;
+		frappe.confirm(__("Are you sure you want to delete this row?"), () => {
+			const live = grid.grid_rows_by_docname && grid.grid_rows_by_docname[row.doc.name];
+			(live || row).remove();
+		});
+	}
+
 	/* --------------------------------------------------------------------------- core hooks */
 
 	function patch_row(proto) {
@@ -3656,6 +3727,15 @@ alantech.approval.pick_next = function (frm, action) {
 							open_view(this);
 							return false;
 						});
+					if (conf(this.grid).row_delete) {
+						$(`<a class="alt-rv-trash" title="${__("Delete Row")}">${icon("trash", 15)}</a>`)
+							.appendTo($btn)
+							.on("click", (e) => {
+								e.stopPropagation();
+								confirm_delete_row(this);
+								return false;
+							});
+					}
 				}
 			} catch (e) {
 				console.error("Grid row actions", e);
@@ -3718,6 +3798,7 @@ alantech.approval.pick_next = function (frm, action) {
 	}
 
 	frappe.ui.form.alt_open_row_view = open_view;
+	frappe.ui.form.alt_confirm_delete_row = confirm_delete_row;
 })();
 
 ;/* ---- name_field_edit.js ---- */
@@ -4286,7 +4367,7 @@ frappe.provide("alantech");
 			df.__altEssShown = true;
 			df.get_status = () =>
 				df.hidden ||
-				frappe.perm.get_field_display_status(df, frm.doc, frm.perm) === "None"
+					frappe.perm.get_field_display_status(df, frm.doc, frm.perm) === "None"
 					? "None"
 					: "Read";
 		});

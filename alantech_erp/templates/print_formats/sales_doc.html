@@ -1,0 +1,415 @@
+{# ---------- header / footer ----------
+   Same method as the Appointment Letter (Letter of Employment):
+   - Preview (screen): .pg-head and .pg-foot are drawn on every page block.
+   - PDF (wkhtmltopdf): #header-html and #footer-html are taken out of their
+     .al-pdf-source wrapper and repeated on every page.
+   - Browser Print: .at-print-header and .at-print-footer are fixed to every printed page.
+   Keep .lh height (38 mm), .al-top-space (42 mm) and the PDF top margin (40 mm) in step.
+   Keep .ft-box height (28 mm) = PDF bottom margin; .al-bottom-space (30 mm) >= footer height.
+#}
+
+{# Frappe reads the wkhtmltopdf page margins from the .print-format rule below.
+   Top/bottom are set there so body text never runs under the 38 mm header or the
+   footer; the rule is re-zeroed for layout further down, exactly as in the letter. #}
+<meta name="pdfkit-margin-left" content="0mm">
+<meta name="pdfkit-margin-right" content="0mm">
+
+{% if letter_head and not no_letterhead %}<div class="al-pdf-source"><header id="header-html" class="visible-pdf"><div class="lh">{{ letter_head }}</div></header></div>{% endif %}
+
+{%- set so = doc.doctype == "Sales Order" -%}
+{%- macro m(v) -%}{{ frappe.utils.fmt_money(v or 0, currency=doc.currency) }}{%- endmacro -%}
+{%- macro d(v) -%}{{ frappe.utils.formatdate(v, "dd MMM yyyy") if v else "-" }}{%- endmacro -%}
+{%- set co = frappe.get_doc("Company", doc.company) -%}
+{%- set team = doc.get("sales_team") or [] -%}
+{%- set seller = team[0].sales_person if team else frappe.get_fullname(doc.owner) -%}
+{%- set ref = doc.items[0].get("prevdoc_docname") if so and doc.items else "" -%}
+{%- set total = doc.rounded_total or doc.grand_total -%}
+{%- set gstin = doc.get("company_gstin") or "32ABDCA6479L1ZC" -%}
+{%- set reg = (co.registration_details or "MSME/Udyam No UDYAM-KL-02-0151312\nIEC No ABDCA6479L")|replace("\n", " | ")
+-%}
+
+{% macro page_header() %}{% if letter_head and not no_letterhead %}<div class="pg-head hidden-pdf"><div class="lh">{{ letter_head }}</div></div>{% endif %}{% endmacro %}
+{% macro page_footer() %}{% if footer and not no_letterhead %}<div class="pg-foot hidden-pdf">{{ footer }}</div>{% endif %}{% endmacro %}
+
+<style>
+  .al {
+    font-family: Carlito, Calibri, Arial, sans-serif;
+    font-size: 12px;
+    color: #1d2733;
+    line-height: 1.4
+  }
+
+  .al table {
+    width: 100%;
+    border-collapse: collapse
+  }
+
+  .al td,
+  .al th {
+    vertical-align: top;
+    padding: 5px 8px;
+    text-align: left
+  }
+
+  .al .r {
+    text-align: right
+  }
+
+  .al h1 {
+    font-size: 26px;
+    margin: 0;
+    color: #16324f;
+    text-align: right
+  }
+
+  .al h3 {
+    font-size: 13px;
+    color: #16324f;
+    border-bottom: 2px solid #3f8f5b;
+    margin: 14px 0 6px;
+    padding-bottom: 2px
+  }
+
+  .al .band td {
+    background: #16324f;
+    color: #fff;
+    padding: 9px 12px
+  }
+
+  .al .band b {
+    display: block;
+    font-size: 15px
+  }
+
+  .al .items th {
+    border-bottom: 2px solid #16324f;
+    color: #16324f
+  }
+
+  .al .items td {
+    border-bottom: 1px solid #d9dee4
+  }
+
+  .al p,
+  .al li {
+    font-size: 12px
+  }
+
+  .al tr {
+    page-break-inside: avoid
+  }
+
+  .al .grand td {
+    border-top: 2px solid #16324f;
+    font-size: 15px;
+    font-weight: bold
+  }
+
+  /* Side padding lives on the page block (NOT on .al), so the header/footer
+     can span the full page with left:0 / right:0 and no negative offsets. */
+  .al .pg { position: relative; padding-top: 0; padding-left: 15mm; padding-right: 15mm; box-sizing: border-box; }
+  .al .pg > * { position: relative; }
+
+  /* Letterhead box: same height in preview, browser print and PDF */
+  .lh { position: relative; width: 100%; height: 38mm; overflow: hidden; }
+
+  /* Stop the desk preview / browser print from stretching the logo.
+     Not applied to the PDF header, so PDF follows the same rules as the footer. */
+  html body .print-format .al .pg .pg-head .lh img,
+  html body .print-format .at-print-header .lh img { width: auto !important; min-width: 0 !important; max-width: none !important; }
+
+  .al-wrap, .al-wrap > tbody, .al-wrap > tbody > tr, .al-wrap > tbody > tr > td { display:block; width:100%; }
+
+  .al-wrap > thead > tr > td, .al-wrap > tbody > tr > td, .al-wrap > tfoot > tr > td { border:0 !important; padding:0 !important; }
+
+  /* Hidden by default; .pg-head is the on-screen header of each page */
+  .at-print-header, .at-print-footer, .al-pdf-source, .pg-foot { display:none; }
+
+  /* Preview (screen) */
+  @media screen {
+    .al .pg { min-height: 250mm; padding-top: 42mm; padding-bottom: 30mm; }
+    .al .pg-head { display:block; position:absolute; left:0; right:0; top:0; height:38mm; overflow:hidden; }
+    /* footer sizes itself and sits flush at the page bottom */
+    .al .pg-foot { display:block; position:absolute; left:0; right:0; bottom:0; height:auto; overflow:visible; line-height:0; }
+    .al .pg-foot img { display:block; width:100%; max-height:none; }
+  }
+
+  /* Frappe reads the wkhtmltopdf page margins from this exact rule
+     (selector .print-format, one property per line, value ending in "mm;").
+     Do not merge these onto one line and do not reformat them.
+     Top = 40 mm for the 38 mm header, bottom = 28 mm for the footer bar. */
+  .print-format {
+    margin-top: 40mm;
+    margin-right: 0mm;
+    margin-bottom: 28mm;
+    margin-left: 0mm;
+  }
+
+  /* The margins above are consumed as page-margin options and must not also
+     apply as layout spacing, in the body or inside the PDF header/footer docs.
+     Frappe's .print-format wrapper is applied inside both.
+     This also covers the desk preview, which then uses preview_page.css padding.
+     NOTE: the selector is div.print-format, not .print-format, because Frappe
+     collects page margins from any rule whose selector is exactly ".print-format"
+     (a bare .print-format here would re-zero the 40mm/28mm above). */
+  html, body,
+  .print-format-gutter, div.print-format {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  /* PDF header: same 38mm box as preview/print, no inherited spacing, no shifts */
+  #header-html, #header-html .lh { margin:0 !important; padding:0 !important; width:100% !important; }
+  #header-html .lh { height:38mm; overflow:hidden; position:relative; line-height:0; }
+  #header-html .lh > * { margin-top:0 !important; margin-bottom:0 !important; }
+  #header-html .lh img { max-width:100%; }
+
+  /* PDF footer: table-cell anchors content to the bottom of the 28mm box (wkhtmltopdf-safe) */
+  #footer-html, #footer-html .ft-box { margin:0 !important; padding:0 !important; }
+  #footer-html .ft-box { display:table; width:100%; height:28mm; table-layout:fixed; overflow:hidden; }
+  #footer-html .ft-in  { display:table-cell; vertical-align:bottom; width:100%; line-height:0; }
+  #footer-html .ft-in img, #footer-html .ft-in p, #footer-html .ft-in div { display:block; margin:0 !important; padding:0 !important; }
+  #footer-html .ft-in img { width:100%; }
+
+  /* padding/border must never add to the 100% width of the header/footer boxes */
+  #header-html, #header-html .lh,
+  #footer-html, #footer-html .ft-box { box-sizing: border-box; }
+</style>
+
+<!-- browser Print only: Frappe removes hidden-pdf elements from the PDF -->
+<style class="hidden-pdf">
+  @media print {
+    @page { size:A4; margin:0; }
+    html, body, .print-format { margin:0 !important; padding:0 !important; max-width:none !important; }
+
+    /* keep the blue/green strips and logo colours when printing from the browser */
+    html, body, .at-print-header, .at-print-footer,
+    .at-print-header *, .at-print-footer * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .al-wrap { display:table; width:100%; border-collapse:collapse; }
+    .al-wrap > thead { display:table-header-group; }
+    .al-wrap > tfoot { display:table-footer-group; }
+    .al-wrap > tbody { display:table-row-group; }
+    .al-wrap > tbody > tr { display:table-row; }
+    .al-wrap > tbody > tr > td { display:table-cell; }
+    .al-top-space { height:42mm; }
+    .al-bottom-space { height:30mm; }   /* must be >= real footer height */
+    .at-print-header { display:block; position:fixed; left:0; right:0; top:0; height:38mm; overflow:hidden; }
+    .at-print-footer { display:block; position:fixed; left:0; right:0; bottom:0; height:auto; overflow:visible; line-height:0; }
+    .at-print-footer img { display:block; width:100% !important; max-height:none; }
+
+    /* screen-only header/footers must not double up with the fixed print header/footer */
+    .pg-head, .pg-foot { display:none !important; }
+
+    /* let the wrapper row split across pages */
+    .print-format .al-wrap > tbody > tr,
+    .print-format .al-wrap > tbody > tr > td { page-break-inside:auto !important; }
+  }
+</style>
+
+<table class="al-wrap">
+<thead class="hidden-pdf"><tr><td><div class="al-top-space"></div></td></tr></thead>
+<tbody><tr><td>
+
+<div class="al" style="padding:0;">
+  <div class="pg">{{ page_header() }}
+
+    {% if letter_head %}
+    <h1 style="text-align:center">{{ "Sales Order" if so else "Quotation" }}</h1>
+    <div style="text-align:center">GSTIN {{ gstin }} | {{ reg }}</div>
+    {% else %}
+    <table>
+      <tr>
+        <td style="padding-left:0">
+          {% if co.company_logo %}<img src="{{ co.company_logo }}" style="height:54px"><br>{% endif %}
+          <b style="font-size:15px">{{ doc.company }}</b><br>
+          {{ doc.get("company_address_display") or "" }}
+          GSTIN {{ gstin }}<br>{{ reg }}<br>
+          {{ [co.phone_no, co.email, co.website]|select|join(" | ") }}
+        </td>
+        <td style="width:35%;padding-right:0">
+          <h1>{{ "Sales Order" if so else "Quotation" }}</h1>
+        </td>
+      </tr>
+    </table>
+    {% endif %}
+
+    <table class="band" style="margin-top:8px">
+      <tr>
+        <td>{{ "Sales Order#" if so else "Quotation No" }}<b>{{ doc.name }}</b></td>
+        <td>{{ "Order date" if so else "Quote date" }}<b>{{ d(doc.transaction_date) }}</b></td>
+        <td>{{ "Delivery date" if so else "Valid till" }}<b>{{ d(doc.delivery_date if so else doc.valid_till) }}</b>
+        </td>
+        <td class="r">Amount ({{ doc.currency }})<b>{{ m(total) }}</b></td>
+      </tr>
+    </table>
+
+    <table style="margin-top:6px">
+      <tr>
+        <td style="width:34%;padding-left:0">
+          <h3>Bill to</h3><b>{{ doc.customer_name or doc.party_name }}</b><br>
+          {{ doc.address_display or "-<br>" }}
+          GSTIN {{ doc.get("billing_address_gstin") or "-" }}<br>
+          Contact person: {{ doc.contact_display or "-" }}
+        </td>
+        {% if so %}<td style="width:32%">
+          <h3>Ship to</h3><b>{{ doc.customer_name }}</b><br>{{ doc.shipping_address or doc.address_display or "-" }}
+        </td>{% endif %}
+        <td style="padding-right:0">
+          <h3>Details</h3>
+          <table>
+            {% set rows = [("Sales person", seller)] + ([
+            ("Terms", doc.payment_terms_template), ("Ref#", ref), ("Place of supply", doc.get("place_of_supply")),
+            ("Currency", doc.currency), ("Amount due", m(total - (doc.advance_paid or 0)))] if so else [("Stage",
+            doc.status)]) %}
+            {% for label, value in rows %}<tr>
+              <td style="padding:2px 0">{{ label }}</td>
+              <td class="r" style="padding:2px 0"><b>{{ value or "-" }}</b></td>
+            </tr>{% endfor %}
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <table class="items" style="margin-top:12px">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Item and description</th>{% if so %}<th>HSN/SAC</th>{% endif %}<th class="r">Qty</th>
+          <th class="r">{{ "Rate" if so else "List price" }}</th>
+          <th class="r">Discount</th>{% if not so %}<th class="r">Tax</th>{% endif %}<th class="r">Amount</th>
+        </tr>
+      </thead>
+      <tbody>{% for i in doc.items %}<tr>
+          <td>{{ i.idx }}</td>
+          <td><b>{{ i.item_name }}</b>{% set desc = (i.description or "")|striptags %}{% if desc and desc != i.item_name
+            %}<br>{{ desc }}{% endif %}</td>
+          {% if so %}<td>{{ i.get("gst_hsn_code") or "-" }}</td>{% endif %}
+          <td class="r">{{ i.qty }} {{ i.uom or "" }}</td>
+          <td class="r">{{ m(i.price_list_rate or i.rate) }}</td>
+          <td class="r">{% if so %}{{ "%.2f"|format(i.discount_percentage or 0) }}%{% else %}{{ m((i.discount_amount or
+            0) * i.qty) }}{% endif %}</td>
+          {% if not so %}<td class="r">{{ m((i.get("igst_amount") or 0) + (i.get("cgst_amount") or 0) +
+            (i.get("sgst_amount") or 0)) }}</td>{% endif %}
+          <td class="r">{{ m(i.amount) }}</td>
+        </tr>{% endfor %}</tbody>
+    </table>
+
+    <table style="margin-top:4px">
+      <tr>
+        <td style="width:55%"></td>
+        <td style="padding:0">
+          <table>
+            <tr>
+              <td>Sub total</td>
+              <td class="r">{{ m(doc.total) }}</td>
+            </tr>
+            <tr>
+              <td>Discount</td>
+              <td class="r">{{ m(doc.discount_amount) }}</td>
+            </tr>
+            {% for t in doc.taxes %}<tr>
+              <td>{{ t.description }}</td>
+              <td class="r">{{ m(t.tax_amount_after_discount_amount) }}</td>
+            </tr>
+            {% else %}<tr>
+              <td>Tax</td>
+              <td class="r">{{ m(0) }}</td>
+            </tr>{% endfor %}
+            <tr>
+              <td>Rounding</td>
+              <td class="r">{{ m(doc.rounding_adjustment) }}</td>
+            </tr>
+            <tr class="grand">
+              <td>Grand total</td>
+              <td class="r">{{ m(total) }}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <h3>Terms and conditions</h3>
+    {% if doc.terms %}{{ doc.terms }}
+    {% elif so %}
+    <p>Delivery Terms: Ex-works, India (Kochi)<br>
+      Documents: Tax Invoice, Delivery Note (Additional certificates/documents is extra chargeable)<br>
+      Mode of Transport: On client scope</p>
+    <p><b>Notes</b><br>The quoted special pricing is available only for the single order purchase of all the
+      items.<br>Looking forward for your business.</p>
+    {% else %}
+    <p><b>Delivery Terms:</b> Ex-works, Cochin<br>
+      <b>Delivery Period:</b> 5-6 Weeks<br>
+      <b>Payment Terms:</b> 100% advance along with order
+    </p>
+    <p><b>Warranty:</b> Alantech warrants to deliver the products and services in accordance with the Agreement. A
+      product is defective only if it is not delivered in accordance with the Agreement due to faulty material, design
+      or manufacturing on the part of Alantech or a third party acting on Alantech’s behalf.<br>
+      12/18 months standard Warranty Terms- 12 months from date of commissioning OR 18 months from date of dispatch -
+      whichever is earlier - Against manufacturing defects only, Warranty not applicable on consumables, wear and tear
+      parts and electrical &amp; electronic parts.</p>
+    <p><b>Notes</b></p>
+    <ul>
+      <li>Prices quoted do not include any tax and customs duty charges.</li>
+      <li>All amounts payable by the customer are exclusive of amounts in respect of VAT (i.e. value added tax, sales
+        tax or other excise duties or indirect taxes) chargeable from time to time.</li>
+      <li>Prices quoted are only for the equipment as listed and described.</li>
+      <li>Part Number, product description and lead-time are subject to change.</li>
+      <li>Any testing/commissioning /supervision charges are excluded unless listed in the above offer.</li>
+      <li>Cancellation charges may apply if the customer decide to cancel the order after 7 days from the order
+        confirmation / purchase order</li>
+      <li>Goods are expected to be collected within 2 weeks from the notification of readiness. Storage charges may
+        apply for late collection of goods 2 weeks from the notification date</li>
+    </ul>
+    {% endif %}
+
+    {% if not so %}
+    {% set bank = frappe.db.get_value("Bank Account", {"company": doc.company, "is_company_account": 1, "is_default":
+    1},
+    ["account_name", "bank_account_no", "bank", "branch_code", "account_type"], as_dict=True) %}
+    <table style="page-break-inside:avoid;width:100%"><tr><td style="padding:0;border:0"><h3>Bank details</h3>
+    {% if bank %}
+    Account name: {{ bank.account_name }}<br>Account number: {{ bank.bank_account_no or "-" }}<br>
+    Bank: {{ bank.bank }}<br>Branch: Angamaly<br>IFSC: {{ bank.branch_code or "-" }}<br>
+    Swift: {{ frappe.db.get_value("Bank", bank.bank, "swift_number") or "-" }}<br>Account type: {{ bank.account_type or
+    "-" }}
+    {% else %}
+    Account name: Alantech Industries India Pvt Ltd<br>Account number: 4254002100007056<br>
+    Bank: The Punjab National Bank<br>Branch: Angamaly<br>IFSC: PUNB0425400<br>
+    Swift: PUNBINBBERK<br>Account type: Current Account
+    {% endif %}
+    </td></tr></table><table style="page-break-inside:avoid;width:100%"><tr><td style="padding:0;border:0"><h3>Declaration</h3>We declare that this quote shows the actual price of the goods described and that all
+    particulars are true and correct.</td></tr></table>
+    {% endif %}
+
+    <table style="margin-top:28px;page-break-inside:avoid">
+      <tr>
+        <td style="padding-left:0">{% if not so %}Prices quoted are only for the equipment and services as listed and
+          described.<br>{% endif %}Thank you for your business.</td>
+        <td class="r" style="padding-right:0">{% if so %}<br><br>Authorized signature{% else %}Quoted by<br><b>{{ seller
+            }}</b>{% endif %}</td>
+      </tr>
+    </table>
+
+  {{ page_footer() }}</div>
+</div>
+
+</td></tr></tbody>
+<tfoot class="hidden-pdf"><tr><td><div class="al-bottom-space"></div></td></tr></tfoot>
+</table>
+
+{% if letter_head and not no_letterhead %}
+<div class="at-print-header hidden-pdf"><div class="lh">{{ letter_head }}</div></div>
+{% endif %}
+
+{% if footer and not no_letterhead %}
+<div class="at-print-footer hidden-pdf">{{ footer }}</div>
+<div class="al-pdf-source">
+  <footer id="footer-html" class="visible-pdf"><div class="ft-box"><div class="ft-in">{{ footer }}</div></div></footer>
+</div>
+{% endif %}

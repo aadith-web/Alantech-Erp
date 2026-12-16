@@ -19,6 +19,18 @@
 
 	const HR_MODULES = ["HR", "Payroll"];
 
+	// HR doctypes: their connection cards are hidden unless the user has an HR or Employee role.
+	// The server sends the list (setup/hr_access.py); it is empty for HR users.
+	const HR_DOCTYPES = new Set((frappe.boot && frappe.boot.alantech_hr_doctypes) || []);
+	function hide_hr_cards(frm) {
+		if (!HR_DOCTYPES.size) return;
+		const area = frm.dashboard && frm.dashboard.links_area;
+		if (!area || !area.wrapper) return;
+		area.wrapper[0].querySelectorAll(".document-link[data-doctype]").forEach((card) => {
+			card.style.display = HR_DOCTYPES.has(card.dataset.doctype) ? "none" : "";
+		});
+	}
+
 	// Frappe's side panel is a fixed, closed overlay up to 992px
 	const WIDE = window.matchMedia("(min-width: 993px)");
 
@@ -160,6 +172,7 @@
 			dash.__atConnCounted = null;
 			const out = refresh.apply(this, arguments);
 			place(frm);
+			hide_hr_cards(frm);
 			return out;
 		};
 
@@ -190,6 +203,9 @@
 	frappe.ui.form.on("*", {
 		setup(frm) {
 			if (!frm.meta.istable && !KEEP_IN_FORM.includes(frm.doctype)) patch(frm);
+		},
+		refresh(frm) {
+			hide_hr_cards(frm);
 		},
 	});
 

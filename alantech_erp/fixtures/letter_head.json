@@ -6,7 +6,7 @@
   "disabled": 0,
   "docstatus": 0,
   "doctype": "Letter Head",
-  "footer": "<div style=\"margin:0; padding:0; position:relative; top:-10.4mm; font-family:Inter, Arial, Helvetica, sans-serif;\">\r\n  <div style=\"text-align:center; color:#5B9BD5; font-size:9.5pt; line-height:5mm; height:5mm;\"><span class=\"page\"></span></div>\r\n  <div style=\"text-align:center; color:#2E74B5; font-size:9.5pt; line-height:6mm; height:6mm;\">Email : hr@alantech.in , purchase@alantech.in , accounts@alantech.in</div>\r\n  <div style=\"height:5.3mm; line-height:5.3mm; background:#92D050; font-size:1px; margin-top:1.5mm;\">&nbsp;</div>\r\n</div>",
+  "footer": "<div style=\"margin:0; padding:0; font-family:Inter, Arial, Helvetica, sans-serif;\">\r\n  <div style=\"text-align:center; color:#5B9BD5; font-size:9.5pt; line-height:5mm; height:5mm;\"><span class=\"page\"></span></div>\r\n  <div style=\"text-align:center; color:#2E74B5; font-size:9.5pt; line-height:6mm; height:6mm;\">Email : hr@alantech.in , purchase@alantech.in , accounts@alantech.in</div>\r\n  <div style=\"height:1.5mm; line-height:1.5mm; font-size:1px;\"></div>\r\n  <div style=\"height:5.3mm; line-height:5.3mm; background:#92D050; font-size:1px;\">&nbsp;</div>\r\n</div>",
   "footer_align": "Left",
   "footer_image": null,
   "footer_image_height": 0.0,
@@ -19,7 +19,7 @@
   "image_width": 0.0,
   "is_default": 1,
   "letter_head_name": "AlanTech",
-  "modified": "2026-11-06 10:50:51.684491",
+  "modified": "2026-12-09 11:08:25.736274",
   "name": "AlanTech",
   "source": "HTML"
  }

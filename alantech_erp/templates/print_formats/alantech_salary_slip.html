@@ -1,0 +1,265 @@
+{% include "alantech_erp/templates/print_formats/alantech_page_open.html" %}
+<style>
+.ss-doc {
+	font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+	color: #1a1a1a;
+	font-size: 12px;
+	line-height: 1.45;
+}
+.ss-doc table { border-collapse: collapse; width: 100%; }
+.ss-doc td, .ss-doc th { vertical-align: top; padding: 0; }
+.ss-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ss-right { text-align: right; }
+.ss-label {
+	font-size: 9.5px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: #757575;
+	font-weight: bold;
+}
+.ss-head-rule { border-top: 2px solid #1a1a1a; margin-bottom: 16px; }
+.section { margin-top: 0; }
+.section:not(:first-child) { margin-top: 0; }
+.custom-html { margin: 0; }
+.ss-title h3 {
+	margin: 0;
+	font-size: 15px;
+	font-weight: bold;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.ss-title .ss-period { font-size: 11.5px; color: #757575; margin-top: 2px; }
+.ss-ref { font-size: 10.5px; color: #757575; }
+.ss-ref strong { display: block; color: #1a1a1a; font-size: 11.5px; }
+.ss-meta {
+	border-top: 1px solid #e2e2e2;
+	border-bottom: 1px solid #e2e2e2;
+	padding: 12px 0;
+	margin: 16px 0 0;
+}
+.ss-meta td { width: 50%; }
+.ss-meta td + td { padding-left: 40px; }
+.ss-kv { width: 100%; }
+.ss-kv td { padding: 3px 0; font-size: 11px; }
+.ss-kv td.k { color: #757575; }
+.ss-kv td.v { text-align: right; font-size: 11.5px; font-weight: bold; }
+.ss-ledger th {
+	font-size: 9.5px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #757575;
+	font-weight: bold;
+	border-bottom: 1px solid #b0b0b0;
+	padding-bottom: 5px;
+	text-align: right;
+}
+.ss-ledger th.c { text-align: left; }
+.ss-ledger td {
+	padding: 5px 0;
+	border-bottom: 1px solid #e2e2e2;
+	font-size: 11.5px;
+	text-align: right;
+}
+.ss-ledger td.c { text-align: left; color: #444444; }
+.ss-ledger tr.ss-total td {
+	border-bottom: none;
+	border-top: 1px solid #b0b0b0;
+	padding-top: 7px;
+	font-weight: bold;
+	font-size: 12px;
+	color: #1a1a1a;
+}
+.ss-net {
+	background-color: #f2f2f2;
+	border-left: 3px solid #1a1a1a;
+	margin-top: 20px;
+}
+.ss-net td { padding: 14px 18px; }
+.ss-net .words { font-size: 10.5px; color: #757575; margin-top: 3px; }
+.ss-net .amt {
+	font-size: 21px;
+	font-weight: bold;
+	white-space: nowrap;
+	text-align: right;
+}
+.ss-split { margin-top: 20px; }
+.ss-timesheets { margin-top: 20px; }
+.ss-split > tbody > tr > td { width: 50%; }
+.ss-split > tbody > tr > td.l { padding-right: 18px; border-right: 1px solid #e2e2e2; }
+.ss-split > tbody > tr > td.r { padding-left: 18px; }
+.ss-foot {
+	margin-top: 20px;
+	padding-top: 10px;
+	border-top: 1px solid #e2e2e2;
+	font-size: 9.5px;
+	color: #757575;
+}
+
+</style>
+<div class="ss-doc ss-classic">
+	<div class="ss-head-rule"></div>
+	<table class="ss-title">
+		<tr>
+			<td>
+				<h3>{{ _("Salary Slip") }}</h3>
+				<div class="ss-period">
+					{{ _("For the period") }} {{ frappe.format(doc.start_date, {"fieldtype": "Date"}) }}
+					{{ _("to") }} {{ frappe.format(doc.end_date, {"fieldtype": "Date"}) }}
+				</div>
+			</td>
+			<td class="ss-ref ss-right">
+				<strong>{{ doc.name }}</strong>
+				{{ _("Issued") }} {{ frappe.format(doc.posting_date, {"fieldtype": "Date"}) }}
+			</td>
+		</tr>
+	</table>
+</div>
+<div class="ss-doc ss-classic">
+	<table class="ss-meta">
+		<tr>
+			<td>
+				<table class="ss-kv">
+					<tr><td class="k">{{ _("Employee Name") }}</td><td class="v">{{ doc.employee_name }}</td></tr>
+					<tr><td class="k">{{ _("Employee ID") }}</td><td class="v ss-num">{{ doc.employee }}</td></tr>
+					{% if doc.designation %}<tr><td class="k">{{ _("Designation") }}</td><td class="v">{{ doc.designation }}</td></tr>{% endif %}
+					{% if doc.department %}<tr><td class="k">{{ _("Department") }}</td><td class="v">{{ doc.department }}</td></tr>{% endif %}
+					{% if doc.branch %}<tr><td class="k">{{ _("Branch") }}</td><td class="v">{{ doc.branch }}</td></tr>{% endif %}
+				</table>
+			</td>
+			<td>
+				<table class="ss-kv">
+					{% if doc.payroll_frequency %}<tr><td class="k">{{ _("Payroll Frequency") }}</td><td class="v">{{ _(doc.payroll_frequency) }}</td></tr>{% endif %}
+					<tr><td class="k">{{ _("Working Days") }}</td><td class="v ss-num">{{ doc.total_working_days | int }}</td></tr>
+					<tr><td class="k">{{ _("Leave Without Pay") }}</td><td class="v ss-num">{{ doc.leave_without_pay }}</td></tr>
+					<tr><td class="k">{{ _("Payment Days") }}</td><td class="v ss-num">{{ doc.payment_days }}</td></tr>
+					{% if doc.salary_slip_based_on_timesheet %}
+					<tr><td class="k">{{ _("Total Working Hours") }}</td><td class="v ss-num">{{ doc.total_working_hours }}</td></tr>
+					<tr><td class="k">{{ _("Hour Rate") }}</td><td class="v ss-num">{{ frappe.utils.fmt_money(doc.hour_rate or 0, currency=doc.currency) }}</td></tr>
+					{% endif %}
+					{% if doc.salary_structure %}<tr><td class="k">{{ _("Salary Structure") }}</td><td class="v">{{ doc.salary_structure }}</td></tr>{% endif %}
+				</table>
+			</td>
+		</tr>
+	</table>
+</div>
+{%- if doc.salary_slip_based_on_timesheet and doc.timesheets -%}
+<div class="ss-doc ss-classic">
+	<table class="ss-ledger ss-timesheets">
+		<thead>
+			<tr>
+				<th class="c">{{ _("Timesheet") }}</th>
+				<th>{{ _("Working Hours") }}</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for row in doc.timesheets %}
+			<tr>
+				<td class="c">{{ row.time_sheet }}</td>
+				<td class="ss-num">{{ row.working_hours }}</td>
+			</tr>
+			{% endfor %}
+			<tr class="ss-total">
+				<td class="c">{{ _("Total Working Hours") }}</td>
+				<td class="ss-num">{{ doc.total_working_hours }}</td>
+			</tr>
+		</tbody>
+	</table>
+</div>
+{%- endif -%}
+{%- macro money(value) -%}{{ frappe.utils.fmt_money(value or 0, currency=doc.currency) }}{%- endmacro -%}
+{%- set earnings = doc.earnings | rejectattr("do_not_include_in_total") | selectattr("amount") | list -%}
+{%- set deductions = doc.deductions | rejectattr("do_not_include_in_total") | selectattr("amount") | list -%}
+{%- set row_count = [earnings | length, deductions | length] | max -%}
+<div class="ss-doc ss-classic">
+	<table class="ss-split">
+		<tr>
+			<td class="l">
+				<table class="ss-ledger">
+					<thead>
+						<tr>
+							<th class="c">{{ _("Earnings") }}</th>
+							<th>{{ _("Amount") }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for row in earnings %}
+						<tr>
+							<td class="c">{{ _(row.salary_component) }}</td>
+							<td class="ss-num">{{ money(row.amount) }}</td>
+						</tr>
+						{% endfor %}
+						{% for i in range(row_count - (earnings | length)) %}
+						<tr><td class="c">&nbsp;</td><td></td></tr>
+						{% endfor %}
+						<tr class="ss-total">
+							<td class="c">{{ _("Gross Pay") }}</td>
+							<td class="ss-num">{{ money(doc.gross_pay) }}</td>
+						</tr>
+					</tbody>
+				</table>
+			</td>
+			<td class="r">
+				<table class="ss-ledger">
+					<thead>
+						<tr>
+							<th class="c">{{ _("Deductions") }}</th>
+							<th>{{ _("Amount") }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for row in deductions %}
+						<tr>
+							<td class="c">{{ _(row.salary_component) }}</td>
+							<td class="ss-num">{{ money(row.amount) }}</td>
+						</tr>
+						{% endfor %}
+						{% for i in range(row_count - (deductions | length)) %}
+						<tr><td class="c">&nbsp;</td><td></td></tr>
+						{% endfor %}
+						<tr class="ss-total">
+							<td class="c">{{ _("Total Deduction") }}</td>
+							<td class="ss-num">{{ money(doc.total_deduction) }}</td>
+						</tr>
+						{% if doc.get("total_loan_repayment") %}
+						<tr class="ss-total">
+							<td class="c">{{ _("Total Loan Repayment") }}</td>
+							<td class="ss-num">{{ money(doc.total_loan_repayment) }}</td>
+						</tr>
+						{% endif %}
+					</tbody>
+				</table>
+			</td>
+		</tr>
+	</table>
+</div>
+{%- macro money(value) -%}{{ frappe.utils.fmt_money(value or 0, currency=doc.currency) }}{%- endmacro -%}
+{%- set disable_rounded_total = frappe.db.get_single_value("Payroll Settings", "disable_rounded_total") -%}
+{%- set net_total = doc.net_pay if disable_rounded_total else doc.rounded_total -%}
+<div class="ss-doc ss-classic">
+	<table class="ss-net">
+		<tr>
+			<td>
+				<div class="ss-label">{{ _("Net Pay") }}</div>
+				<div class="words">{{ doc.total_in_words }}</div>
+			</td>
+			<td class="amt ss-num">{{ money(net_total) }}</td>
+		</tr>
+	</table>
+</div>
+<div class="ss-doc ss-classic">
+	<table class="ss-foot">
+		<tr>
+			<td>
+				{%- if doc.bank_name -%}
+					{{ doc.bank_name }}
+					{%- if doc.bank_account_no %} &bull; {{ _("A/C") }} {{ doc.bank_account_no }}{% endif -%}
+					{%- if doc.mode_of_payment %} &bull; {{ _(doc.mode_of_payment) }}{% endif -%}
+				{%- elif doc.mode_of_payment -%}
+					{{ _("Paid by") }} {{ _(doc.mode_of_payment) }}
+				{%- endif -%}
+			</td>
+			<td class="ss-right">{{ _("This is a computer generated document and does not require a signature.") }}</td>
+		</tr>
+	</table>
+</div>
+{% include "alantech_erp/templates/print_formats/alantech_page_close.html" %}

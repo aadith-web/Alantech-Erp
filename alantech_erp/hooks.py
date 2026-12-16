@@ -173,6 +173,8 @@ doctype_list_js = {
     "Employee Checkin": "public/js/employee_checkin_list.js",
     # enabled roles by default (ClickUp 14yr2e5942j)
     "Role": "public/js/role_list.js",
+    # delete icon per row with a confirmation (ClickUp 14yr2e597h6)
+    "Employee Grade": "public/js/employee_grade_list.js",
 }
 
 # Svg Icons
@@ -330,6 +332,9 @@ override_doctype_class = {
     "Appraisal": "alantech_erp.setup.year_end_appraisal.AlantechAppraisal",
     # no Contact for a Lead without Mobile No or Email ID (sales/lead.py)
     "Lead": "alantech_erp.sales.lead.AlantechLead",
+    # uniform / asset recovery deductions of a Left employee, after the Relieving Date (ClickUp 14yr2e595ga,
+    # setup/recovery_additional_salary.py)
+    "Additional Salary": "alantech_erp.setup.recovery_additional_salary.AlantechAdditionalSalary",
 }
 
 # Employee import: every error of the file listed together before importing (ClickUp 14yr2e587b3,
@@ -382,7 +387,20 @@ fixtures = [
         ["name", "=", "Event-main-field_order"],
         ["name", "=", "Gender-main-allow_rename"],
         ["name", "=", "Customer-main-quick_entry"],
+        ["name", "in", [
+            "Contact-main-quick_entry",
+            "Address-main-quick_entry",
+            "Customer Group-main-quick_entry",
+            "Supplier-main-quick_entry",
+        ]],
         ["name", "=", "Opportunity-main-field_order"],
+        ["name", "=", "Quotation-main-default_print_format"],
+        ["name", "=", "Sales Order-main-default_print_format"],
+        ["name", "=", "Salary Slip-main-default_print_format"],
+        ["name", "=", "Sales Invoice-main-default_print_format"],
+        ["name", "=", "Delivery Note-main-default_print_format"],
+        ["name", "=", "Purchase Order-main-default_print_format"],
+        ["name", "=", "Purchase Invoice-main-default_print_format"],
         # User form: First / Middle / Last Name on one row, Email after them
         ["name", "=", "User-main-field_order"],
         ["name", "in", [
@@ -393,6 +411,7 @@ fixtures = [
             "Lead-middle_name-hidden",
         ]],
         ["name", "like", "Employee-%-in_standard_filter"],
+        ["name", "=", "Attendance-working_hours-in_list_view"],
     ]},
     {"dt": "Workflow"},
     {"dt": "Workflow State"},
@@ -410,8 +429,16 @@ fixtures = [
         "Vice President",
     ]]]},
     {"dt": "Department", "filters": [["name", "!=", "All Departments"]]},
-    {"dt": "Client Script", "filters": [["name", "=", "Notification List Subject Format"]]},
+    {"dt": "Client Script", "filters": [["name", "in", [
+    "Notification List Subject Format",
+    "Customer - Hide Create Options",
+    ]]]},
+      {"dt": "Shift Type", "filters": [["name", "in", [
+        "General Shift",
+        "12 Hour Shift",
+    ]]]},
     {"dt": "Document Type Master"}
+    
 ]
 
 doc_events = {
@@ -625,9 +652,12 @@ doc_events = {
         # HRMS's validate refuses an empty slab when the structure has a tax component.
         "before_validate": "alantech_erp.setup.income_tax_slab.set_income_tax_slab",
         "before_submit": "alantech_erp.setup.employee_payroll_fields.salary_structure_assignment_before_submit",
-        # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5)
+        # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5;
+        # drafts too, ClickUp 14yr2e59bna)
+        "after_insert": "alantech_erp.setup.salary_structure_button.notify_change",
         "on_submit": "alantech_erp.setup.salary_structure_button.notify_change",
         "on_cancel": "alantech_erp.setup.salary_structure_button.notify_change",
+        "on_trash": "alantech_erp.setup.salary_structure_button.notify_change",
     },
     "Payroll Entry": {
         "before_submit": "alantech_erp.setup.employee_payroll_fields.payroll_entry_before_submit",
@@ -1096,11 +1126,13 @@ after_migrate = [
     # Roles / role profiles / DocType rights by designation (ClickUp 14yr2e5942j, 14yr2e59435);
     # after every other permission set-up above, which it overrides on the matrix DocTypes
     "alantech_erp.setup.designation_roles.execute",
-        "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
+    #Auto checkout
+    "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
+   
 
 ]
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
@@ -1120,6 +1152,8 @@ extend_bootinfo = [
     # HR & Payroll / Sales & CRM sidebar items by designation, from the sidebar workbook
     # (ClickUp 14yr2e5942j; setup/sidebar_permissions.py)
     "alantech_erp.setup.sidebar_permissions.extend_bootinfo",
+    # HR & Payroll sidebars only for HR and employees (setup/hr_access.py)
+    "alantech_erp.setup.hr_access.extend_bootinfo",
     # Users module only for user managers (setup/user_management.py)
     "alantech_erp.setup.user_management.extend_bootinfo",
 ]
@@ -1130,6 +1164,10 @@ alantech_home_links = [
     "alantech_erp.hr_and_payroll.home.home_links",
     # no module card for a module the designation has no access to (ClickUp 14yr2e5942j)
     "alantech_erp.setup.sidebar_permissions.home_links",
+    # no business module card for a sidebar the user cannot open at all (setup/home_module_cards.py)
+    "alantech_erp.setup.home_module_cards.home_links",
+    # HR & Payroll home card only for HR and employees (setup/hr_access.py)
+    "alantech_erp.setup.hr_access.home_links",
     # User / Role Management links only for user managers (setup/user_management.py)
     "alantech_erp.setup.user_management.home_links",
 ]

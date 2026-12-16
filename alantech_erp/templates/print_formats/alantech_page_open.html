@@ -1,0 +1,141 @@
+{# ---------- AlanTech page layout: OPEN ----------
+   Shared header/footer placement, extracted unchanged from sales_doc.html.
+   Use together with alantech_page_close.html:
+
+     {% include "<path>/alantech_page_open.html" %}
+       ... body markup of the print format ...
+     {% include "<path>/alantech_page_close.html" %}
+
+   Same method as the Appointment Letter (Letter of Employment):
+   - Preview (screen): .pg-head and .pg-foot are drawn on every page block.
+   - PDF (wkhtmltopdf): #header-html and #footer-html are taken out of their
+     .al-pdf-source wrapper and repeated on every page.
+   - Browser Print: .at-print-header and .at-print-footer are fixed to every printed page.
+   Keep .lh height (38 mm), .al-top-space (42 mm) and the PDF top margin (40 mm) in step.
+   Keep .ft-box height (28 mm) = PDF bottom margin; .al-bottom-space (30 mm) >= footer height.
+
+   The print format using this must set pdf_generator = wkhtmltopdf.
+#}
+
+{# Frappe reads the wkhtmltopdf page margins from the .print-format rule below.
+   Top/bottom are set there so body text never runs under the 38 mm header or the
+   footer; the rule is re-zeroed for layout further down, exactly as in the letter. #}
+<meta name="pdfkit-margin-left" content="0mm">
+<meta name="pdfkit-margin-right" content="0mm">
+
+{% if letter_head and not no_letterhead %}<div class="al-pdf-source"><header id="header-html" class="visible-pdf"><div class="lh">{{ letter_head }}</div></header></div>{% endif %}
+
+<style>
+  /* Side padding lives on the page block (NOT on .al), so the header/footer
+     can span the full page with left:0 / right:0 and no negative offsets. */
+  .al .pg { position: relative; padding-top: 0; padding-left: 15mm; padding-right: 15mm; box-sizing: border-box; }
+  .al .pg > * { position: relative; }
+
+  /* Letterhead box: same height in preview, browser print and PDF */
+  .lh { position: relative; width: 100%; height: 38mm; overflow: hidden; }
+
+  /* Stop the desk preview / browser print from stretching the logo.
+     Not applied to the PDF header, so PDF follows the same rules as the footer. */
+  html body .print-format .al .pg .pg-head .lh img,
+  html body .print-format .at-print-header .lh img { width: auto !important; min-width: 0 !important; max-width: none !important; }
+
+  .al-wrap, .al-wrap > tbody, .al-wrap > tbody > tr, .al-wrap > tbody > tr > td { display:block; width:100%; }
+
+  .al-wrap > thead > tr > td, .al-wrap > tbody > tr > td, .al-wrap > tfoot > tr > td { border:0 !important; padding:0 !important; }
+
+  /* Hidden by default; .pg-head is the on-screen header of each page */
+  .at-print-header, .at-print-footer, .al-pdf-source, .pg-foot { display:none; }
+
+  /* Preview (screen) */
+  @media screen {
+    .al .pg { min-height: 250mm; padding-top: 42mm; padding-bottom: 30mm; }
+    .al .pg-head { display:block; position:absolute; left:0; right:0; top:0; height:38mm; overflow:hidden; }
+    /* footer sizes itself and sits flush at the page bottom */
+    .al .pg-foot { display:block; position:absolute; left:0; right:0; bottom:0; height:auto; overflow:visible; line-height:0; }
+    .al .pg-foot img { display:block; width:100%; max-height:none; }
+  }
+
+  /* Frappe reads the wkhtmltopdf page margins from this exact rule
+     (selector .print-format, one property per line, value ending in "mm;").
+     Do not merge these onto one line and do not reformat them.
+     Top = 40 mm for the 38 mm header, bottom = 28 mm for the footer bar. */
+  .print-format {
+    margin-top: 40mm;
+    margin-right: 0mm;
+    margin-bottom: 28mm;
+    margin-left: 0mm;
+  }
+
+  /* The margins above are consumed as page-margin options and must not also
+     apply as layout spacing, in the body or inside the PDF header/footer docs.
+     Frappe's .print-format wrapper is applied inside both.
+     This also covers the desk preview, which then uses preview_page.css padding.
+     NOTE: the selector is div.print-format, not .print-format, because Frappe
+     collects page margins from any rule whose selector is exactly ".print-format"
+     (a bare .print-format here would re-zero the 40mm/28mm above). */
+  html, body,
+  .print-format-gutter, div.print-format {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  /* PDF header: same 38mm box as preview/print, no inherited spacing, no shifts */
+  #header-html, #header-html .lh { margin:0 !important; padding:0 !important; width:100% !important; }
+  #header-html .lh { height:38mm; overflow:hidden; position:relative; line-height:0; }
+  #header-html .lh > * { margin-top:0 !important; margin-bottom:0 !important; }
+  #header-html .lh img { max-width:100%; }
+
+  /* PDF footer: table-cell anchors content to the bottom of the 28mm box (wkhtmltopdf-safe) */
+  #footer-html, #footer-html .ft-box { margin:0 !important; padding:0 !important; }
+  #footer-html .ft-box { display:table; width:100%; height:28mm; table-layout:fixed; overflow:hidden; }
+  #footer-html .ft-in  { display:table-cell; vertical-align:bottom; width:100%; line-height:0; }
+  #footer-html .ft-in img, #footer-html .ft-in p, #footer-html .ft-in div { display:block; margin:0 !important; padding:0 !important; }
+  #footer-html .ft-in img { width:100%; }
+
+  /* padding/border must never add to the 100% width of the header/footer boxes */
+  #header-html, #header-html .lh,
+  #footer-html, #footer-html .ft-box { box-sizing: border-box; }
+</style>
+
+<!-- browser Print only: Frappe removes hidden-pdf elements from the PDF -->
+<style class="hidden-pdf">
+  @media print {
+    @page { size:A4; margin:0; }
+    html, body, .print-format { margin:0 !important; padding:0 !important; max-width:none !important; }
+
+    /* keep the blue/green strips and logo colours when printing from the browser */
+    html, body, .at-print-header, .at-print-footer,
+    .at-print-header *, .at-print-footer * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .al-wrap { display:table; width:100%; border-collapse:collapse; }
+    .al-wrap > thead { display:table-header-group; }
+    .al-wrap > tfoot { display:table-footer-group; }
+    .al-wrap > tbody { display:table-row-group; }
+    .al-wrap > tbody > tr { display:table-row; }
+    .al-wrap > tbody > tr > td { display:table-cell; }
+    .al-top-space { height:42mm; }
+    .al-bottom-space { height:30mm; }   /* must be >= real footer height */
+    .at-print-header { display:block; position:fixed; left:0; right:0; top:0; height:38mm; overflow:hidden; }
+    .at-print-footer { display:block; position:fixed; left:0; right:0; bottom:0; height:auto; overflow:visible; line-height:0; }
+    .at-print-footer img { display:block; width:100% !important; max-height:none; }
+
+    /* screen-only header/footers must not double up with the fixed print header/footer */
+    .pg-head, .pg-foot { display:none !important; }
+
+    /* let the wrapper row split across pages */
+    .print-format .al-wrap > tbody > tr,
+    .print-format .al-wrap > tbody > tr > td { page-break-inside:auto !important; }
+  }
+</style>
+
+<table class="al-wrap">
+<thead class="hidden-pdf"><tr><td><div class="al-top-space"></div></td></tr></thead>
+<tbody><tr><td>
+
+<div class="al" style="padding:0;">
+  <div class="pg">{% if letter_head and not no_letterhead %}<div class="pg-head hidden-pdf"><div class="lh">{{ letter_head }}</div></div>{% endif %}

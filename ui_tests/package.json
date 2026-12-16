@@ -1,0 +1,11 @@
+{
+  "name": "alantech-erp-ui-tests",
+  "private": true,
+  "description": "Playwright UI tests of alantech_erp against the running bench site",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

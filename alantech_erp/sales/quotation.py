@@ -13,6 +13,8 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, flt, get_link_to_form, now_datetime
 
+from alantech_erp.alantech.email_design import wrap
+
 from alantech_erp.sales import (
 	APPROVAL_REMARKS_FIELDS,
 	APPROVE_ACTION,
@@ -397,7 +399,7 @@ def _notify(user, doc, subject, message):
 		frappe.sendmail(
 			recipients=[email],
 			subject=frappe.utils.strip_html(subject),
-			message=f"<p>{subject}</p><p>{message}</p><p>{get_link_to_form(doc.doctype, doc.name)}</p>",
+			message=wrap(f"<p>{subject}</p><p>{message}</p><p>{get_link_to_form(doc.doctype, doc.name)}</p>"),
 			reference_doctype=doc.doctype,
 			reference_name=doc.name,
 		)

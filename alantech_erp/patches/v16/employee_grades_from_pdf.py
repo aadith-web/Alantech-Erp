@@ -5,9 +5,11 @@ Data Import file setup/data/employee_grades.csv. HR can load the same file with 
 Employee Grade > Insert New Records.
 
 The file is read with Frappe's Data Import parser, so the patch and Data Import read it the same
-way. Create-only: a grade that already exists is left as HR has it. Default Salary Structure is
-set when the company has exactly one active submitted salary structure; the default structure of
-ClickUp 14yr2e586v4 replaces it there.
+way. Create-only: a grade that already exists is left as HR has it. Default Salary Structure: the
+"Default Salary Structure" of ClickUp 14yr2e586v4 when it exists, else the only active submitted
+structure. The field is mandatory (ClickUp 14yr2e59611); with no structure yet (a new site, before
+patches/v16/default_salary_structure.py, which then sets it on every grade) the grade is inserted
+with ignore_mandatory.
 """
 
 import os
@@ -45,6 +47,10 @@ def read_grades(path=CSV_PATH):
 
 
 def default_structure():
+	from alantech_erp.setup.default_salary_structure import STRUCTURE_NAME
+
+	if frappe.db.exists("Salary Structure", {"name": STRUCTURE_NAME, "docstatus": 1, "is_active": "Yes"}):
+		return STRUCTURE_NAME
 	structures = frappe.get_all(
 		"Salary Structure", filters={"docstatus": 1, "is_active": "Yes"}, pluck="name", limit=2
 	)
@@ -62,6 +68,8 @@ def load_grades(path=CSV_PATH):
 		doc.update(data)
 		if structure and not doc.default_salary_structure:
 			doc.default_salary_structure = structure
+		if not doc.default_salary_structure:
+			doc.flags.ignore_mandatory = True  # set later by the default structure patch
 		doc.insert(ignore_permissions=True)
 		created.append(doc.name)
 	return created

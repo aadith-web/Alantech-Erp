@@ -145,7 +145,14 @@ NEW_ASSIGNMENT, AMEND = "new", "amend"
 
 @frappe.whitelist()
 def revise_salary_structure(
-	employee, sub_band, from_date=None, submit=1, cost_centers=None, employment_state=None, mode=NEW_ASSIGNMENT
+	employee,
+	sub_band,
+	from_date=None,
+	submit=1,
+	cost_centers=None,
+	employment_state=None,
+	mode=NEW_ASSIGNMENT,
+	gross_amount=None,
 ):
 	"""Edit (HR Manager only). `mode`:
 	- "new" (default): a new assignment from a later From Date with `sub_band` of the employee's
@@ -153,6 +160,7 @@ def revise_salary_structure(
 	- "amend": correct the current assignment: it is cancelled and an amended copy (same From Date,
 	  amended_from = it) is made with the new sub band, gross, state and cost centers. Refused once a
 	  submitted salary slip covers its period, so payroll history never changes.
+	`gross_amount` (ClickUp 14yr2e5964a): the Base HR set in the popup; blank / 0 -> the sub band's.
 	Returns what create_salary_structure_assignment returns."""
 	from alantech_erp.setup.salary_structure_popup import (
 		DOCTYPE,
@@ -179,7 +187,7 @@ def revise_salary_structure(
 		else None
 	)
 	if mode == AMEND:
-		return amend_assignment(active.name, sub_band, submit, cost_centers, state)
+		return amend_assignment(active.name, sub_band, submit, cost_centers, state, gross_amount)
 	if mode != NEW_ASSIGNMENT:
 		frappe.throw(_("Unknown edit mode {0}.").format(frappe.bold(mode)), SalaryStructurePopupError)
 
@@ -193,11 +201,18 @@ def revise_salary_structure(
 		)
 	grade = frappe.db.get_value("Employee", employee, "grade")
 	return create_salary_structure_assignment(
-		employee, grade, sub_band, from_date, submit=submit, cost_centers=cost_centers, employment_state=state
+		employee,
+		grade,
+		sub_band,
+		from_date,
+		submit=submit,
+		cost_centers=cost_centers,
+		employment_state=state,
+		gross_amount=gross_amount,
 	)
 
 
-def amend_assignment(name, sub_band, submit, cost_centers, state):
+def amend_assignment(name, sub_band, submit, cost_centers, state, gross_amount=None):
 	"""Cancel assignment `name` and make its amended copy with the new sub band (same From Date).
 	One request: if anything fails, the cancel is rolled back too."""
 	from frappe.utils import cint
@@ -231,8 +246,15 @@ def amend_assignment(name, sub_band, submit, cost_centers, state):
 	gross = next((flt(r.gross_amount) for r in details["sub_bands"] if r.sub_band == sub_band), None)
 	if not sub_band:
 		fail(_("Select a Sub Band."))
-	if gross is None or gross <= 0:
+	if gross is None:
 		fail(_("Sub Band {0} is not on Grade {1}.").format(frappe.bold(sub_band), frappe.bold(grade or "-")))
+	# ClickUp 14yr2e5964a: Gross Amount edited in the popup
+	if flt(gross_amount) < 0:
+		fail(_("Gross Amount cannot be negative."))
+	if flt(gross_amount) > 0:
+		gross = flt(gross_amount)
+	if gross <= 0:
+		fail(_("Sub Band {0} of Grade {1} has no Gross Amount.").format(frappe.bold(sub_band), frappe.bold(grade)))
 	cost_centers = clean_cost_centers(cost_centers, current.company)
 	state = clean_employment_state(state)
 

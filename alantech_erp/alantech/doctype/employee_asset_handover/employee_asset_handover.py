@@ -52,9 +52,14 @@ keep neither field. See asset_salary_deduction.py (also for Missing assets).
 
 Left / relieved employees (ClickUp 14yr2e595dm, https://app.clickup.com/t/1300450000005275/14yr2e595dm):
 an Issue is refused once the Relieving Date has come, even before the status is Left. A Receipt always
-goes through: a relieved employee's deduction is dated on the Relieving Date (their last payroll); when
-payroll cannot take it at all, the return and its Asset Repair still happen, the deduction is left out
-and HR is told to recover the amount in the Full and Final Statement.
+goes through: a relieved employee's deduction is dated on the Relieving Date while their final salary
+slip is unprocessed, else on the next unprocessed payroll date, even years after they left (ClickUp
+14yr2e595ga); when payroll cannot take it at all (no Salary Structure Assignment...), the return and its
+Asset Repair still happen, the deduction is left out and HR is told to recover the amount in the Full
+and Final Statement.
+
+ClickUp 14yr2e595ga: no Issue until the employee's payroll fields and Salary Structure Assignment are in
+place ("Cannot issue - Payroll / Salary Structure not completed", setup/issue_payroll_check.py).
 """
 
 import frappe
@@ -68,6 +73,7 @@ from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction
 	make_from_handover,
 )
 from alantech_erp.setup.asset_request_return import repair_of_request, request_repair
+from alantech_erp.setup.issue_payroll_check import check_payroll_completed
 from alantech_erp.setup.asset_request_return import validate_handover as validate_asset_request
 
 ISSUE, RECEIPT = "Issue", "Receipt"
@@ -133,6 +139,8 @@ class EmployeeAssetHandover(Document):
 		if emp.get("status") != "Active":
 			frappe.throw(_("Cannot assign asset to a {0} employee: {1} is {0}.").format(_(emp.get("status")), who),
 				title=_("Employee Not Active"))
+		# a damaged asset is deducted from salary, so payroll must be set up first (ClickUp 14yr2e595ga)
+		check_payroll_completed(self.employee, self.transaction_date)
 
 	def clear_fields_for_type(self):
 		if self.transaction_type == ISSUE:

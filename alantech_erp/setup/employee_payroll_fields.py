@@ -84,22 +84,39 @@ def execute():
         )
 
 
-def missing_payroll_fields(employee):
-    """Labels of the payroll fields `employee` (doc, dict or name) has not filled."""
+def missing_payroll_fieldnames(employee):
+    """[{fieldname, label, bank}] of the payroll fields `employee` (doc, dict or name) has not
+    filled, Bank Details first (the Create Salary Structure button sends HR to the first one)."""
     if isinstance(employee, str):
         employee = frappe.get_doc("Employee", employee)
     meta = frappe.get_meta("Employee")
     filled = lambda field: bool(str(employee.get(field) or "").strip())  # noqa: E731
+    bank_mode = employee.get("salary_mode") == BANK_SALARY_MODE
 
     fields = list(PAYROLL_REQUIRED)
-    if employee.get("salary_mode") == BANK_SALARY_MODE:
-        fields += BANK_REQUIRED
     if employee.get("employment_type") == CONTRACT_EMPLOYMENT_TYPE:
         fields.append("contract_end_date")
-    missing = [_(meta.get_label(field)) for field in fields if not filled(field)]
-    if employee.get("salary_mode") == BANK_SALARY_MODE and not any(filled(f) for f in IFSC_FIELDS):
-        missing.append(_("IFSC Code"))
-    return missing
+    missing = [
+        {"fieldname": field, "label": _(meta.get_label(field)), "bank": False}
+        for field in fields
+        if not filled(field)
+    ]
+    bank = []
+    if bank_mode:
+        bank = [
+            {"fieldname": field, "label": _(meta.get_label(field)), "bank": True}
+            for field in BANK_REQUIRED
+            if not filled(field)
+        ]
+        if not any(filled(f) for f in IFSC_FIELDS):
+            ifsc = next((f for f in IFSC_FIELDS if meta.has_field(f)), IFSC_FIELDS[0])
+            bank.append({"fieldname": ifsc, "label": _("IFSC Code"), "bank": True})
+    return bank + missing
+
+
+def missing_payroll_fields(employee):
+    """Labels of the payroll fields `employee` (doc, dict or name) has not filled."""
+    return [row["label"] for row in missing_payroll_fieldnames(employee)]
 
 
 @frappe.whitelist()
@@ -123,6 +140,14 @@ def get_missing_payroll_fields(employee: str):
     """Employee form: the fields still needed before the first payroll."""
     frappe.has_permission("Employee", "read", employee, throw=True)
     return missing_payroll_fields(employee)
+
+
+@frappe.whitelist()
+def get_missing_payroll_fieldnames(employee: str):
+    """Create Salary Structure button (ClickUp 14yr2e5964a): checked before the popup opens, so HR
+    fills the fields first instead of meeting this check only on the assignment's submit."""
+    frappe.has_permission("Employee", "read", employee, throw=True)
+    return missing_payroll_fieldnames(employee)
 
 
 class PayrollFieldsMissingError(frappe.ValidationError):
