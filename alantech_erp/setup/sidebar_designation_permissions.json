@@ -2962,6 +2962,20 @@
    },
    {
     "section": "Setup & Settings",
+    "item": "Sales Partner",
+    "link_type": "DocType",
+    "link_to": "Sales Partner",
+    "in_source": true,
+    "designations": {
+     "Managing Director": "read, create, delete, select",
+     "Sales Director": "read, create, delete, select",
+     "Sales Manager": "read, create, delete, select",
+     "Sales Engineer": "read, create, delete, select",
+     "Sales Co-ordinator": "read, create, delete, select"
+    }
+   },
+   {
+    "section": "Setup & Settings",
     "item": "Sales Stage",
     "link_type": "DocType",
     "link_to": "Sales Stage",

@@ -242,10 +242,15 @@ def map_customer(record, territory, industry, customer_group):
 	return customer
 
 
+# Zoho country spellings that the app's Country list does not use
+COUNTRY_FROM_ZOHO = {"UAE": "United Arab Emirates", "Abu Dhabi": "United Arab Emirates"}
+
+
 def _billing_address(record, customer_name):
 	line = first_of(record, "Billing Address")
 	if not line and not clean(record.get("Billing City")):
 		return None
+	country = clean(record.get("Billing Country"))
 	return {
 		"address_title": customer_name,
 		"address_type": "Billing",
@@ -253,7 +258,7 @@ def _billing_address(record, customer_name):
 		"address_line2": clean(record.get("Billing Street2")),
 		"city": clean(record.get("Billing City")),
 		"state": clean(record.get("Billing State")),
-		"country": clean(record.get("Billing Country")),
+		"country": COUNTRY_FROM_ZOHO.get(country, country),
 		"pincode": clean(record.get("Billing Code")),
 		"phone": clean(record.get("Billing Phone")),
 		"links": [{"link_doctype": "Customer", "link_name": customer_name}],
@@ -291,11 +296,75 @@ def _contact_for_app(record):
 	return mobile, email, notes
 
 
+OPENING_DATE = "2026-12-14"  # date of the Zoho export; the Opening Balance column is as of this date
+
+
+def _ensure_opening_invoice(customer, record, ctx):
+	"""Zoho 'Opening Balance' -> one opening Sales Invoice (is_opening, same pattern as ERPNext's
+	Opening Invoice Creation Tool) so the receivable is in the books. Runs once per customer."""
+	amount = frappe.utils.flt(record.get("Opening Balance") or 0)
+	if not amount:
+		return
+	if amount < 0:
+		ctx["warnings"].append({"row": record["_row"], "name": customer, "error": _("Negative opening balance {0} not imported").format(amount)})
+		return
+	if frappe.db.get_value("Sales Invoice", {"customer": customer, "is_opening": "Yes", "docstatus": ["<", 2]}, "name"):
+		return
+
+	company = ctx["company"]
+	company_currency = frappe.get_cached_value("Company", company, "default_currency")
+	currency = frappe.db.get_value("Customer", customer, "default_currency") or company_currency
+	conversion_rate = 1
+	if currency != company_currency:
+		conversion_rate = frappe.utils.flt(record.get("Opening Balance Exchange Rate") or 1) or 1
+
+	temp_account = frappe.db.get_value("Account", {"company": company, "account_type": "Temporary", "is_group": 0}, "name")
+	if not temp_account:
+		raise frappe.ValidationError(_("Add a Temporary Account for {0} in the Chart of Accounts").format(company))
+
+	cost_center = frappe.get_cached_value("Company", company, "cost_center")
+	uom = frappe.db.get_single_value("Stock Settings", "stock_uom") or "Nos"
+	price_list = frappe.db.get_single_value("Selling Settings", "selling_price_list") or frappe.db.get_value("Price List", {"selling": 1, "enabled": 1}, "name")
+	price_list_currency = frappe.db.get_value("Price List", price_list, "currency") or currency
+	invoice = frappe.get_doc({
+		"doctype": "Sales Invoice",
+		"is_opening": "Yes",
+		"customer": customer,
+		"company": company,
+		"cost_center": cost_center,
+		"selling_price_list": price_list,
+		"price_list_currency": price_list_currency,
+		"plc_conversion_rate": 1,
+		"posting_date": OPENING_DATE,
+		"set_posting_time": 1,
+		"due_date": OPENING_DATE,
+		"currency": currency,
+		"conversion_rate": conversion_rate,
+		"is_pos": 0,
+		"update_stock": 0,
+		"disable_rounded_total": 1,
+		"remarks": "Opening balance imported from Zoho CRM",
+		"items": [{
+			"item_name": "Opening Balance",
+			"description": "Opening balance imported from Zoho CRM",
+			"qty": 1,
+			"rate": amount,
+			"uom": uom,
+			"conversion_factor": 1,
+			"income_account": temp_account,
+			"cost_center": cost_center,
+		}],
+	})
+	invoice.insert(ignore_permissions=True)
+	invoice.submit()
+
+
 def import_customer(record, ctx):
 	name = _customer_name(record)
 	if not name:
 		raise frappe.ValidationError(_("No Display Name, Company Name or person name on this row"))
 	if frappe.db.exists("Customer", name):
+		_ensure_opening_invoice(name, record, ctx)
 		return "skipped"
 	customer = map_customer(record, ctx["territory"], ctx["industry"], ctx["customer_group"])
 	mobile, email, notes = _contact_for_app(record)
@@ -315,7 +384,43 @@ def import_customer(record, ctx):
 		except Exception as exc:
 			frappe.db.rollback(save_point=sp)
 			ctx["warnings"].append({"row": record["_row"], "name": name, "error": _("Address not saved: {0}").format(_error_text(exc))})
+	_ensure_opening_invoice(customer.name, record, ctx)
 	return "created"
+
+
+def add_missing_billing_addresses(path, dry_run=1):
+	"""Adds the billing address to customers that were imported without one (the address was rejected
+	on the first run). Only customers that exist and have no address linked are touched. dry_run=1 rolls back."""
+	dry_run = cint_bool(dry_run)
+	report = {"dry_run": dry_run, "added": 0, "skipped": 0, "failed": 0, "errors": []}
+	ctx = {"warnings": []}
+	for record in read_rows(path):
+		name = _customer_name(record)
+		if not name or not frappe.db.exists("Customer", name):
+			report["skipped"] += 1
+			continue
+		if frappe.db.exists("Dynamic Link", {"link_doctype": "Customer", "link_name": name, "parenttype": "Address"}):
+			report["skipped"] += 1
+			continue
+		address = _billing_address(record, name)
+		if not address:
+			report["skipped"] += 1
+			continue
+		sp = "zoho_addr_fix"
+		frappe.db.savepoint(sp)
+		try:
+			frappe.get_doc({"doctype": "Address", **address}).insert(ignore_permissions=True)
+			frappe.db.release_savepoint(sp)
+			report["added"] += 1
+		except Exception as exc:
+			frappe.db.rollback(save_point=sp)
+			report["failed"] += 1
+			report["errors"].append({"row": record["_row"], "name": name, "error": _error_text(exc)})
+	if dry_run:
+		frappe.db.rollback()
+	else:
+		frappe.db.commit()
+	return report
 
 
 # --------------------------------------------------------------------------- leads

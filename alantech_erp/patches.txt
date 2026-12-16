@@ -52,3 +52,4 @@ alantech_erp.patches.v16.user_management_rights
 alantech_erp.patches.v16.uniform_reissue_defaults
 alantech_erp.patches.v16.default_list_sort_creation
 alantech_erp.patches.v16.document_expiry_alert_wording
+alantech_erp.patches.v16.hide_customer_loyalty_points
