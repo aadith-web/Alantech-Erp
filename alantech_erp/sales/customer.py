@@ -138,7 +138,8 @@ def validate(doc, method=None):
 
 def _skip_rules():
 	flags = frappe.flags
-	return bool(flags.in_migrate or flags.in_install or flags.in_patch or flags.in_fixtures)
+	# zoho_import: the importer keeps values these rules refuse in a comment on the customer
+	return bool(flags.in_migrate or flags.in_install or flags.in_patch or flags.in_fixtures or flags.zoho_import)
 
 
 def validate_customer_type(doc):
