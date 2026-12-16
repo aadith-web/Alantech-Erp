@@ -61,14 +61,20 @@ app_include_css = [
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
-#   form_drawer (new records open in a right-side drawer), drawer_table_cards, grid_row_views (row
+#   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
+#   save_confirm (Save on a Draft document asks "Do you want to save the changes?"),
+#   form_drawer (new records open in a right-side drawer), bulk_menus (Bulk Actions > Menus for
+#   administrators on saved documents and lists), drawer_table_cards, grid_row_views (row
 #   details view + row editor for child tables), name_field_edit (rename via the name field)
+#   unique_banners (the same message is shown once at the top of a form, whoever adds it),
 #   ... ess_my_profile (Employee Self Service > My Profile opens the user's own Employee)
 #   ess_own_records (Employee Self Service lists show the signed-in user's own records only)
 #   ess_appraisal (ESS Appraisal: no Add, no edit, Submit Self Appraisal dialog)
 #   ess_announcements (ESS Note shown as Announcements; no Add for Note and Training Event)
 #   ess_attendance (ESS Attendance: no Add / Mark Attendance, Check In / Check Out button)
 #   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
+#   sidebar_accordion (sidebar: menu groups start closed, one open at a time, active row opened and scrolled into view)
+#   connections_sidebar (forms without a Connections tab: its cards at the bottom of the right side panel)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
 ]
@@ -379,7 +385,22 @@ fixtures = [
         ["name", "=", "Event-main-field_order"],
         ["name", "=", "Gender-main-allow_rename"],
         ["name", "=", "Customer-main-quick_entry"],
+        ["name", "in", [
+            "Contact-main-quick_entry",
+            "Address-main-quick_entry",
+            "Customer Group-main-quick_entry",
+            "Supplier-main-quick_entry",
+        ]],
         ["name", "=", "Opportunity-main-field_order"],
+        ["name", "=", "Quotation-main-default_print_format"],
+        ["name", "=", "Sales Order-main-default_print_format"],
+        ["name", "=", "Salary Slip-main-default_print_format"],
+        ["name", "=", "Sales Invoice-main-default_print_format"],
+        ["name", "=", "Delivery Note-main-default_print_format"],
+        ["name", "=", "Purchase Order-main-default_print_format"],
+        ["name", "=", "Purchase Invoice-main-default_print_format"],
+        # User form: First / Middle / Last Name on one row, Email after them
+        ["name", "=", "User-main-field_order"],
         ["name", "in", [
             "Employee-employment_type-label",
             "Employee-employee_number-label",
@@ -388,6 +409,7 @@ fixtures = [
             "Lead-middle_name-hidden",
         ]],
         ["name", "like", "Employee-%-in_standard_filter"],
+        ["name", "=", "Attendance-working_hours-in_list_view"],
     ]},
     {"dt": "Workflow"},
     {"dt": "Workflow State"},
@@ -405,8 +427,16 @@ fixtures = [
         "Vice President",
     ]]]},
     {"dt": "Department", "filters": [["name", "!=", "All Departments"]]},
-    {"dt": "Client Script", "filters": [["name", "=", "Notification List Subject Format"]]},
+    {"dt": "Client Script", "filters": [["name", "in", [
+    "Notification List Subject Format",
+    "Customer - Hide Create Options",
+    ]]]},
+      {"dt": "Shift Type", "filters": [["name", "in", [
+        "General Shift",
+        "12 Hour Shift",
+    ]]]},
     {"dt": "Document Type Master"}
+    
 ]
 
 doc_events = {
@@ -1094,11 +1124,13 @@ after_migrate = [
     # Roles / role profiles / DocType rights by designation (ClickUp 14yr2e5942j, 14yr2e59435);
     # after every other permission set-up above, which it overrides on the matrix DocTypes
     "alantech_erp.setup.designation_roles.execute",
-        "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
+    #Auto checkout
+    "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
+   
 
 ]
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in

@@ -188,7 +188,7 @@
   "issue_date_required": 1,
   "mandatory_at_joining": 0,
   "mandatory_for_nationality": null,
-  "modified": "2026-12-09 12:00:00.000000",
+  "modified": "2026-12-09 12:00:00",
   "name": "Passport",
   "number_example": "A1234567",
   "number_format": "Passport",

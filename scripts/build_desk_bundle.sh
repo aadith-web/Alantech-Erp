@@ -22,11 +22,15 @@ FILES=(
   default_list_sort.js
   employee_hub_fallback.js
   naming_series_hidden.js
+  unsaved_guard.js
+  save_confirm.js
   form_drawer.js
+  bulk_menus.js
   approval_picker.js
   drawer_table_cards.js
   grid_row_views.js
   name_field_edit.js
+  unique_banners.js
   required_banner.js
   salutation_first_name.js
   session_timeout.js
@@ -36,6 +40,8 @@ FILES=(
   ess_announcements.js
   ess_attendance.js
   sidebar_header_menu.js
+  sidebar_accordion.js
+  connections_sidebar.js
 )
 OUT=alantech_desk_bundle.js
 {

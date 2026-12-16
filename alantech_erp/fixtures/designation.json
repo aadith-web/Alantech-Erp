@@ -2,7 +2,7 @@
  {
   "alt_default_department": "Accounts - AIIPL",
   "alt_reports_to": "Managing Director",
-  "alt_role_profile": "ALT Finance Manager",
+  "alt_role_profile": "Finance Manager",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Finance Manager",
@@ -15,7 +15,7 @@
  {
   "alt_default_department": "Human Resources - AIIPL",
   "alt_reports_to": "Managing Director",
-  "alt_role_profile": "ALT HR Manager",
+  "alt_role_profile": "HR Manager",
   "appraisal_template": null,
   "description": null,
   "designation_name": "HR Manager",
@@ -28,7 +28,7 @@
  {
   "alt_default_department": "Management - AIIPL",
   "alt_reports_to": null,
-  "alt_role_profile": "ALT Managing Director",
+  "alt_role_profile": "Managing Director",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Managing Director",
@@ -41,7 +41,7 @@
  {
   "alt_default_department": "Marketing - AIIPL",
   "alt_reports_to": "Managing Director",
-  "alt_role_profile": "ALT Marketing Manager",
+  "alt_role_profile": "Marketing Manager",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Marketing Manager",
@@ -54,7 +54,7 @@
  {
   "alt_default_department": "Sales - AIIPL",
   "alt_reports_to": "Managing Director",
-  "alt_role_profile": "ALT Sales Director",
+  "alt_role_profile": "Sales Director",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Sales Director",
@@ -67,7 +67,7 @@
  {
   "alt_default_department": "Operations - AIIPL",
   "alt_reports_to": "Managing Director",
-  "alt_role_profile": "ALT Operations Manager",
+  "alt_role_profile": "Operations Manager",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Operations Manager",
@@ -80,7 +80,7 @@
  {
   "alt_default_department": "Human Resources - AIIPL",
   "alt_reports_to": "HR Manager",
-  "alt_role_profile": "ALT HR Executive",
+  "alt_role_profile": "HR Executive",
   "appraisal_template": null,
   "description": null,
   "designation_name": "HR Executive",
@@ -93,7 +93,7 @@
  {
   "alt_default_department": "Marketing - AIIPL",
   "alt_reports_to": "Marketing Manager",
-  "alt_role_profile": "ALT Marketing Executive",
+  "alt_role_profile": "Marketing Executive",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Marketing Executive",
@@ -106,7 +106,7 @@
  {
   "alt_default_department": "Internal Audit - AIIPL",
   "alt_reports_to": "Finance Manager",
-  "alt_role_profile": "ALT Internal Auditor",
+  "alt_role_profile": "Internal Auditor",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Internal Auditor",
@@ -119,7 +119,7 @@
  {
   "alt_default_department": "Internal Audit - AIIPL",
   "alt_reports_to": "Internal Auditor",
-  "alt_role_profile": "ALT Audit Executive",
+  "alt_role_profile": "Audit Executive",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Audit Executive",
@@ -132,7 +132,7 @@
  {
   "alt_default_department": "Accounts - AIIPL",
   "alt_reports_to": "Finance Manager",
-  "alt_role_profile": "ALT Accounts Head",
+  "alt_role_profile": "Accounts Head",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Accounts Head",
@@ -145,7 +145,7 @@
  {
   "alt_default_department": "Accounts - AIIPL",
   "alt_reports_to": "Accounts Head",
-  "alt_role_profile": "ALT Accounts Executive",
+  "alt_role_profile": "Accounts Executive",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Accounts Executive",
@@ -158,7 +158,7 @@
  {
   "alt_default_department": "Purchase - AIIPL",
   "alt_reports_to": "Finance Manager",
-  "alt_role_profile": "ALT Purchase Manager",
+  "alt_role_profile": "Purchase Manager",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Purchase Manager",
@@ -171,7 +171,7 @@
  {
   "alt_default_department": "Purchase - AIIPL",
   "alt_reports_to": "Purchase Manager",
-  "alt_role_profile": "ALT Purchase Executive",
+  "alt_role_profile": "Purchase Executive",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Purchase Executive",
@@ -184,7 +184,7 @@
  {
   "alt_default_department": "Sales - AIIPL",
   "alt_reports_to": "Sales Director",
-  "alt_role_profile": "ALT Sales Manager",
+  "alt_role_profile": "Sales Manager",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Sales Manager",
@@ -197,7 +197,7 @@
  {
   "alt_default_department": "Sales - AIIPL",
   "alt_reports_to": "Sales Manager",
-  "alt_role_profile": "ALT Sales Engineer",
+  "alt_role_profile": "Sales Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Sales Engineer",
@@ -210,7 +210,7 @@
  {
   "alt_default_department": "Sales - AIIPL",
   "alt_reports_to": "Managing Director",
-  "alt_role_profile": "ALT Proposal Engineer",
+  "alt_role_profile": "Proposal Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Proposal Engineer",
@@ -223,7 +223,7 @@
  {
   "alt_default_department": "Sales - AIIPL",
   "alt_reports_to": "Managing Director",
-  "alt_role_profile": "ALT Sales Coordinator",
+  "alt_role_profile": "Sales Co-ordinator",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Sales Co-ordinator",
@@ -236,7 +236,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Operations Manager",
-  "alt_role_profile": "ALT Production Manager",
+  "alt_role_profile": "Production Manager",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Production Manager",
@@ -249,7 +249,7 @@
  {
   "alt_default_department": "Design - AIIPL",
   "alt_reports_to": "Operations Manager",
-  "alt_role_profile": "ALT Design Head",
+  "alt_role_profile": "Design Head",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Design Head",
@@ -262,7 +262,7 @@
  {
   "alt_default_department": "Design - AIIPL",
   "alt_reports_to": "Design Head",
-  "alt_role_profile": "ALT Design Engineer",
+  "alt_role_profile": "Design Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Design Engineer",
@@ -275,7 +275,7 @@
  {
   "alt_default_department": "Process Design - AIIPL",
   "alt_reports_to": "Operations Manager",
-  "alt_role_profile": "ALT Engineering Lead",
+  "alt_role_profile": "Process Design Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Process Design Engineer",
@@ -288,7 +288,7 @@
  {
   "alt_default_department": "Process Design - AIIPL",
   "alt_reports_to": "Process Design Engineer",
-  "alt_role_profile": "ALT Engineer",
+  "alt_role_profile": "Jr. Process Design Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Jr. Process Design Engineer",
@@ -301,7 +301,7 @@
  {
   "alt_default_department": "Automation - AIIPL",
   "alt_reports_to": "Operations Manager",
-  "alt_role_profile": "ALT Engineering Lead",
+  "alt_role_profile": "Sr. Automation Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Sr. Automation Engineer",
@@ -314,7 +314,7 @@
  {
   "alt_default_department": "Automation - AIIPL",
   "alt_reports_to": "Sr. Automation Engineer",
-  "alt_role_profile": "ALT Engineer",
+  "alt_role_profile": "Automation Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Automation Engineer",
@@ -327,7 +327,7 @@
  {
   "alt_default_department": "Quality Control - AIIPL",
   "alt_reports_to": "Operations Manager",
-  "alt_role_profile": "ALT Quality Controller",
+  "alt_role_profile": "Quality Controller",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Quality Controller",
@@ -340,7 +340,7 @@
  {
   "alt_default_department": "Quality Control - AIIPL",
   "alt_reports_to": "Quality Controller",
-  "alt_role_profile": "ALT Jr Quality Controller",
+  "alt_role_profile": "Jr. Quality Controller",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Jr. Quality Controller",
@@ -353,7 +353,7 @@
  {
   "alt_default_department": "Aftersales - AIIPL",
   "alt_reports_to": "Operations Manager",
-  "alt_role_profile": "ALT Aftersales Coordinator",
+  "alt_role_profile": "Aftersales Coordinator",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Aftersales Coordinator",
@@ -366,7 +366,7 @@
  {
   "alt_default_department": "Aftersales - AIIPL",
   "alt_reports_to": "Aftersales Coordinator",
-  "alt_role_profile": "ALT Engineer",
+  "alt_role_profile": "Process Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Process Engineer",
@@ -379,7 +379,7 @@
  {
   "alt_default_department": "Aftersales - AIIPL",
   "alt_reports_to": "Process Engineer",
-  "alt_role_profile": "ALT Engineer",
+  "alt_role_profile": "Jr. Process Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Jr. Process Engineer",
@@ -392,7 +392,7 @@
  {
   "alt_default_department": "Aftersales - AIIPL",
   "alt_reports_to": "Aftersales Coordinator",
-  "alt_role_profile": "ALT Service Engineer",
+  "alt_role_profile": "Service Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Service Engineer",
@@ -405,7 +405,7 @@
  {
   "alt_default_department": "Aftersales - AIIPL",
   "alt_reports_to": "Service Engineer",
-  "alt_role_profile": "ALT Service Engineer",
+  "alt_role_profile": "Jr. Service Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Jr. Service Engineer",
@@ -418,7 +418,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Production Manager",
-  "alt_role_profile": "ALT Production Supervisor",
+  "alt_role_profile": "Production Supervisor",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Production Supervisor",
@@ -431,7 +431,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Production Supervisor",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "Fabricator",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Fabricator",
@@ -444,7 +444,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Production Supervisor",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "Machinist",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Machinist",
@@ -457,7 +457,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Production Supervisor",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "Turner",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Turner",
@@ -470,7 +470,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Production Supervisor",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "Welder",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Welder",
@@ -483,7 +483,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Production Supervisor",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "Fitter",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Fitter",
@@ -496,7 +496,7 @@
  {
   "alt_default_department": "Production - AIIPL",
   "alt_reports_to": "Production Supervisor",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "Helper",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Helper",
@@ -509,7 +509,7 @@
  {
   "alt_default_department": "Electrical - AIIPL",
   "alt_reports_to": "Production Manager",
-  "alt_role_profile": "ALT Engineering Lead",
+  "alt_role_profile": "Electrical Head",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Electrical Head",
@@ -522,7 +522,7 @@
  {
   "alt_default_department": "Electrical - AIIPL",
   "alt_reports_to": "Electrical Head",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "Electrician",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Electrician",
@@ -535,7 +535,7 @@
  {
   "alt_default_department": "Electrical - AIIPL",
   "alt_reports_to": "Production Manager",
-  "alt_role_profile": "ALT Engineer",
+  "alt_role_profile": "Electrical Engineer",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Electrical Engineer",
@@ -548,7 +548,7 @@
  {
   "alt_default_department": "Stores - AIIPL",
   "alt_reports_to": "Production Manager",
-  "alt_role_profile": "ALT Store Keeper",
+  "alt_role_profile": "Store Keeper",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Store Keeper",
@@ -561,7 +561,7 @@
  {
   "alt_default_department": "Stores - AIIPL",
   "alt_reports_to": "Store Keeper",
-  "alt_role_profile": "ALT Store Assistant",
+  "alt_role_profile": "Store Assistant",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Store Assistant",
@@ -574,7 +574,7 @@
  {
   "alt_default_department": "Logistics - AIIPL",
   "alt_reports_to": "Production Manager",
-  "alt_role_profile": "ALT Logistics Executive",
+  "alt_role_profile": "Logistics Executive",
   "appraisal_template": null,
   "description": null,
   "designation_name": "Logistics Executive",
@@ -587,7 +587,7 @@
  {
   "alt_default_department": "Aftersales - AIIPL",
   "alt_reports_to": "Aftersales Coordinator",
-  "alt_role_profile": "ALT Shop Floor",
+  "alt_role_profile": "RO Operator",
   "appraisal_template": null,
   "description": null,
   "designation_name": "RO Operator",

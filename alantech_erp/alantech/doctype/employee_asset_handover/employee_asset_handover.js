@@ -30,6 +30,8 @@ frappe.ui.form.on("Employee Asset Handover", {
 		frm.set_df_property("items", "alt_banner_reqd", 1);
 		alt_handover_columns(frm);
 		alt_total_assets(frm);
+		// add form: the total is already under the asset cards; still set and saved (list column)
+		frm.toggle_display("total_assets", !frm.is_new());
 		if (frm.doc.docstatus === 1 && frm.doc.asset_movement) {
 			frm.add_custom_button(__("Asset Movement"), () => frappe.set_route("Form", "Asset Movement", frm.doc.asset_movement), __("View"));
 		}
@@ -42,7 +44,7 @@ frappe.ui.form.on("Employee Asset Handover", {
 	},
 
 	// The table starts empty, also for a Receipt opened from Employee > Return Assets: HR adds the
-	// assets with Add Multiple Assets or Get Assets Held by Employee (drawer cards, user request
+	// assets with Add Asset or Get Assets Held by Employee (drawer cards, user request
 	// 2026-12-08; it used to fill itself)
 	transaction_type(frm) {
 		alt_handover_columns(frm);
@@ -149,15 +151,16 @@ function alt_handover_columns(frm) {
 }
 
 // A new handover starts with an empty Assets table (new records open in the drawer, where it shows
-// "No assets added yet"); assets are added with Add Multiple Assets, or Get Assets Held for a Receipt.
+// "No assets added yet"); assets are added with Add Asset, or Get Assets Held for a Receipt.
 // This replaces the first empty row of ClickUp 14yr2e58jwx.
 (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
-	label: __("Add Multiple Assets"),
-	more_label: __("Pick more assets"),
+	label: __("Add Asset"),
+	hide_line_items: true,
+	hide_more: true, // Add Asset above the cards does the same
 	total_label: __("Total Assets (Sum of Qty)"),
 	noun: __("assets"),
 	empty(frm) {
-		const add = `<b>${__("Add Multiple Assets")}</b>`;
+		const add = `<b>${__("Add Asset")}</b>`;
 		if (frm.doc.transaction_type === "Receipt" && frm.doc.employee) {
 			return __("Use {0} to pick from inventory or fetch assets held by {1}.", [add, `<b>${frappe.utils.escape_html(frm.doc.employee)}</b>`]);
 		}
@@ -166,7 +169,7 @@ function alt_handover_columns(frm) {
 	pick: (frm) => alt_pick_assets(frm),
 };
 
-// Add Multiple Assets: every asset that can go on this handover (free ones for an Issue, the
+// Add Asset: every asset that can go on this handover (free ones for an Issue, the
 // employee's for a Receipt) with search, Asset Category and Location filters; the ticked ones become
 // rows, filled the way picking the Asset on a row fills it.
 function alt_pick_assets(frm) {

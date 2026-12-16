@@ -980,10 +980,25 @@ const alt_employee_banner = {
 		frm.set_intro(intro, intro ? "orange" : undefined);
 	},
 
+	// frm._alt_readiness_pending: the intro is about to change (payroll rules loading, or a field
+	// change waiting for the debounce). globalTabDesign.js (alantech_branding) keeps the readiness
+	// ring on its last correct number meanwhile, and redraws on the set_intro that follows.
+	settle(frm) {
+		frm._alt_readiness_pending = false;
+		frm._alt_banner_intro = null; // set_intro even when unchanged: the ring redraws on it
+		this.render(frm);
+	},
+
 	refresh(frm) {
 		frm._alt_banner_intro = null; // set_intro("") elsewhere on refresh: always draw again
-		this.render(frm);
-		if (!this.rules && !frm.is_new()) this.load_rules().then(() => this.render(frm));
+		if (!this.rules && !frm.is_new()) {
+			frm._alt_readiness_pending = true;
+			this.render(frm);
+			this.load_rules().then(() => this.settle(frm));
+		} else {
+			frm._alt_readiness_pending = false;
+			this.render(frm);
+		}
 	},
 
 	// any field of the open employee: one update once the typing settles
@@ -992,11 +1007,14 @@ const alt_employee_banner = {
 		this.installed = true;
 		const update = frappe.utils.debounce(() => {
 			const frm = window.cur_frm;
-			if (frm && frm.doctype === "Employee") this.render(frm);
+			if (frm && frm.doctype === "Employee") this.settle(frm);
 		}, 150);
 		frappe.model.on("Employee", "*", (fieldname, value, doc) => {
 			const frm = window.cur_frm;
-			if (frm && frm.doctype === doc.doctype && frm.docname === doc.name) update();
+			if (frm && frm.doctype === doc.doctype && frm.docname === doc.name) {
+				frm._alt_readiness_pending = true;
+				update();
+			}
 		});
 	},
 };
@@ -2023,5 +2041,96 @@ frappe.ui.form.on("Employee", {
 		if (!control.island) return;
 		control.unmount();
 		control.refresh_input();
+	},
+});
+
+// Bulk Actions: one dropdown on the Employee form in place of the "Create Assignments" group
+// (HRMS), the "Create Salary Structure" / "View Salary Structure" button and the "Assets" group.
+// The code that adds those buttons is unchanged (same permissions, status checks and actions):
+// their toolbar entries are only hidden, and the menu is built from them every time it opens, so
+// buttons added later (the HRMS masters check, the salary check) show without a refresh.
+// Create Assignment and Assets are submenus; the salary button is a plain row.
+const alt_bulk_actions = {
+	LABEL: __("Bulk Actions"),
+	ASSIGNMENTS: __("Create Assignments"),
+	ASSETS: __("Assets"),
+
+	setup(frm) {
+		const page = frm.page;
+		if (!page || !page.inner_toolbar || page.__alt_bulk_observer) return;
+		// buttons come and go on every refresh and after server checks: follow the toolbar
+		page.__alt_bulk_observer = new MutationObserver(() => alt_bulk_actions.sync(frm));
+		page.__alt_bulk_observer.observe(page.inner_toolbar[0], { childList: true, subtree: true });
+		alt_bulk_actions.sync(frm);
+	},
+
+	group(page, label) {
+		return page.inner_toolbar.find(`.inner-group-button[data-label="${encodeURIComponent(label)}"]`);
+	},
+
+	salary_buttons(page) {
+		return ALT_SALARY_BUTTONS.map((label) =>
+			page.inner_toolbar.find(`button[data-label="${encodeURIComponent(label)}"]`)
+		).filter(($btn) => $btn.length);
+	},
+
+	// rows of a hidden group, as its own dropdown would show them (clicking runs its handlers)
+	submenu(page, $group) {
+		if (!$group.length) return [];
+		return page.build_inner_group_options($group.children(".dropdown-menu"));
+	},
+
+	options(frm) {
+		const page = frm.page;
+		const items = [];
+		const assignments = this.submenu(page, this.group(page, this.ASSIGNMENTS));
+		if (assignments.length) items.push({ label: __("Create Assignment"), submenu: assignments });
+		this.salary_buttons(page).forEach(($btn) =>
+			items.push({
+				label: decodeURIComponent($btn.attr("data-label")),
+				onclick: () => $btn.trigger("click"),
+			})
+		);
+		const assets = this.submenu(page, this.group(page, this.ASSETS));
+		if (assets.length) items.push({ label: this.ASSETS, submenu: assets });
+		return items;
+	},
+
+	sync(frm) {
+		const page = frm.page;
+		const sources = [
+			this.group(page, this.ASSIGNMENTS),
+			this.group(page, this.ASSETS),
+			...this.salary_buttons(page),
+		].filter(($el) => $el.length);
+		sources.forEach(($el) => $el.addClass("alt-bulk-source").css("display", "none"));
+
+		let $bulk = page.inner_toolbar.children(".alt-bulk-actions");
+		if (!sources.length) {
+			$bulk.addClass("hide");
+			return;
+		}
+		if (!$bulk.length) {
+			// same markup as Frappe's group buttons, so clear_inner_toolbar tears it down too
+			$bulk = $(
+				`<div class="inner-group-button alt-bulk-actions" data-label="${encodeURIComponent(this.LABEL)}"></div>`
+			);
+			const $btn = frappe.ui
+				.button({ label: this.LABEL, icon_right: "chevrons-up-down", css_class: "ellipsis" })
+				.appendTo($bulk);
+			$bulk.data(
+				"es_dropdown",
+				new frappe.ui.Dropdown({ trigger: $btn, options: () => alt_bulk_actions.options(frm) })
+			);
+			// where the first of the replaced buttons was
+			$bulk.insertBefore(page.inner_toolbar.children(".alt-bulk-source").first());
+		}
+		$bulk.removeClass("hide");
+	},
+};
+
+frappe.ui.form.on("Employee", {
+	refresh(frm) {
+		alt_bulk_actions.setup(frm);
 	},
 });

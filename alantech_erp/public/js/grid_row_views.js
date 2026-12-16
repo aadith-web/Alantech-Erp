@@ -10,7 +10,7 @@
 //            with its description as subtitle and its Check fields as chips in the panel header.
 //            Ctrl+Up / Ctrl+Down: previous / next row, Esc: close
 //   edit     Frappe's own row form (every field, event and fetch as before), with a # chip and the
-//            status badge in the title, View Mode / previous / next / close beside its row actions,
+//            status badge in the title, View Mode / previous / next / close at the right of the title, row actions below,
 //            single-column sections laid out in 3 columns, the conditional panel as above, and
 //            Cancel (puts the row back as it was when opened) / Save & Close (closes; saves the
 //            document if it is already saved and has changes) in the footer
@@ -326,7 +326,7 @@
 			$shortcuts.replaceWith(shortcuts_html());
 			$w.find(".grid-footer-toolbar").append(`<div class="alt-rv-foot-actions">
 				<button type="button" class="btn alt-rv-btn" data-act="cancel">${__("Cancel")}</button>
-				<button type="button" class="btn alt-rv-btn is-primary" data-act="save">${icon("check", 14)}${__("Save & Close")}</button>
+				<button type="button" class="btn btn-primary alt-rv-btn" data-act="save">${icon("check", 14)}${__("Save & Close")}</button>
 			</div>`);
 			// core closes the row on any click in the heading / footer: handled (and stopped) on our
 			// own button groups, which sit inside them
@@ -425,7 +425,7 @@
 		if (!$top) {
 			$top = grid.__alt_rv_top = $(`<div class="alt-rv-top">
 				<span class="alt-rv-count"></span>
-				<button type="button" class="btn alt-rv-btn is-mint alt-rv-add">${icon("plus", 14)}${__("Add Row")}</button>
+				<button type="button" class="btn alt-rv-btn alt-rv-add">${icon("plus", 14)}${__("Add Row")}</button>
 			</div>`);
 			$top.on("click", ".alt-rv-add", (e) => {
 				e.stopPropagation();

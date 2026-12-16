@@ -1,0 +1,78 @@
+{% include "alantech_erp/templates/print_formats/alantech_page_open.html" %}
+{% set is_sales = doc.doctype in ["Sales Invoice", "Delivery Note"] %}
+{% set party = doc.get("customer_name") or doc.get("supplier_name") or "" %}
+{% set title = {"Sales Invoice": "Tax Invoice", "Delivery Note": "Delivery Note", "Purchase Order": "Purchase Order", "Purchase Invoice": "Purchase Invoice"}.get(doc.doctype, doc.doctype) %}
+<style>
+  .pd { font-family: Inter, Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #1a1a1a; line-height: 1.4; }
+  .pd h2 { margin: 0 0 3mm 0; font-size: 15pt; color: #2E74B5; text-align: center; letter-spacing: .5pt; }
+  .pd table { width: 100%; border-collapse: collapse; }
+  .pd .meta td { vertical-align: top; padding: 1mm 0; }
+  .pd .lbl { color: #555; width: 30mm; }
+  .pd .items { margin-top: 4mm; }
+  .pd .items th { background: #2E74B5; color: #fff; padding: 1.8mm 2mm; text-align: left; font-weight: 600; font-size: 9pt; }
+  .pd .items td { border-bottom: 0.2mm solid #cfd8e3; padding: 1.8mm 2mm; vertical-align: top; }
+  .pd .items tr { page-break-inside: avoid; }
+  .pd .r { text-align: right; }
+  .pd .tot { width: 75mm; margin-left: auto; margin-top: 3mm; }
+  .pd .tot td { padding: 1mm 2mm; }
+  .pd .tot .grand td { border-top: 0.4mm solid #2E74B5; font-weight: bold; color: #2E74B5; font-size: 10.5pt; }
+  .pd .words { margin-top: 3mm; font-style: italic; }
+  .pd .terms { margin-top: 5mm; font-size: 8.5pt; page-break-inside: avoid; }
+  .pd .terms b { color: #2E74B5; }
+  .pd .thumb { max-height: 12mm; max-width: 16mm; }
+</style>
+
+<div class="pd">
+  <h2>{{ title }}</h2>
+  <table class="meta"><tr>
+    <td style="width:55%">
+      <b>{{ _("Supplier") if not is_sales else _("Customer") }}:</b> {{ party }}<br>
+      {% if doc.address_display %}<div>{{ doc.address_display }}</div>{% endif %}
+    </td>
+    <td>
+      <table class="meta">
+        <tr><td class="lbl">{{ _("No.") }}</td><td><b>{{ doc.name }}</b></td></tr>
+        {% set d1 = doc.get("posting_date") or doc.get("transaction_date") %}
+        {% if d1 %}<tr><td class="lbl">{{ _("Date") }}</td><td>{{ frappe.utils.formatdate(d1) }}</td></tr>{% endif %}
+        {% if doc.get("due_date") %}<tr><td class="lbl">{{ _("Due Date") }}</td><td>{{ frappe.utils.formatdate(doc.due_date) }}</td></tr>{% endif %}
+        {% if doc.get("schedule_date") %}<tr><td class="lbl">{{ _("Required By") }}</td><td>{{ frappe.utils.formatdate(doc.schedule_date) }}</td></tr>{% endif %}
+        {% if doc.get("po_no") %}<tr><td class="lbl">{{ _("PO No.") }}</td><td>{{ doc.po_no }}</td></tr>{% endif %}
+        {% if doc.get("status") %}<tr><td class="lbl">{{ _("Status") }}</td><td>{{ _(doc.status) }}</td></tr>{% endif %}
+      </table>
+    </td>
+  </tr></table>
+
+  <table class="items">
+    <thead><tr>
+      <th style="width:8mm">#</th><th style="width:18mm">{{ _("Image") }}</th><th>{{ _("Item") }}</th>
+      <th class="r" style="width:18mm">{{ _("Qty") }}</th><th class="r" style="width:24mm">{{ _("Rate") }}</th><th class="r" style="width:26mm">{{ _("Amount") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in doc.items %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{% if row.image %}<img class="thumb" src="{{ row.image }}">{% endif %}</td>
+        <td><b>{{ row.item_name or row.item_code }}</b>
+          {% if row.item_code and row.item_name and row.item_code != row.item_name %}<br><span style="color:#666">{{ row.item_code }}</span>{% endif %}
+          {% if row.description and row.description != row.item_name %}<div style="font-size:8.5pt;color:#444">{{ row.description }}</div>{% endif %}</td>
+        <td class="r">{{ row.get_formatted("qty", doc) }} {{ row.uom or "" }}</td>
+        <td class="r">{{ row.get_formatted("rate", doc) }}</td>
+        <td class="r">{{ row.get_formatted("amount", doc) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="tot" style="page-break-inside:avoid">
+    <tr><td>{{ _("Total") }}</td><td class="r">{{ doc.get_formatted("total") }}</td></tr>
+    {% if doc.discount_amount %}<tr><td>{{ _("Discount") }}</td><td class="r">- {{ doc.get_formatted("discount_amount") }}</td></tr>{% endif %}
+    {% for t in doc.get("taxes") or [] %}{% if t.tax_amount %}
+    <tr><td>{{ t.description }}</td><td class="r">{{ t.get_formatted("tax_amount", doc) }}</td></tr>
+    {% endif %}{% endfor %}
+    <tr class="grand"><td>{{ _("Grand Total") }}</td><td class="r">{{ doc.get_formatted("grand_total") }}</td></tr>
+  </table>
+
+  {% if doc.in_words %}<div class="words"><b>{{ _("In Words") }}:</b> {{ doc.in_words }}</div>{% endif %}
+  {% if doc.terms %}<div class="terms"><b>{{ _("Terms and Conditions") }}</b><div>{{ doc.terms }}</div></div>{% endif %}
+</div>
+{% include "alantech_erp/templates/print_formats/alantech_page_close.html" %}
