@@ -3,7 +3,7 @@
 """Asset: Grouped Asset / Single Asset for the Asset Quantity (ClickUp 14yr2e58hv1).
 
 "Create As" (alt_asset_creation, a Select, so only one option at a time), next to Asset Quantity:
-- Grouped Asset (default, ERPNext's standard): Asset Quantity N is one Asset with quantity N.
+- Grouped Asset (ERPNext's standard): Asset Quantity N is one Asset with quantity N.
 - Single Asset: Asset Quantity N becomes N Assets of quantity 1. The submitted Asset is the first one;
   a background job (queue "long") splits the other N - 1 units off it with ERPNext's own Split Asset
   (asset.split_asset), one unit at a time, so the Net Purchase Amount, Opening Accumulated
@@ -30,8 +30,8 @@ FIELDS = {
 			"fieldname": FIELD,
 			"label": "Create As",
 			"fieldtype": "Select",
-			"options": f"{GROUPED}\n{SINGLE}",
-			"default": GROUPED,
+			"options": f"\n{GROUPED}\n{SINGLE}",
+			"default": "",
 			"insert_after": "asset_quantity",
 			"read_only_depends_on": "eval:doc.docstatus>0",
 			"no_copy": 1,

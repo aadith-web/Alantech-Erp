@@ -141,6 +141,8 @@ doctype_js = {
     "Shift Request": "public/js/shift_request.js",
     # view-only Holiday List for employees
     "Holiday List": "public/js/holiday_list.js",
+    # compact Condition box in the Taxable Salary Slabs table
+    "Income Tax Slab": "public/js/income_tax_slab.js",
     # one summary of the users created by an Employee import
     "Data Import": "public/js/data_import.js",
     # asterisk on collection offset sequences Lending requires when the Company has none

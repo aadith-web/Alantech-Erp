@@ -6,7 +6,7 @@ frappe.listview_settings["Document"] = {
 		const colours = { "Pending Approval": "orange", Approved: "green", Rejected: "red" };
 		if (!doc.approval_status) return;
 		return [__(doc.approval_status), colours[doc.approval_status] || "gray",
-		        `approval_status,=,${doc.approval_status}`];
+		`approval_status,=,${doc.approval_status}`];
 	},
 
 	// Expiring soon / expired banner above the list (ClickUp 14yr2e58g46): the documents the user can
@@ -59,12 +59,12 @@ function alt_doc_expiry_banner(listview) {
 			const more = rows.length > ALT_DOC_BANNER_MAX
 				? `<div class="text-muted small">${__("and {0} more", [rows.length - ALT_DOC_BANNER_MAX])}</div>` : "";
 			const colour = expired ? "red" : "yellow";
-			$(`<div class="alt-doc-expiry-banner form-message ${colour}" style="margin: var(--margin-sm) var(--margin-md); border-radius: var(--border-radius);">
+			$(`<div class="alt-doc-expiry-banner form-message ${colour}" style="margin: var(--margin-sm) -24px; border-radius: 0;">
 					<div><b>${__("Documents to update")}: ${heading}</b></div>
 					<ul style="margin: var(--margin-xs) 0 0; padding-left: 18px;">${items}</ul>${more}
 				</div>`).prependTo($parent);
 		})
-		.catch(() => {});
+		.catch(() => { });
 }
 
 // "Expiring Soon" / "Expired" next to the approval status of the rows shown

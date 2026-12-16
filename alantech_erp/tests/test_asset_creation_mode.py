@@ -24,10 +24,10 @@ from alantech_erp.setup import asset_creation_mode as mode
 
 
 class UnitTestCreateAsField(UnitTestCase):
-	def test_one_option_default_grouped(self):
+	def test_one_option_no_default(self):
 		df = frappe.get_meta("Asset").get_field(mode.FIELD)
-		self.assertEqual((df.fieldtype, df.label, df.default), ("Select", "Create As", "Grouped Asset"))
-		self.assertEqual(df.options.split("\n"), ["Grouped Asset", "Single Asset"])
+		self.assertEqual((df.fieldtype, df.label, df.default), ("Select", "Create As", ""))
+		self.assertEqual(df.options.split("\n"), ["", "Grouped Asset", "Single Asset"])
 		order = [f.fieldname for f in frappe.get_meta("Asset").fields]
 		self.assertEqual(order[order.index("asset_quantity") + 1], mode.FIELD)
 

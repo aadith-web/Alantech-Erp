@@ -371,7 +371,7 @@
 		const el = document.createElement("div");
 		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) ? " is-wide" : "") + (reqd ? " is-reqd" : "");
 		el.dataset.fieldname = df.fieldname;
-		const label = `<div class="alt-tc__label">${esc(__(df.label))}${reqd ? ' <span class="text-danger">*</span>' : ""}</div>`;
+		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
 		if (df.fieldtype !== "Button" && read_only(df, row, grid)) {
 			el.innerHTML = `${label}<div class="alt-tc__value"></div>`;
 			return {
