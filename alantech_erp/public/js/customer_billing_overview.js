@@ -40,7 +40,7 @@
 		P.position_cards = function () {
 			const cards = position_cards.call(this);
 			const b = this.billing;
-			if (!b || !b.rate) return cards;
+			if (!b || !b.available) return cards;
 			const amounts = {
 				[__("Net Sales")]: b.net_sales,
 				[__("Receivable")]: b.receivable,
