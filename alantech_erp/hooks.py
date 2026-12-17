@@ -57,7 +57,8 @@ app_include_css = [
 # All desk scripts are concatenated into one file to cut HTTP requests.
 # Source files live in public/js; regenerate with scripts/build_desk_bundle.sh after editing them.
 # Order inside the bundle matches the original list:
-#   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, customer_quick_entry,
+#   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, name_letters_only
+#   (person names: no digits, setup/person_names.py), customer_quick_entry,
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
@@ -532,6 +533,8 @@ doc_events = {
     "User": {"validate": [
         "alantech_erp.setup.loan_roles.user_validate",
         "alantech_erp.setup.user_management.user_validate",
+        # First / Middle / Last Name: letters only (setup/person_names.py)
+        "alantech_erp.setup.person_names.validate_person_names",
     ]},
     "Role Profile": {"validate": "alantech_erp.setup.user_management.role_profile_validate"},
     "Role": {"validate": "alantech_erp.setup.user_management.role_validate"},
@@ -591,6 +594,8 @@ doc_events = {
             "alantech_erp.setup.employee_nationality.validate_uae_ids",
             # Passport Number format (Indian Passport for India), unique; dates (same rules as Passport documents)
             "alantech_erp.setup.employee_nationality.validate_passport",
+            # First / Middle / Last Name: letters only (setup/person_names.py)
+            "alantech_erp.setup.person_names.validate_person_names",
             # UAN, ESIC, IFSC, MICR, PF, bank A/C, IBAN, names: formats (setup/employee_bank_details.py)
             "alantech_erp.setup.employee_bank_details.validate_bank_details",
             # Offer Date <= Date of Joining < Confirmation Date = Joining + Probation Period
@@ -714,6 +719,8 @@ doc_events = {
         "validate": [
             "alantech_erp.sales.customer_unique.validate",
             "alantech_erp.sales.customer.validate",
+            # names of a person: letters only (setup/person_names.py)
+            "alantech_erp.setup.person_names.validate_person_names",
         ],
         "onload": "alantech_erp.sales.customer.onload",
     },
@@ -725,7 +732,11 @@ doc_events = {
     # Email ID / Mobile No / Phone edited on a Lead go to its Contact (ERPNext only sets them on insert)
     "Lead": {
         # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
-        "validate": "alantech_erp.sales.lead.validate",
+        "validate": [
+            "alantech_erp.sales.lead.validate",
+            # First / Middle / Last Name: letters only (setup/person_names.py)
+            "alantech_erp.setup.person_names.validate_person_names",
+        ],
         "on_update": [
             "alantech_erp.sales.lead.on_update",
             # Address Line 1 on the Lead goes to its Address (sales/lead.py address_on_update)

@@ -9,6 +9,7 @@ FILES=(
   customer_billing_overview.js
   employee_profile_upload.js
   phone_control.js
+  name_letters_only.js
   customer_quick_entry.js
   address_quick_entry.js
   contact_quick_entry.js

@@ -24,6 +24,8 @@ the import (employee_validation.restore_plus_sign). Hooked as data_import_provid
 import_row keeps Frappe's normal insert / update.
 """
 
+from html import unescape
+
 import frappe
 from frappe import _
 from frappe.core.doctype.data_import.import_provider import ImportProvider
@@ -52,6 +54,7 @@ HOOK_FIELDS = {
     "alantech_erp.setup.employee_validation.validate_minimum_age": ("date_of_birth", "date_of_joining"),
     "alantech_erp.setup.employee_nationality.validate_indian_ids": ("alt_aadhaar_number", "pan_number"),
     "alantech_erp.setup.employee_nationality.validate_uae_ids": ("alt_emirates_id",),
+    "alantech_erp.setup.person_names.validate_person_names": ("first_name", "middle_name", "last_name"),
 }
 
 # HRMS / ERPNext Employee controller checks, in the order Employee.validate runs them
@@ -259,7 +262,7 @@ def error_message(exception):
 
 def pick_field(doc, fields, message):
     """Of the check's fields, the one whose value is in the message, else the first."""
-    plain = strip_html(message)
+    plain = unescape(strip_html(message))
     for fieldname in fields:
         value = cstr(doc.get(fieldname)).strip()
         if value and value in plain:
