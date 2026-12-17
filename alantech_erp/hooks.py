@@ -131,6 +131,8 @@ doctype_js = {
     "Employee": "public/js/employee.js",
     # Sub Bands table: enabled Sub Bands only (ClickUp 14yr2e586v1)
     "Employee Grade": "public/js/employee_grade.js",
+    # Actions (See CTC Break-up, Preview Salary Slip) inside Bulk Actions
+    "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
     "Lead": "public/js/lead.js",
     "Opportunity": "public/js/opportunity.js",
     "Quotation": "public/js/quotation.js",
