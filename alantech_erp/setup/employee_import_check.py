@@ -7,8 +7,7 @@ one error, re-uploaded and only then saw the next one. Now, when the file is upl
 when Start Import is clicked), every row is checked the way a save would check it, and each
 problem is listed in the import preview as "Row <n> - <Field>: <message>":
 
-- fields needed to create an employee (employee_validation.REQUIRED_ON_CREATE, one entry per
-  missing field) and the DocType's own mandatory fields;
+- no mandatory-field check: blank fields are never reported (the import saves them as they are);
 - email addresses (Company / Personal / Preferred Email);
 - every Employee validate hook in hooks.py (mobile number, Reports To, unique Employee Number and
   email, minimum age, Nationality, Aadhaar / PAN, ...), each run on its own so one error does not
@@ -31,7 +30,7 @@ from frappe.core.doctype.data_import.import_provider import ImportProvider
 from frappe.core.doctype.data_import.importer import INSERT, UPDATE, df_as_json, get_id_field
 from frappe.utils import cstr, strip_html
 
-from alantech_erp.setup.employee_validation import EMAIL_FIELDS, missing_required_fields
+from alantech_erp.setup.employee_validation import EMAIL_FIELDS
 
 DOCTYPE = "Employee"
 SAVEPOINT = "alt_employee_import_check"
@@ -63,9 +62,6 @@ CONTROLLER_CHECKS = (
     ("validate_reports_to", ("reports_to",)),
     ("validate_preferred_email", ("prefered_contact_email", "prefered_email")),
 )
-
-# Not filled in the file but set on save: naming series (Employee.autoname), name (validate)
-MANDATORY_SET_ON_SAVE = ("naming_series", "employee_name")
 
 # Must be unique across employees: also checked between the rows of the file
 UNIQUE_IN_FILE = (("employee_number",), EMAIL_FIELDS)
@@ -185,8 +181,6 @@ def check_employee(values, import_type):
         run(lambda path=path: frappe.get_attr(path)(doc, "validate"), HOOK_FIELDS.get(path, ()))
 
     errors += email_errors(doc)
-    if doc.is_new():
-        errors += missing_field_errors(doc)
 
     unique = []
     for error in errors:  # a check of HRMS and one of ours may report the same thing
@@ -231,25 +225,6 @@ def email_errors(doc):
         for email in split_emails(value):
             if not validate_email_address(email):
                 errors.append((df.fieldname, _("{0} is not a valid Email Address").format(frappe.bold(email))))
-    return errors
-
-
-def missing_field_errors(doc):
-    """One error per missing field: the DocType's mandatory fields and REQUIRED_ON_CREATE."""
-    errors = []
-    for fieldname, _message in doc._get_missing_mandatory_fields():
-        if fieldname not in MANDATORY_SET_ON_SAVE:
-            errors.append((fieldname, _("Value missing")))
-    # as in validate_required_on_create / validate_nationality: tests create bare employees
-    if frappe.flags.in_test and not frappe.flags.alt_check_employee_required:
-        return errors
-    for field in missing_required_fields(doc):
-        if field == EMAIL_FIELDS:
-            errors.append((None, _("Enter Company Email or Personal Email.")))
-        else:
-            errors.append((field, _("Value missing")))
-    if not (doc.get("alt_nationality") or "").strip() and doc.meta.has_field("alt_nationality"):
-        errors.append(("alt_nationality", _("Citizen is required. Please select Nationality.")))
     return errors
 
 

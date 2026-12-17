@@ -127,6 +127,9 @@ def validate_nationality(doc, method=None):
     (mandatory fields are not checked on edit)."""
     if frappe.flags.in_test and not frappe.flags.alt_check_employee_required:
         return
+    # Employee Data Import: mandatory fields are not checked
+    if frappe.flags.in_import:
+        return
     if (doc.get(FIELD) or "").strip() or not doc.is_new():
         return
     frappe.throw(
