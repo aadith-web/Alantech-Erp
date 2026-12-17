@@ -1292,6 +1292,57 @@ frappe.ui.form.on("Employee", {
 	},
 });
 
+// Personal > Address: Current Address and Permanent Address side by side (setup/employee_address.py).
+// The fields are labelled "Current City", "Permanent City" ... for Data Import and reports; under the
+// column headings the form shows the short label. State: a list for India, as on Address.
+const alt_address = {
+	KINDS: { current: __("Current Address"), permanent: __("Permanent Address") },
+	PARTS: { country: __("Country"), state: __("State"), city: __("City"), zip_code: __("ZIP Code") },
+
+	setup(frm) {
+		Object.entries(this.KINDS).forEach(([kind, heading]) => {
+			const $column = $(frm.get_field(`${kind}_address`)?.wrapper).closest(".form-column");
+			if ($column.length && !$column.children(".column-label").length) {
+				$("<div class='column-label'>").text(heading).prependTo($column);
+			}
+			// "Current Address Is" / "Permanent Address Is" first, above the Address; moved in the page, not
+			// by CSS order, so that Tab follows what is shown
+			const $type = $(frm.get_field(`${kind}_accommodation_type`)?.wrapper);
+			if ($type.index() > 0) $column.children("form").prepend($type);
+			const set_label = (fieldname, label) => {
+				frm.set_df_property(fieldname, "label", label);
+				const field = frm.get_field(fieldname);
+				const select = ["Link", "Autocomplete"].includes(field?.df.fieldtype);
+				// on the input: it is drawn already, with the long label in its placeholder
+				field?.$input?.attr("placeholder", select ? __("Select {0}", [label]) : __("Enter {0}", [label]));
+			};
+			set_label(`${kind}_address`, __("Address"));
+			Object.entries(this.PARTS).forEach(([part, label]) => set_label(`alt_${kind}_${part}`, label));
+			this.set_states(frm, kind);
+		});
+	},
+
+	set_states(frm, kind) {
+		const india = frm.doc[`alt_${kind}_country`] === "India";
+		const states = (india && frappe.boot.india_state_options) || [];
+		frm.get_field(`alt_${kind}_state`)?.set_data?.(states);
+		return states;
+	},
+
+	// India chosen after a state of another country was entered: pick the state again
+	country_changed(frm, kind) {
+		const states = this.set_states(frm, kind);
+		const state = frm.doc[`alt_${kind}_state`];
+		if (state && states.length && !states.includes(state)) frm.set_value(`alt_${kind}_state`, "");
+	},
+};
+
+frappe.ui.form.on("Employee", {
+	refresh: (frm) => alt_address.setup(frm),
+	alt_current_country: (frm) => alt_address.country_changed(frm, "current"),
+	alt_permanent_country: (frm) => alt_address.country_changed(frm, "permanent"),
+});
+
 // Salary: "Create Salary Structure" without a Salary Structure Assignment, "View Salary Structure"
 // with one, a draft or future-dated one included (ClickUp 14yr2e586v5 / 14yr2e59bna,
 // setup/salary_structure_button.py). Checked again on every refresh, when the form is shown again,

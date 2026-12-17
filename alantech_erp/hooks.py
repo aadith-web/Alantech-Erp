@@ -208,6 +208,8 @@ jinja = {
     "methods": [
         "alantech_erp.proposal.printing.get_offer_context",
         "alantech_erp.proposal.printing.get_cost_sheet_context",
+        # Offer Letter / Appointment Letter
+        "alantech_erp.setup.employee_address.employee_letter_address",
     ],
 }
 
@@ -1028,6 +1030,8 @@ after_migrate = [
     "alantech_erp.setup.designations.execute",
     "alantech_erp.setup.access.execute",
     "alantech_erp.setup.employee_fields.execute",
+    # Current / Permanent Address: Country, State, City, ZIP Code (setup/employee_address.py)
+    "alantech_erp.setup.employee_address.execute",
     # Bank Branch / PF-Gratuity date / Probation fields; Part 1 fields ticked in the import template
     "alantech_erp.setup.employee_payroll_fields.execute",
     # Nationality custom field, ticked in the import template
