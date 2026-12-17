@@ -1665,7 +1665,10 @@
      "delete"
     ],
     "Salary Slip": [
-     "read"
+     "read",
+     "write",
+     "submit",
+     "amend"
     ],
     "Salary Structure": [
      "read",

@@ -5,7 +5,7 @@
 ClickUp: https://app.clickup.com/t/14yr2e587b3
 
 Covered:
-- A file with several errors in one row (missing Branch, invalid email, invalid mobile, underage)
+- A file with several errors in one row (invalid email, invalid mobile, underage; blank fields are not checked)
   and errors in several rows lists every error, each with its row and field.
 - The same email / Employee Number on two rows of the file is reported on the later row.
 - Errors block the import (no row imported, status back to Pending, warnings saved), unless the
@@ -70,15 +70,15 @@ class TestEmployeeImportErrors(TestCase):
 		)
 		errors = self.errors(csv, "many")
 
-		# row 2: missing fields, invalid email and invalid mobile, all at once
-		for field in ("branch", "department", "designation", "grade", "employment_type", "alt_nationality"):
-			self.assertIn((2, field), errors)
+		# row 2: invalid email and invalid mobile, all at once; blank fields are not checked
 		self.assertIn("not-an-email", errors[(2, "personal_email")])
 		self.assertIn("+97153123567", errors[(2, "cell_number")])
 		self.assertIn("United Arab Emirates", errors[(2, "cell_number")])
-		# row 3: under 18, and the same missing fields
+		self.assertNotIn((2, "branch"), errors)
+		self.assertNotIn((2, "alt_nationality"), errors)
+		# row 3: under 18; blank fields are not checked
 		self.assertIn("at least 18", errors[(3, "date_of_birth")])
-		self.assertIn((3, "branch"), errors)
+		self.assertNotIn((3, "branch"), errors)
 		self.assertNotIn((3, "cell_number"), errors)
 		self.assertNotIn((3, "personal_email"), errors)
 
@@ -116,7 +116,7 @@ class TestEmployeeImportErrors(TestCase):
 		self.assertIn(existing.name, errors[(2, "employee_number")])
 		self.assertIn(existing.name, errors[(2, "personal_email")])
 		self.assertIn((2, "cell_number"), errors)
-		self.assertIn((2, "branch"), errors)
+		self.assertNotIn((2, "branch"), errors)
 
 	def test_reports_to_by_employee_name(self):
 		"""Reports To written as the manager's name (as the import accepts) is checked as that

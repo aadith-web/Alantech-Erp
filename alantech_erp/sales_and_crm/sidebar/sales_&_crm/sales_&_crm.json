@@ -445,6 +445,23 @@
    "collapsible": 1,
    "hidden": 0,
    "indent": 0,
+   "is_default_module": 0,
+   "item_type": "DocType",
+   "keep_closed": 0,
+   "label": "Deal",
+   "link_doctype": "DocType",
+   "link_to": "Opportunity",
+   "link_type": "DocType",
+   "open_in_new_tab": 1,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
    "is_default_module": 1,
    "item_type": "DocType",
    "keep_closed": 0,
@@ -1108,7 +1125,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-16 10:03:58.448426",
+ "modified": "2026-12-16 11:47:25.852403",
  "modified_by": "Administrator",
  "module": "Sales and CRM",
  "name": "Sales & CRM",
