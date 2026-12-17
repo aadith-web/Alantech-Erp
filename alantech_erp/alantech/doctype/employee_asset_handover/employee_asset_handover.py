@@ -659,3 +659,34 @@ def location_query(doctype, txt, searchfield, start, page_len, filters):
 		fields=["name"], order_by="name asc",
 		limit_start=start, limit_page_length=page_len, as_list=True,
 	)
+
+def _sees_all(user):
+    if user == "Administrator":
+        return True
+    roles = set(frappe.get_roles(user))
+    return any(
+        p.role in roles and p.role != "Employee" and p.read and not p.permlevel
+        for p in frappe.get_meta("Employee Asset Handover").permissions
+    )
+
+
+def _own_employee(user):
+    return frappe.db.get_value("Employee", {"user_id": user}, "name")
+
+
+def get_permission_query_conditions(user=None):
+    user = user or frappe.session.user
+    if _sees_all(user):
+        return ""
+    employee = _own_employee(user)
+    if not employee:
+        return "1=0"
+    return f"`tabEmployee Asset Handover`.employee = {frappe.db.escape(employee)}"
+
+
+def has_permission(doc, ptype=None, user=None):
+    user = user or frappe.session.user
+    if _sees_all(user):
+        return True
+    employee = _own_employee(user)
+    return bool(employee) and doc.employee == employee

@@ -289,6 +289,7 @@ permission_query_conditions = {
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.get_permission_query_conditions",
 	# Uniform Reissue Request: HR all; the employee their own; the store Approved / Issued ones (14yr2e590xt)
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_permission_query_conditions",
+	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.get_permission_query_conditions",
 }
 has_permission = {
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.has_permission",
@@ -305,6 +306,7 @@ has_permission = {
 	"Disciplinary Case": "alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.has_permission",
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.has_permission",
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.has_permission",
+	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.has_permission",
 	**{
 		doctype: f"{_SALES_HIERARCHY}.has_permission"
 		for doctype in (
@@ -1132,6 +1134,7 @@ after_migrate = [
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
+    "alantech_erp.setup.asset_handover.allow_employees_to_read_handover",
    
 
 ]
