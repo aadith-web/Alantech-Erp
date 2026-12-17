@@ -423,34 +423,82 @@ html[data-theme="dark"] input[type="checkbox"]:checked {
 	}
 }
 
-/* Employee > Address: two equal columns instead of the grid above. The doctype's own columns
-   are kept: Current Address with "Current Address Is" under it, beside Permanent Address with
-   "Permanent Address Is" under it. One column on phones, like the grid. */
+/* Employee > Address (setup/employee_address.py): Current Address beside Permanent Address, each a
+   column with its heading, then two fields of equal width per row: "Current / Permanent Address Is"
+   (moved up by employee.js) | Address, Country | State, City | ZIP Code. Address starts as high as
+   the other inputs and grows with its text.
+   One field per row where two do not fit (phones, tablets, the form drawer).
+   A line separates the two addresses: between them, or above the second one on phones, where they
+   are one under the other. 768px and the 24px gap: alantech_global_tab_design.css. */
 .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control),
-.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) > form {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
+	column-gap: 24px;
+	align-items: stretch; /* the line is as high as the longer address */
 }
 .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) {
 	/* Bootstrap's col-sm-6: the grid cell sets the width, the section body the gutter */
+	display: block;
 	flex: none;
 	width: auto;
+	min-width: 0;
 	max-width: none;
 	padding: 0;
 }
-/* "Current Address Is" / "Permanent Address Is" above their address */
-.std-form-layout .form-section[data-fieldname="address_section"] .frappe-control:is(
-	[data-fieldname="current_accommodation_type"], [data-fieldname="permanent_accommodation_type"]
-) {
-	order: -1;
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) > form {
+	display: grid;
+	/* at most two per row, each at least 170px wide */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, max(170px, calc(50% - 8px))), 1fr));
+	gap: 12px 16px;
+	align-items: start;
 }
-@media (max-width: 767px) {
+/* !important: alantech_branding gives long text a margin and a fixed height with it */
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) > form > .frappe-control[data-fieldtype="Small Text"] {
+	grid-column: auto;
+	grid-row: span 2; /* label and input tracks, as every other field (alantech_add_edit.css) */
+	margin-top: 0 !important;
+}
+/* a browser without field-sizing keeps the fixed height, with the resize handle */
+@supports (field-sizing: content) {
+	.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) > form > .frappe-control[data-fieldtype="Small Text"] textarea.form-control {
+		field-sizing: content;
+		height: auto !important;
+		min-height: var(--at-input-h, 30px);
+		padding-block: 4px;
+		line-height: 20px;
+		resize: none;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+	}
+}
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column > .column-label {
+	display: block;
+	margin-bottom: 12px;
+	color: var(--heading-color);
+	font-size: var(--text-lg);
+	font-weight: 600;
+}
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control):has([data-fieldname="permanent_address"]) {
+	position: relative;
+}
+.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control):has([data-fieldname="permanent_address"])::before {
+	content: "";
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: -12px;
+	border-inline-start: 1px solid var(--gtd-line, var(--border-color));
+}
+@media (max-width: 768px) {
 	.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control):has([data-fieldname="permanent_address"]) {
+		margin-top: 4px;
+		padding-top: 16px;
+	}
+	.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control):has([data-fieldname="permanent_address"])::before {
+		inset: 0 0 auto;
+		border-inline-start: 0;
+		border-top: 1px solid var(--gtd-line, var(--border-color));
 	}
 }
 
