@@ -197,6 +197,20 @@ class AlantechEmployee:
 	def validate_auto_user_creation(self):
 		pass
 
+	def update_user(self):
+		"""ERPNext's Employee.on_update re-saves the linked User (name, birth date, gender, image).
+		For a User holding an admin role that save is refused for anyone but a System Manager
+		(setup/user_management.user_validate), so saving the employee would fail for HR Managers
+		even when only the Exit or another employee field changed. Skip the sync for such a User;
+		a System Manager's saves still run it."""
+		from erpnext.setup.doctype.employee.employee import Employee
+
+		from alantech_erp.setup.user_management import ADMIN_ROLES, is_unrestricted
+
+		if not is_unrestricted() and set(frappe.get_roles(self.user_id)) & ADMIN_ROLES:
+			return
+		Employee.update_user(self)
+
 
 def employee_email(doc):
 	return doc.get("prefered_email") or doc.get("company_email") or doc.get("personal_email")

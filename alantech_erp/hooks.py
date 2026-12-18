@@ -529,6 +529,8 @@ doc_events = {
         "before_update_after_submit": "alantech_erp.setup.default_salary_structure.set_percentage_formulas",
     },
     "Dashboard Chart": {"validate": "alantech_erp.install.dashboard_chart_validate"},
+    # Dashboard "Show in Sidebar": the sidebar row follows the field (setup/sales_crm_dashboard.py)
+    "Dashboard": {"on_update": "alantech_erp.setup.sales_crm_dashboard.on_update"},
     # Loan Management flow (HR-F05-x): an HR Manager is also a Loan Manager
     # + only a System Manager gives / removes admin roles (setup/user_management.py, ClickUp 14yr2e5942j)
     "User": {"validate": [
