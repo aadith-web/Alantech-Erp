@@ -29,18 +29,30 @@ def keep_saving_on_error(doc, check, fields):
     except (frappe.ValidationError, frappe.DuplicateEntryError) as e:
         # frappe.throw also logged the message; it is shown after the save instead
         frappe.clear_last_message()
+        attempted = doc.flags.get("skipped_values") or {}
         for field in fields:
+            attempted[field] = doc.get(field)
             stored = None if doc.is_new() else frappe.db.get_value("Employee", doc.name, field)
             doc.set(field, stored)
+        doc.flags.skipped_values = attempted
         doc.flags.skipped_checks = (doc.flags.get("skipped_checks") or []) + [str(e)]
+
+
+# Fields whose typed value is not put back on the form after a partial save: the saved value is
+# the right one (a new Employee Number is given on insert).
+NOT_RESTORED_ON_SKIP = ("employee_number",)
 
 
 def show_skipped_checks(doc, method=None):
     """Employee.on_update: after a save that skipped a field (keep_saving_on_error), say which
-    field was not saved and why."""
+    field was not saved and why. The typed value stays on the form (not saved, so it is not in the
+    database) for the user to correct and save again."""
     skipped = doc.flags.get("skipped_checks")
     if not skipped:
         return
+    for field, value in (doc.flags.get("skipped_values") or {}).items():
+        if field not in NOT_RESTORED_ON_SKIP:
+            doc.set(field, value)
     frappe.msgprint(
         "<br>".join(_("Not saved") + ": " + message for message in skipped),
         title=_("Saved without some fields"),
