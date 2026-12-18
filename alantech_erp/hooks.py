@@ -76,6 +76,7 @@ app_include_css = [
 #   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
 #   sidebar_accordion (sidebar: menu groups start closed, one open at a time, active row opened and scrolled into view)
 #   connections_sidebar (forms without a Connections tab: its cards at the bottom of the right side panel)
+#   profile_first_name (Employee profile: "Only <first name> and HR" on the private section)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
     # Open Tasks on the Activities tab: status pill and task details popup with Edit (crm_task_details.js)

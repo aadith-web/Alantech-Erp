@@ -45,6 +45,7 @@ FILES=(
   sidebar_header_menu.js
   sidebar_accordion.js
   connections_sidebar.js
+  profile_first_name.js
 )
 OUT=alantech_desk_bundle.js
 {
