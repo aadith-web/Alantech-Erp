@@ -8877,7 +8877,7 @@
   "non_negative": 0,
   "options": "\nGrouped Asset\nSingle Asset",
   "permlevel": 0,
-  "placeholder": "Select Create As",
+  "placeholder": "Select",
   "precision": "",
   "print_hide": 0,
   "print_hide_if_no_value": 0,
