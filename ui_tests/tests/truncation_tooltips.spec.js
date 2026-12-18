@@ -11,6 +11,7 @@
 //   TT-05  a title that repeats the text: shown only when cut, never the browser's box; title put back
 //   TT-06  a read-only input and a select too narrow for their value
 //   TT-07  the Employee list: a cut-off cell shows its full text
+//   TT-08  the Employee profile (Vue island in a shadow root): a cut-off value, e.g. the email
 const { test, expect } = require("@playwright/test");
 const { execFileSync } = require("child_process");
 const path = require("path");
@@ -159,5 +160,34 @@ test.describe("Tooltips on truncated text", () => {
 		await page.hover("#tt-page-cut");
 		await expect(tooltip(page)).toHaveText(text);
 		await expect(anyTip(page)).toHaveCount(1);
+	});
+
+	test("TT-08 Employee profile (shadow root): a cut-off value", async () => {
+		const name = await page.evaluate(() =>
+			frappe.db.get_list("Employee", { fields: ["name"], limit: 1 }).then((r) => r[0]?.name));
+		test.skip(!name, "no Employee this user can open");
+		await page.goto(`/desk/employee/${name}#profile`);
+		await page.waitForFunction(() => [...document.querySelectorAll("*")].some((n) => n.shadowRoot?.querySelector("dd")), null, { timeout: 30000 });
+		// the email (or the first value) of the profile card, made too narrow for its text
+		const text = await page.evaluate(() => {
+			const root = [...document.querySelectorAll("*")].find((n) => n.shadowRoot?.querySelector("dd")).shadowRoot;
+			const dd = [...root.querySelectorAll("dd.truncate")].find((d) => d.querySelector("a[href^='mailto:']"))
+				|| [...root.querySelectorAll("dd.truncate")].find((d) => d.innerText.trim().length > 4);
+			if (!dd) return null;
+			if (dd.scrollWidth <= dd.clientWidth + 1) dd.style.maxWidth = "40px";
+			dd.id = "tt-shadow-cut";
+			return dd.innerText.replace(/\s+/g, " ").trim();
+		});
+		test.skip(!text, "no value on the profile card");
+		await away(page);
+		// Playwright's CSS locators pierce open shadow roots
+		await page.locator("#tt-shadow-cut").hover();
+		await expect(tooltip(page)).toHaveText(text);
+		await expect(anyTip(page)).toHaveCount(1);
+		// moving inside the island keeps it; leaving hides it
+		await page.locator("#tt-shadow-cut").hover({ position: { x: 2, y: 2 } });
+		await expect(tooltip(page)).toHaveText(text);
+		await away(page);
+		await expect(tooltip(page)).toHaveCount(0);
 	});
 });
