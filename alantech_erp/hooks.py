@@ -160,8 +160,6 @@ doctype_js = {
     "Employee Checkin": "public/js/employee_checkin.js",
     # Campaign owner, budget, costs, child campaigns and results (CRM C36)
     "Campaign": "public/js/campaign.js",
-    # Disable beside the Name box; full width once saved and the Name box is gone
-    "Gratuity Rule": "public/js/gratuity_rule.js",
 }
 extend_doctype_class = {
     # "Create User Automatically" without an email: no user, no error (setup/employee_user.py)
@@ -415,7 +413,7 @@ fixtures = [
         ["name", "=", "Purchase Invoice-main-default_print_format"],
         # User form: First / Middle / Last Name on one row, Email after them
         ["name", "=", "User-main-field_order"],
-        # Gratuity Rule form: Disable beside Name, not in a section of its own (fixtures: alt_name_column)
+        # Gratuity Rule form: Disable after Minimum Year for Gratuity, not in a section of its own
         ["name", "=", "Gratuity Rule-main-field_order"],
         # Gratuity Rule list: Status switch column (public/js/gratuity_rule_list.js)
         ["name", "=", "Gratuity Rule-disable-in_list_view"],
