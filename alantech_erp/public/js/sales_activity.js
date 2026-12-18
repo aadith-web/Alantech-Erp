@@ -245,8 +245,17 @@ frappe.provide("alantech.activity");
 			frappe.route_options = { reference_doctype: frm.doctype, reference_name: frm.doc.name };
 			frappe.set_route("List", "Sales Activity");
 		});
+		// Headline under the form title: red when a follow-up is overdue, orange when tasks are pending.
+		// Permanent so it stays visible; cleared again once nothing is pending.
 		if (s.overdue_count) {
-			frm.dashboard.set_headline(__("{0} overdue follow-up(s) on this record.", [s.overdue_count]), "red");
+			frm.dashboard.set_headline(__("{0} overdue follow-up(s) on this record.", [s.overdue_count]), "red", true);
+			frm._alt_activity_headline = true;
+		} else if (s.pending_count) {
+			frm.dashboard.set_headline(__("{0} pending task(s) on this record.", [s.pending_count]), "orange", true);
+			frm._alt_activity_headline = true;
+		} else if (frm._alt_activity_headline) {
+			frm.dashboard.clear_headline();
+			frm._alt_activity_headline = false;
 		}
 	}
 

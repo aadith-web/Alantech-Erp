@@ -167,6 +167,8 @@ doctype_list_js = {
     # "Create Category Chain": a Category with its Sub and Micro Categories in one save (setup/item_category_chain.py)
     "Item Category Master": "public/js/item_category_master_list.js",
     "Employee": "public/js/employee_list.js",
+    # Search records box also finds Mobile No / WhatsApp (sales lead list)
+    "Lead": "public/js/lead_list.js",
     "Holiday List Assignment": "public/js/holiday_list_assignment_list.js",
     # Add Loan lists the Approved Loan Applications without a Loan (HR-F05-x)
     "Loan": "public/js/loan_list.js",
@@ -1034,6 +1036,8 @@ after_migrate = [
     "alantech_erp.setup.shift_times.execute",
     "alantech_erp.setup.leave_fields.execute",
     "alantech_erp.setup.sales_flow.execute",
+    # Lead ID CRM-LEAD-YY-##### and Mobile No / WhatsApp searchable with "Like" in the list
+    "alantech_erp.setup.lead_numbering_and_search.execute",
     # "Opportunity" shown as "Deal" on forms, sections, reports (Translation records)
     "alantech_erp.setup.deal_labels.execute",
     # Address Postal Code optional (setup/address_pincode.py)
