@@ -47,6 +47,28 @@ def validate(doc, method=None):
 			frappe.throw(error, frappe.InvalidPhoneNumberError, title=_("Invalid {0}").format(_(label)))
 		doc.set(field, format_mobile_number(value))
 
+	doc.mobile_search = mobile_search_text(doc.get("mobile_no"), doc.get("whatsapp_no"))
+
+
+def mobile_search_text(*numbers):
+	"""Digits-only copy of Mobile No / WhatsApp for the list search (Lead.mobile_search): country
+	code + number, the number with its trunk 0 and the number alone, so a search finds +971-50...,
+	00971... and 050... alike. Searched with the digits only (listSearch.js alt_search_digit_fields)."""
+	import phonenumbers
+
+	parts = []
+	for number in numbers:
+		raw = cstr(number).strip()
+		if not raw:
+			continue
+		try:
+			parsed = phonenumbers.parse(raw)
+			national = phonenumbers.national_significant_number(parsed)
+			parts += [f"{parsed.country_code}{national}", f"0{national}", national]
+		except phonenumbers.NumberParseException:
+			parts.append(re.sub(r"\D", "", raw))
+	return " ".join(dict.fromkeys(p for p in parts if p))
+
 
 class AlantechLead(Lead):
 	"""ERPNext makes a Contact for a new Lead. A Lead with neither Mobile No nor Email ID gets none,
@@ -61,6 +83,10 @@ class AlantechLead(Lead):
 		"""Same number in another format ("+91 98470 12345" / "09847012345") counts as the same Mobile No."""
 		from alantech_erp.sales.customer_unique import mobile_key
 
+		# New leads and changed numbers only: a save that leaves the number as it is is not blocked
+		# by an older duplicate (the Yes / No prompt works the same way, see find_lead_conflicts)
+		if not (self.is_new() or self.has_value_changed("mobile_no")):
+			return
 		key = mobile_key(self.mobile_no) if self.mobile_no else None
 		if not key:
 			return
@@ -85,6 +111,8 @@ class AlantechLead(Lead):
 
 	def check_email_id_is_unique(self):
 		"""ERPNext's check, but the message names each lead (its title and ID) that already has the email."""
+		if not (self.is_new() or self.has_value_changed("email_id")):
+			return  # new leads and changed emails only, as the Mobile No check
 		if not self.email_id or frappe.db.get_single_value("CRM Settings", "allow_lead_duplication_based_on_emails"):
 			return
 		duplicates = frappe.get_all(
@@ -143,8 +171,18 @@ def _lead_conflicts(lead, mobile_no=None, email_id=None):
 
 @frappe.whitelist()
 def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
-	"""Shown as Yes / No before a lead is saved with a Mobile No / Email ID another lead has."""
+	"""Shown as Yes / No before a lead is saved with a Mobile No / Email ID another lead has.
+	A value the saved lead already has is not checked again: an older duplicate must not block
+	saving a change to another field."""
+	from alantech_erp.sales.customer_unique import email_key, mobile_key
+
 	frappe.has_permission("Lead", "read", throw=True)
+	if lead:
+		saved = frappe.db.get_value("Lead", lead, ["mobile_no", "email_id"], as_dict=True) or {}
+		if mobile_no and mobile_key(mobile_no) == mobile_key(saved.get("mobile_no")):
+			mobile_no = None
+		if email_id and email_key(email_id) == email_key(saved.get("email_id")):
+			email_id = None
 	rows = _lead_conflicts(lead or None, mobile_no, email_id)
 	for row in rows:  # leads the user may not open: no name, no link
 		if not frappe.has_permission("Lead", "read", row["lead"]):

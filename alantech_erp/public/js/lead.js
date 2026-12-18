@@ -17,8 +17,22 @@ frappe.ui.form.on("Lead", {
   },
   salutation(frm) {
     alantech.salutation_in_first_name(frm);
+    alt_lead_sync_full_name(frm);
   },
+  // Full Name (lead_name) follows the name parts while typing, as the server builds it on save
+  // (ERPNext Lead.set_full_name). An empty First Name leaves Full Name as it is.
+  first_name: (frm) => alt_lead_sync_full_name(frm),
+  middle_name: (frm) => alt_lead_sync_full_name(frm),
+  last_name: (frm) => alt_lead_sync_full_name(frm),
 });
+
+function alt_lead_sync_full_name(frm) {
+  if (!frm.doc.first_name) return;
+  const full_name = [frm.doc.salutation, frm.doc.first_name, frm.doc.middle_name, frm.doc.last_name]
+    .filter(Boolean)
+    .join(" ");
+  if (frm.doc.lead_name !== full_name) frm.set_value("lead_name", full_name);
+}
 
 // Mobile No and WhatsApp: country code picker + mobile number check as on the Employee form
 // (employee.js cell_number). The server checks again on save (alantech_erp/sales/lead.py).

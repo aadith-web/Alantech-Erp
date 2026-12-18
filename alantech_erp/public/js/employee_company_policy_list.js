@@ -95,6 +95,10 @@
 	}
 
 	function employee_from_route() {
+		// The Employee form's route, wherever it is opened: HR Setup, HR & Payroll, or the Employee Self
+		// Service portal (/desk/employee-self-service/...), where the signed-in user's own record opens.
+		const route = frappe.get_route ? frappe.get_route() : [];
+		if (route[0] === "Form" && route[1] === "Employee" && route[2]) return route[2];
 		const path = window.location.pathname;
 		if (!path.includes("/hr-setup/employee/")) return null;
 		const name = path.split("/hr-setup/employee/")[1].split("/")[0];
