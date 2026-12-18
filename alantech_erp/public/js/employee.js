@@ -825,9 +825,10 @@ const alt_inline_mandatory = {
 
 const alt_employee_required = {
 	toggle(frm) {
-		// nothing is mandatory on a new employee, on the form or on the server (employee_validation.py)
+		// a new employee needs only these to be created (employee_validation.ALWAYS_ON_CREATE);
+		// the rest is marked required once the employee is saved
 		ALT_EMPLOYEE_REQUIRED.forEach((field) =>
-			frm.toggle_reqd(field, !frm.is_new() || ["first_name", "gender"].includes(field))
+			frm.toggle_reqd(field, !frm.is_new() || ["first_name", "gender", "date_of_joining"].includes(field))
 		);
 		if (frm.doc.designation === ALT_TOP_DESIGNATION) frm.toggle_reqd("reports_to", false);
 		const hint = "";
@@ -1028,12 +1029,11 @@ frappe.ui.form.on("Employee", {
 	},
 });
 
-// Nationality (Citizen) is mandatory on new and existing employees (ClickUp 14yr2e57r7h). The
-// server refuses a new employee without it and never lets it be cleared
-// (setup/employee_nationality.py); older employees are asked for it on their next edit here.
+// Nationality (Citizen) is asked after creation, not to create the employee (ClickUp 14yr2e57r7h).
+// It is shown as required on a saved employee only (setup/employee_nationality.py).
 frappe.ui.form.on("Employee", {
 	refresh(frm) {
-		frm.toggle_reqd("alt_nationality", true);
+		frm.toggle_reqd("alt_nationality", !frm.is_new());
 	},
 });
 
