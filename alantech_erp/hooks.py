@@ -77,6 +77,8 @@ app_include_css = [
 #   connections_sidebar (forms without a Connections tab: its cards at the bottom of the right side panel)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
+    # Open Tasks on the Activities tab: status pill and task details popup with Edit (crm_task_details.js)
+    _versioned("/assets/alantech_erp/js/crm_task_details.js"),
 ]
 
 # include js, css files in header of web template
@@ -598,6 +600,8 @@ doc_events = {
             "alantech_erp.alantech.doctype.uniform_deduction.uniform_deduction.employee_validate",
         ],
         "on_update": [
+            # a save that left out a field failing its check says so (setup/employee_validation.py)
+            "alantech_erp.setup.employee_validation.show_skipped_checks",
             "alantech_erp.org_structure.sync_user_role_profile",
             # Department / Reports To / Designation changed: user's role profile and own-record restriction
             "alantech_erp.setup.employee_user.sync_user_access",

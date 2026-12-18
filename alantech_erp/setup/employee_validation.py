@@ -3,15 +3,58 @@
 import frappe
 from frappe import _
 
+def from_form_save():
+    """True while the Employee form is saved (desk save), not Data Import, a script or an API insert."""
+    return frappe.form_dict.get("cmd") == "frappe.desk.form.save.savedocs"
+
+
 def ignore_mandatory_on_create(doc, method=None):
     """Employee.before_validate: Frappe's mandatory check does not block an Employee row of a
-    Data Import. Form saves keep Frappe's mandatory check."""
-    if frappe.flags.in_import:
+    Data Import. A new employee saved from the form is checked only for ALWAYS_ON_CREATE
+    (validate_required_on_create); the other DocType-mandatory fields (Date of Birth, Company,
+    Status, Aadhaar / PAN, Emirates ID...) come after creation."""
+    if frappe.flags.in_import or (doc.is_new() and from_form_save()):
         doc.flags.ignore_mandatory = True
+
+
+def keep_saving_on_error(doc, check, fields):
+    """Partial save, Employee form only: a check that fails does not stop the other fields of the
+    Employee being saved. The fields it checks go back to their saved value (blank on a new
+    employee) and the save goes on. The error is shown after the save (show_skipped_checks).
+    Data Import, scripts and API inserts keep every check as it is."""
+    if frappe.flags.in_import or not from_form_save():
+        return check()
+    try:
+        check()
+    except (frappe.ValidationError, frappe.DuplicateEntryError) as e:
+        # frappe.throw also logged the message; it is shown after the save instead
+        frappe.clear_last_message()
+        for field in fields:
+            stored = None if doc.is_new() else frappe.db.get_value("Employee", doc.name, field)
+            doc.set(field, stored)
+        doc.flags.skipped_checks = (doc.flags.get("skipped_checks") or []) + [str(e)]
+
+
+def show_skipped_checks(doc, method=None):
+    """Employee.on_update: after a save that skipped a field (keep_saving_on_error), say which
+    field was not saved and why."""
+    skipped = doc.flags.get("skipped_checks")
+    if not skipped:
+        return
+    frappe.msgprint(
+        "<br>".join(_("Not saved") + ": " + message for message in skipped),
+        title=_("Saved without some fields"),
+        indicator="orange",
+    )
+
 
 def validate_unique_employee(doc, method=None):
     """Employee.validate: block a second employee with the same Employee Number, in any company.
     The number cannot be changed once saved (set_only_once, see employee_fields.py)."""
+    keep_saving_on_error(doc, lambda: _check_unique_employee(doc), ["employee_number"])
+
+
+def _check_unique_employee(doc):
     if not doc.employee_number:
         return
     doc.employee_number = doc.employee_number.strip()
@@ -47,30 +90,34 @@ EMAIL_FIELDS = ("company_email", "personal_email")
 def validate_unique_email(doc, method=None):
     """Employee.validate: block an email (company or personal) that another employee already has.
     Checked for new employees and changed emails only, so older records that share an email can
-    still be saved."""
+    still be saved. Only the email that is taken goes back; the other one is still saved."""
     for field in EMAIL_FIELDS:
-        email = (doc.get(field) or "").strip()
-        if not email or not (doc.is_new() or doc.has_value_changed(field)):
-            continue
-        doc.set(field, email)
-        duplicate = None
-        for other_field in EMAIL_FIELDS:
-            duplicate = frappe.db.get_value(
-                "Employee",
-                {other_field: email, "name": ["!=", doc.name or ""]},
-                ["name", "employee_name"],
-                as_dict=True,
-            )
-            if duplicate:
-                break
+        keep_saving_on_error(doc, lambda: _check_unique_email(doc, field), [field])
+
+
+def _check_unique_email(doc, field):
+    email = (doc.get(field) or "").strip()
+    if not email or not (doc.is_new() or doc.has_value_changed(field)):
+        return
+    doc.set(field, email)
+    duplicate = None
+    for other_field in EMAIL_FIELDS:
+        duplicate = frappe.db.get_value(
+            "Employee",
+            {other_field: email, "name": ["!=", doc.name or ""]},
+            ["name", "employee_name"],
+            as_dict=True,
+        )
         if duplicate:
-            frappe.throw(
-                _("Email {0} already belongs to {1} ({2}).").format(
-                    frappe.bold(email), frappe.bold(duplicate.employee_name), duplicate.name
-                ),
-                frappe.DuplicateEntryError,
-                title=_("Duplicate Employee"),
-            )
+            break
+    if duplicate:
+        frappe.throw(
+            _("Email {0} already belongs to {1} ({2}).").format(
+                frappe.bold(email), frappe.bold(duplicate.employee_name), duplicate.name
+            ),
+            frappe.DuplicateEntryError,
+            title=_("Duplicate Employee"),
+        )
 
 
 # Employee Numbers run E001, E002, ...; a new employee without one gets the next. The last number
@@ -153,6 +200,10 @@ def validate_mobile_number(doc, method=None):
     Checked for new employees and changed numbers only (old numbers: patches/v16/employee_mobile_country_code)."""
     if not doc.cell_number or not (doc.is_new() or doc.has_value_changed("cell_number")):
         return
+    keep_saving_on_error(doc, lambda: _check_mobile_number_on_save(doc), ["cell_number"])
+
+
+def _check_mobile_number_on_save(doc):
     error = None
     if frappe.flags.in_import:
         doc.cell_number = restore_plus_sign(doc.cell_number)
@@ -274,12 +325,16 @@ def age_on(date_of_birth, on_date):
 def validate_minimum_age(doc, method=None):
     """Employee.validate: 18 or older on the Date of Joining. New employees and changed Date of
     Birth / Date of Joining only, so system saves of older records are not blocked."""
-    from frappe.utils import formatdate, today
-
     if not doc.date_of_birth:
         return
     if not (doc.is_new() or doc.has_value_changed("date_of_birth") or doc.has_value_changed("date_of_joining")):
         return
+    keep_saving_on_error(doc, lambda: _check_minimum_age(doc), ["date_of_birth", "date_of_joining"])
+
+
+def _check_minimum_age(doc):
+    from frappe.utils import formatdate, today
+
     on_date = doc.date_of_joining or today()
     age = age_on(doc.date_of_birth, on_date)
     if age >= MINIMUM_AGE:
@@ -310,7 +365,7 @@ REQUIRED_ON_CREATE = (
 
 
 # still required on first creation; the rest of REQUIRED_ON_CREATE is not (see validate_required_on_create)
-ALWAYS_ON_CREATE = ("first_name", "gender")
+ALWAYS_ON_CREATE = ("first_name", "gender", "date_of_joining")
 
 
 def missing_required_fields(doc):

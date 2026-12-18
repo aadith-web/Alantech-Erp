@@ -123,20 +123,9 @@ def execute():
 
 
 def validate_nationality(doc, method=None):
-    """Employee.validate: Nationality needed on a new employee. A saved employee is saved as it is
-    (mandatory fields are not checked on edit)."""
-    if frappe.flags.in_test and not frappe.flags.alt_check_employee_required:
-        return
-    # Employee Data Import: mandatory fields are not checked
-    if frappe.flags.in_import:
-        return
-    if (doc.get(FIELD) or "").strip() or not doc.is_new():
-        return
-    frappe.throw(
-        _("Citizen is required. Please select Nationality."),
-        frappe.MandatoryError,
-        title=_("Missing Fields"),
-    )
+    """Employee.validate: Nationality is not needed to create an employee; it is asked after creation
+    (the form shows it as required on a saved employee). A saved employee is saved as it is."""
+    return
 
 
 class InvalidIdentityNumberError(frappe.ValidationError):
