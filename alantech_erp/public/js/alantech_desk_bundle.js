@@ -845,6 +845,10 @@ function alt_digits_only(control) {
 	}
 
 	function employee_from_route() {
+		// The Employee form's route, wherever it is opened: HR Setup, HR & Payroll, or the Employee Self
+		// Service portal (/desk/employee-self-service/...), where the signed-in user's own record opens.
+		const route = frappe.get_route ? frappe.get_route() : [];
+		if (route[0] === "Form" && route[1] === "Employee" && route[2]) return route[2];
 		const path = window.location.pathname;
 		if (!path.includes("/hr-setup/employee/")) return null;
 		const name = path.split("/hr-setup/employee/")[1].split("/")[0];
@@ -1194,6 +1198,10 @@ function alt_digits_only(control) {
 	}
 
 	function employee_from_route() {
+		// The Employee form's route, wherever it is opened: HR Setup, HR & Payroll, or the Employee Self
+		// Service portal (/desk/employee-self-service/...), where the signed-in user's own record opens.
+		const route = frappe.get_route ? frappe.get_route() : [];
+		if (route[0] === "Form" && route[1] === "Employee" && route[2]) return route[2];
 		const path = window.location.pathname;
 		if (!path.includes("/hr-setup/employee/")) return null;
 		const name = path.split("/hr-setup/employee/")[1].split("/")[0];
@@ -1718,8 +1726,17 @@ frappe.provide("alantech.activity");
 			frappe.route_options = { reference_doctype: frm.doctype, reference_name: frm.doc.name };
 			frappe.set_route("List", "Sales Activity");
 		});
+		// Headline under the form title: red when a follow-up is overdue, orange when tasks are pending.
+		// Permanent so it stays visible; cleared again once nothing is pending.
 		if (s.overdue_count) {
-			frm.dashboard.set_headline(__("{0} overdue follow-up(s) on this record.", [s.overdue_count]), "red");
+			frm.dashboard.set_headline(__("{0} overdue follow-up(s) on this record.", [s.overdue_count]), "red", true);
+			frm._alt_activity_headline = true;
+		} else if (s.pending_count) {
+			frm.dashboard.set_headline(__("{0} pending task(s) on this record.", [s.pending_count]), "orange", true);
+			frm._alt_activity_headline = true;
+		} else if (frm._alt_activity_headline) {
+			frm.dashboard.clear_headline();
+			frm._alt_activity_headline = false;
 		}
 	}
 
