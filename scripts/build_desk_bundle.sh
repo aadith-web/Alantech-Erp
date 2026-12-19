@@ -8,6 +8,7 @@ FILES=(
   custom_button_permission.js
   customer_billing_overview.js
   employee_profile_upload.js
+  employee_open_loader.js
   phone_control.js
   customer_quick_entry.js
   address_quick_entry.js
