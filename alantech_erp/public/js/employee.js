@@ -3,6 +3,7 @@
 
 frappe.ui.form.on("Employee", {
 	refresh(frm) {
+		window.alt_release_employee_open_loader?.(); // the form has drawn: end the Add Employee loader
 		alt_employee_docs.render(frm);
 		alt_notice_period.render(frm);
 		alt_hr_only_sections(frm);
