@@ -5,12 +5,12 @@ A Dashboard form has a Link field "Show in Sidebar" (alt_sidebar). Saving the Da
   the sidebar already has a row for it;
 - removes that row from the sidebar it was in before, if the field changed.
 
-The Sales & CRM sidebar is the exception: it shows one dashboard at a time. Choosing it on a
-Dashboard makes that Dashboard the only one in Sales & CRM (the others lose the field and their rows).
+The Sales & CRM and HR & Payroll sidebars are the exception: they show one dashboard at a time.
+Choosing one of them on a Dashboard makes that Dashboard the only one in that sidebar (the others
+lose the field and their rows).
 
-The CRM dashboard page has a dropdown (sidebar_dashboard_options / set_sidebar_dashboard) that does
-the same as the Sales & CRM choice on the Dashboard form, and sidebar_payload hands the desk the
-sidebars after a change, so the sidebar redraws without a reload.
+The dashboard pages have a picker (sidebar_dashboard_options) that lists the Dashboards of their
+sidebar; picking one there draws it on the page and does not change the sidebar.
 """
 
 import frappe
@@ -18,6 +18,7 @@ import frappe
 from alantech_erp.setup import sidebar_permissions as sp
 
 SIDEBAR = "Sales & CRM"
+ONE_DASHBOARD_SIDEBARS = {"Sales & CRM", "HR & Payroll"}
 FIELD = "alt_sidebar"
 DASHBOARD_ICON = "layout-dashboard"
 
@@ -25,11 +26,11 @@ DASHBOARD_ICON = "layout-dashboard"
 ROW_META = {"name", "parent", "parenttype", "parentfield", "idx", "doctype", "docstatus", "modified", "modified_by", "creation", "owner"}
 
 
-def selected_dashboard():
-	"""The Dashboard the Sales & CRM sidebar shows (its Dashboard row's Link To), or None."""
+def selected_dashboard(sidebar=SIDEBAR):
+	"""The Dashboard the sidebar shows (its Dashboard row's Link To), or None."""
 	rows = frappe.get_all(
 		"Sidebar Item",
-		filters={"parent": SIDEBAR, "parenttype": "Sidebar", "type": "Link", "link_type": "Dashboard"},
+		filters={"parent": sidebar, "parenttype": "Sidebar", "type": "Link", "link_type": "Dashboard"},
 		pluck="link_to",
 		order_by="idx asc",
 		limit=1,
@@ -103,19 +104,19 @@ def _save_items(sidebar, items):
 	sidebar.save(ignore_permissions=True)
 
 
-def sync_sidebar(dashboard):
-	"""Make the Sales & CRM Sidebar show one Dashboard row, to `dashboard` (None: none).
+def sync_sidebar(dashboard, sidebar=SIDEBAR):
+	"""Make `sidebar` show one Dashboard row, to `dashboard` (None: none).
 
 	Returns True when the record was saved.
 	"""
-	if not frappe.db.exists("Sidebar", SIDEBAR):
+	if not frappe.db.exists("Sidebar", sidebar):
 		return False
-	sidebar = frappe.get_doc("Sidebar", SIDEBAR)
-	current = [row.as_dict() for row in sidebar.items]
+	doc = frappe.get_doc("Sidebar", sidebar)
+	current = [row.as_dict() for row in doc.items]
 	new = single_dashboard_items(current, dashboard)
 	if [_row_key(i) for i in new] == [_row_key(i) for i in current]:
 		return False
-	_save_items(sidebar, new)
+	_save_items(doc, new)
 	return True
 
 
@@ -151,25 +152,30 @@ def on_update(doc, method=None):
 
 	if prev and frappe.db.exists("Sidebar", prev):
 		remove_dashboard_row(prev, doc.name)
-	if cur == SIDEBAR:
-		# one dashboard in Sales & CRM: the others lose the field, then the row is set
+	if cur in ONE_DASHBOARD_SIDEBARS:
+		# one dashboard in this sidebar: the others lose the field, then the row is set
 		frappe.db.sql(
 			"update `tabDashboard` set `{field}` = NULL where name != %(name)s and `{field}` = %(sidebar)s".format(field=FIELD),
-			{"name": doc.name, "sidebar": SIDEBAR},
+			{"name": doc.name, "sidebar": cur},
 		)
-		sync_sidebar(doc.name)
+		sync_sidebar(doc.name, cur)
 	elif cur and frappe.db.exists("Sidebar", cur):
 		add_dashboard_row(cur, doc.name)
 
 
-# ---------------------------------------------------------------- dashboard page dropdown
+# ---------------------------------------------------------------- dashboard page picker
 @frappe.whitelist()
-def sidebar_dashboard_options():
-	"""The CRM-related Dashboards the user can read (their module is a Sales & CRM module, or Selling),
-	and the one the Sales & CRM sidebar shows."""
-	modules = sorted(sp.MODULES[SIDEBAR] | {"Selling"})
-	names = set(frappe.get_list("Dashboard", filters={"module": ["in", modules]}, pluck="name"))
-	selected = selected_dashboard()
+def sidebar_dashboard_options(sidebar=SIDEBAR):
+	"""The Dashboards the picker of a page offers, for `sidebar` ("Sales & CRM" or "HR & Payroll"):
+	the Dashboards of that sidebar's modules the user can read (Selling too, for Sales & CRM),
+	and the one the sidebar shows."""
+	if sidebar not in sp.MODULES:
+		frappe.throw(frappe._("Unknown sidebar: {0}").format(sidebar))
+	modules = set(sp.MODULES[sidebar])
+	if sidebar == SIDEBAR:
+		modules.add("Selling")
+	names = set(frappe.get_list("Dashboard", filters={"module": ["in", sorted(modules)]}, pluck="name"))
+	selected = selected_dashboard(sidebar)
 	if selected:
 		names.add(selected)  # the one showing now, even if it is from another module
 	return {"selected": selected, "options": sorted(names)}
