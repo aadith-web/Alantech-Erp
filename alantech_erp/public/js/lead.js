@@ -68,6 +68,8 @@ function alt_lead_check_mobile(frm, fieldname) {
 frappe.ui.form.on("Lead", {
   onload(frm) {
     Object.keys(ALT_LEAD_MOBILE_FIELDS).forEach((f) => frm.set_df_property(f, "description", ALT_LEAD_MOBILE_HINT));
+    // not used by the sales team: hidden on the Lead form (the values stay on the record)
+    ["unsubscribed", "blog_subscriber"].forEach((f) => frm.set_df_property(f, "hidden", 1));
   },
   mobile_no: (frm) => alt_lead_check_mobile(frm, "mobile_no"),
   whatsapp_no: (frm) => alt_lead_check_mobile(frm, "whatsapp_no"),

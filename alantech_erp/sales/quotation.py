@@ -11,7 +11,7 @@ discounts and taxes stay as approved (check_approved_changes). Send to Client su
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt, get_link_to_form, now_datetime
+from frappe.utils import cstr, flt, get_link_to_form, now_datetime, nowdate
 
 from alantech_erp.alantech.email_design import wrap
 
@@ -19,6 +19,7 @@ from alantech_erp.sales import (
 	APPROVAL_REMARKS_FIELDS,
 	APPROVE_ACTION,
 	APPROVED,
+	CLIENT_APPROVED,
 	DRAFT,
 	LEVEL_1,
 	LOCKED_STATES,
@@ -309,6 +310,8 @@ def on_change(doc, method=None):
 		return
 
 	actor = frappe.utils.get_fullname(frappe.session.user)
+	if new == CLIENT_APPROVED:
+		qualify_lead(doc)
 	if new == PENDING_MANAGER:
 		_notify(
 			doc.get("alt_level_1_user"),
@@ -410,6 +413,27 @@ def keep_deal_on_revision(doc):
 	"""An amended (revised) quotation stays on the Deal of the version it replaces."""
 	if doc.docstatus == 0 and not doc.opportunity and doc.amended_from:
 		doc.opportunity = frappe.db.get_value("Quotation", doc.amended_from, "opportunity")
+
+
+def qualify_lead(doc):
+	"""The client accepted the quotation: its customer's Lead is Qualified, by the quotation's creator
+	(its owner), on the date of the acceptance."""
+	if doc.get("quotation_to") != "Customer" or not doc.get("party_name"):
+		return
+	lead = frappe.db.get_value("Customer", doc.party_name, "lead_name")
+	if not lead or not frappe.db.exists("Lead", lead):
+		return
+	frappe.db.set_value(
+		"Lead",
+		lead,
+		{"qualification_status": "Qualified", "qualified_by": doc.owner, "qualified_on": nowdate()},
+	)
+	frappe.get_doc("Lead", lead).add_comment(
+		"Info",
+		_("Qualified: quotation {0} accepted by the client; qualified by {1}.").format(
+			get_link_to_form("Quotation", doc.name), doc.owner
+		),
+	)
 
 
 def sync_deal(doc):
