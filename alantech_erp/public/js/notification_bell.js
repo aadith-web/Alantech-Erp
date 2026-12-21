@@ -7,6 +7,14 @@
 	window.__alantechNotificationBell = true;
 
 	const LATEST = 10;
+
+	// "08-12-2026, 10:30 AM": the system date format, 12-hour time, in the user's time zone
+	function sent_on(creation) {
+		if (!creation) return "";
+		const when = frappe.datetime.convert_to_user_tz(creation, false);
+		const date_format = frappe.datetime.get_user_date_fmt().toUpperCase();
+		return `${when.format(date_format)}, ${when.format("hh:mm A")}`;
+	}
 	const BELL_SVG =
 		'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 		'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>';
@@ -56,7 +64,7 @@
 				<li>
 					<a href="#" class="alt-bell-item ${log.read ? "" : "unread"}" data-name="${frappe.utils.escape_html(log.name)}">
 						<span class="alt-bell-subject">${log.subject || ""}</span>
-						<span class="alt-bell-time text-muted">${frappe.datetime.prettyDate(log.creation)}</span>
+						<span class="alt-bell-time text-muted" title="${frappe.utils.escape_html(frappe.datetime.prettyDate(log.creation))}">${frappe.utils.escape_html(sent_on(log.creation))}</span>
 					</a>
 				</li>`
 			)
@@ -71,6 +79,17 @@
 			primary_action() {
 				dialog.hide();
 				frappe.set_route("List", "Notification Log");
+			},
+			secondary_action_label: __("Clear all"),
+			// marks every unread notification of the user as read; the rows stay in the list
+			secondary_action() {
+				frappe
+					.xcall("alantech_erp.setup.notifications.mark_all_read")
+					.then((r) => {
+						set_unread(r && r.unread);
+						dialog.$wrapper.find(".alt-bell-item").removeClass("unread");
+					})
+					.catch(() => {});
 			},
 		});
 		const $body = dialog.get_field("list").$wrapper;

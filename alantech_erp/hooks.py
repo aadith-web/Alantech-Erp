@@ -83,6 +83,8 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/page_loading.js"),
     # Notification bell beside the user name and role (public/js/notification_bell.js)
     _versioned("/assets/alantech_erp/js/notification_bell.js"),
+    # Footer total for Quantity columns in child tables (public/js/grid_quantity_total.js)
+    _versioned("/assets/alantech_erp/js/grid_quantity_total.js"),
 ]
 
 # include js, css files in header of web template
@@ -173,6 +175,8 @@ doctype_list_js = {
     # "Create Category Chain": a Category with its Sub and Micro Categories in one save (setup/item_category_chain.py)
     "Item Category Master": "public/js/item_category_master_list.js",
     "Employee": "public/js/employee_list.js",
+    # Clear all: marks the user's unread notifications read (public/js/notification_log_list.js)
+    "Notification Log": "public/js/notification_log_list.js",
     # Bulk Upload: many policy files at once, each one policy (alantech/doctype/company_policy)
     "Company Policy": "public/js/company_policy_list.js",
     # Search records box also finds Mobile No / WhatsApp (sales lead list)
@@ -1043,6 +1047,12 @@ after_migrate = [
     "alantech_erp.setup.default_list_sort.apply_default_list_sort",
     # Item code fields on Item (setup/item_classification.py)
     "alantech_erp.setup.item_classification.ensure_item_fields",
+    # Address: County is not used (setup/address.py)
+    "alantech_erp.setup.address.hide_county",
+    # Customer: the Portal Users tab is not used (setup/customer_portal.py)
+    "alantech_erp.setup.customer_portal.hide_portal_users",
+    # Customer of type Individual: First / Last Name; Contact Middle Name hidden (setup/customer_individual.py)
+    "alantech_erp.setup.customer_individual.execute",
     "alantech_erp.install.apply_branding",
     "alantech_erp.alantech.doctype.notification_email_template.notification_email_template.ensure_templates",
     "alantech_erp.install.fix_dashboard_chart_types",

@@ -74,3 +74,16 @@ def mark_read(names: list[str] | str | None = None, document_type: str | None = 
 @frappe.whitelist(methods=["GET", "POST"])  # frappe.xcall sends POST
 def get_unread_count():
 	return unread_count()
+
+
+@frappe.whitelist(methods=["POST"])  # frappe.xcall sends POST
+def mark_all_read():
+	"""Clear all in the bell: mark every unread notification of the current user as read. Rows are kept
+	(as with the Notification Log's own "Mark all as read"); nothing is deleted."""
+	if not frappe.flags.read_only:
+		frappe.db.set_value(
+			"Notification Log", {"for_user": frappe.session.user, "read": 0}, "read", 1, update_modified=False
+		)
+	count = unread_count()
+	frappe.publish_realtime(READ_EVENT, {"unread": count, "names": []}, user=frappe.session.user, after_commit=True)
+	return {"unread": count}

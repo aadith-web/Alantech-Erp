@@ -278,4 +278,3 @@ def create_from_upload(file_url, category, effective_date, status="Draft", appli
 	})
 	policy.insert()
 	return policy.name
-

@@ -298,10 +298,12 @@ def has_unread_notification(user, subject, doc):
 	})
 
 
-def send_notification(users, subject, message, doc, skip_unread_duplicates=False):
+def send_notification(users, subject, message, doc, skip_unread_duplicates=False, include_administrator=False):
 	"""Bell + email, once per user. With skip_unread_duplicates, a user who still has the same
-	unread notification for this document is skipped (ClickUp 14yr2e57q0t)."""
-	users = sorted({u for u in users if u and u not in ("Administrator", "Guest")})
+	unread notification for this document is skipped (ClickUp 14yr2e57q0t). Administrator is left out
+	unless include_administrator is set (the HR expiry alerts)."""
+	skipped = ("Guest",) if include_administrator else ("Administrator", "Guest")
+	users = sorted({u for u in users if u and u not in skipped})
 	if skip_unread_duplicates:
 		users = [u for u in users if not has_unread_notification(u, subject, doc)]
 	if not users:
@@ -493,11 +495,10 @@ def alert_if_expiring(doc):
 
 
 def send_expiry_alert(doc, days_left, hr_managers):
-	"""HR reads "Driving License of Simna Jose expires today - Please update"; Simna Jose herself
-	reads "Your Driving License expires today - Please update" (no own name), also when she is an
-	HR Manager (ClickUp 14yr2e59582). Each user gets only one of the two: the employee is left out
-	of the HR list, and the bell shows only the user's own notifications (also for Administrator,
-	alantech_branding/notifications.py)."""
+	"""HR and Administrator read "Driving License of Simna Jose expires today - Please update" (the employee's
+	name). Simna Jose reads "Your Driving License expires today - Please update" only when she is not an HR
+	Manager; an HR Manager who is that employee gets the HR wording. Each user gets only one of the two, and
+	the bell shows only the user's own notifications (alantech_branding/notifications.py)."""
 	from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
 		render_notification,
 	)
@@ -516,8 +517,10 @@ def send_expiry_alert(doc, days_left, hr_managers):
 	subject, message = render_notification("document_expiry_hr", {**context, "reference": doc.reference_title})
 	own_subject, own_message = render_notification("document_expiry_employee", context)
 
-	send_notification([u for u in hr_managers if u != employee_user], subject, message, doc)
-	if employee_user:
+	# HR Managers and Administrator get the HR wording about the employee, even when they are that
+	# employee too; the employee gets "Your ..." only when she is not an HR Manager.
+	send_notification(hr_managers, subject, message, doc, include_administrator=True)
+	if employee_user and employee_user not in hr_managers:
 		send_notification([employee_user], own_subject, own_message, doc)
 
 

@@ -119,14 +119,43 @@ def period_label(period_type, start):
 
 
 # --------------------------------------------------------------------------- Deal (Opportunity)
+CRM_SETTINGS = "CRM Settings"
+CRM_STAGES_FIELD = "alt_deal_stages"  # Table of Deal Stage Setting rows in CRM Settings
+
+
+def stage_settings():
+	"""{sales stage: (forecast category, probability)} from CRM Settings (Deal Stages table)."""
+	if not frappe.db.exists("DocType", CRM_SETTINGS) or not frappe.get_meta(CRM_SETTINGS).has_field(CRM_STAGES_FIELD):
+		return {}
+	rows = frappe.get_all(
+		"Deal Stage Setting",
+		filters={"parent": CRM_SETTINGS, "parentfield": CRM_STAGES_FIELD},
+		fields=["sales_stage", "forecast_category", "probability"],
+		order_by="idx asc",
+	)
+	return {r.sales_stage: (r.forecast_category or None, flt(r.probability)) for r in rows if r.sales_stage}
+
+
 def stage_defaults(stage):
-	"""(category, probability) set on the Sales Stage, or (None, None)."""
-	if not stage or not frappe.get_meta("Sales Stage").has_field(CATEGORY_FIELD):
+	"""(category, probability) for a Sales Stage: from CRM Settings, else from the Sales Stage itself."""
+	if not stage:
+		return None, None
+	configured = stage_settings().get(stage)
+	if configured:
+		return configured
+	if not frappe.get_meta("Sales Stage").has_field(CATEGORY_FIELD):
 		return None, None
 	row = frappe.db.get_value("Sales Stage", stage, [CATEGORY_FIELD, STAGE_PROBABILITY_FIELD], as_dict=True)
 	if not row:
 		return None, None
 	return row.get(CATEGORY_FIELD) or None, row.get(STAGE_PROBABILITY_FIELD)
+
+
+@frappe.whitelist()
+def stage_defaults_for_form(stage):
+	"""Deal form: the probability (and category) a Sales Stage sets."""
+	category, probability = stage_defaults(stage)
+	return {"forecast_category": category, "probability": probability}
 
 
 def category_for_status(status):
@@ -201,7 +230,8 @@ def _set_won(doc):
 	if doc.get(CATEGORY_FIELD) == CLOSED:
 		if not doc.get(WON_DATE_FIELD):
 			doc.set(WON_DATE_FIELD, getdate())
-		if not flt(doc.get(WON_AMOUNT_FIELD)) or not doc.get(WON_BY_FIELD):
+		# keep an amount already entered (the Verify Details dialog); fill it only when empty
+		if not flt(doc.get(WON_AMOUNT_FIELD)):
 			doc.set(WON_AMOUNT_FIELD, flt(doc.get("base_opportunity_amount")))
 		doc.probability = 100
 	elif doc.get(WON_DATE_FIELD):
