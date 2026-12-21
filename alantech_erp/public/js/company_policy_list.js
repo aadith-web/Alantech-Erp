@@ -1,6 +1,7 @@
-// Company Policy list: "Bulk Upload" (HR). Pick the category, effective date, status and audience once,
-// then choose many policy files: each uploaded file becomes one Company Policy titled after its file name
-// (server: company_policy.create_from_upload). Policy Code and Version are generated as for any policy.
+// Company Policy list: "Bulk Upload" (HR). A table in the dialog has one row per policy: pick its Category and attach
+// its file. The effective date, status and audience are shared by all rows. Each row becomes one Company Policy
+// titled after its file name (server: company_policy.create_from_upload). Policy Code and Version are generated
+// as for any policy.
 frappe.listview_settings["Company Policy"] = Object.assign(frappe.listview_settings["Company Policy"] || {}, {
 	onload(lv) {
 		if (!frappe.model.can_create("Company Policy")) return;
@@ -11,15 +12,8 @@ frappe.listview_settings["Company Policy"] = Object.assign(frappe.listview_setti
 function open_bulk_upload(lv) {
 	const dialog = new frappe.ui.Dialog({
 		title: __("Bulk Upload Company Policies"),
+		size: "large",
 		fields: [
-			{
-				fieldtype: "Link",
-				fieldname: "category",
-				label: __("Category"),
-				options: "Policy Category",
-				reqd: 1,
-				get_query: () => ({ filters: { enabled: 1 } }),
-			},
 			{ fieldtype: "Date", fieldname: "effective_date", label: __("Effective Date"), reqd: 1 },
 			{
 				fieldtype: "Select",
@@ -36,44 +30,77 @@ function open_bulk_upload(lv) {
 				default: 1,
 				description: __("Untick to set who the policies apply to later, on each policy."),
 			},
+			{
+				fieldtype: "Table",
+				fieldname: "policies",
+				label: __("Policies"),
+				reqd: 1,
+				fields: [
+					{
+						fieldtype: "Link",
+						fieldname: "category",
+						label: __("Category"),
+						options: "Policy Category",
+						in_list_view: 1,
+						reqd: 1,
+						get_query: () => ({ filters: { enabled: 1 } }),
+					},
+					{
+						fieldtype: "Attach",
+						fieldname: "policy_file",
+						label: __("Policy File"),
+						in_list_view: 1,
+						reqd: 1,
+					},
+				],
+			},
 		],
-		primary_action_label: __("Choose Files"),
-		primary_action(values) {
-			if (!values.category || !values.effective_date) return;
+		primary_action_label: __("Create Policies"),
+		async primary_action(values) {
+			const rows = (values.policies || []).filter((r) => r.category || r.policy_file);
+			if (!values.effective_date || !rows.length) return;
+			if (rows.some((r) => !r.category || !r.policy_file)) {
+				frappe.msgprint(__("Each row needs a Category and a Policy File."));
+				return;
+			}
 			dialog.hide();
-			upload_files(lv, values);
+			await create_policies(lv, values, rows);
 		},
 	});
 	dialog.show();
 }
 
-function upload_files(lv, values) {
-	const refresh = frappe.utils.debounce(() => lv.refresh(), 800);
+async function create_policies(lv, values, rows) {
+	const created = [];
+	const failed = [];
 
-	new frappe.ui.FileUploader({
-		dialog_title: __("Upload policy files"),
-		upload_notes: __("Each file becomes one policy, titled after its file name. PDF or Word documents."),
-		allow_multiple: true,
-		allow_toggle_private: false,
-		disable_file_browser: true,
-		restrictions: { allowed_file_types: [".pdf", ".doc", ".docx"], max_number_of_files: 50 },
-		on_success(file_doc) {
-			frappe
-				.call({
-					method: "alantech_erp.alantech.doctype.company_policy.company_policy.create_from_upload",
-					args: {
-						file_url: file_doc.file_url,
-						category: values.category,
-						effective_date: values.effective_date,
-						status: values.status,
-						applies_to_all: values.applies_to_all,
-					},
-				})
-				.then((r) => {
-					frappe.show_alert({ message: __("Created {0}", [r.message]), indicator: "green" });
-					refresh();
-				})
-				.catch(() => {}); // frappe.call already shows the server's message for this file
-		},
+	for (const row of rows) {
+		try {
+			const r = await frappe.call({
+				method: "alantech_erp.alantech.doctype.company_policy.company_policy.create_from_upload",
+				args: {
+					file_url: row.policy_file,
+					category: row.category,
+					effective_date: values.effective_date,
+					status: values.status,
+					applies_to_all: values.applies_to_all,
+				},
+			});
+			created.push(r.message);
+		} catch (e) {
+			failed.push(decodeURIComponent(row.policy_file.split("/").pop())); // frappe.call shows the server's message
+		}
+	}
+
+	const lines = [`<p><b>${__("Created")}: ${created.length}</b></p>`];
+	if (failed.length) {
+		lines.push(`<p><b>${__("Not created")}: ${failed.length}</b></p>`);
+		lines.push(`<ul>${failed.map((f) => `<li>${frappe.utils.escape_html(f)}</li>`).join("")}</ul>`);
+	}
+	frappe.msgprint({
+		title: __("Policies uploaded"),
+		message: lines.join(""),
+		indicator: failed.length ? "orange" : "green",
 	});
+	lv.refresh();
 }

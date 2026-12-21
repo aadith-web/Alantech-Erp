@@ -30,6 +30,7 @@ from alantech_erp.sales.forecast import (
 	OMITTED,
 	PIPELINE,
 	SALES_PERSON_FIELD,
+	CRM_STAGES_FIELD,
 	SETTINGS,
 	STAGE_PROBABILITY_FIELD,
 	WON_AMOUNT_FIELD,
@@ -111,7 +112,24 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Percent",
 			"insert_after": CATEGORY_FIELD,
 			"in_list_view": 1,
-			"description": "A Deal reaching this stage gets this probability",
+			"description": "Used when CRM Settings has no Deal Stage row for this stage (set the probability there)",
+		},
+	],
+	# Deal stages and their probability, set in CRM Settings (sales/forecast.py stage_settings)
+	"CRM Settings": [
+		{
+			"fieldname": "alt_deal_stage_section",
+			"fieldtype": "Section Break",
+			"label": "Deal Stages & Probability",
+			"insert_after": "column_break_jbzj",
+		},
+		{
+			"fieldname": CRM_STAGES_FIELD,
+			"label": "Deal Stages",
+			"fieldtype": "Table",
+			"options": "Deal Stage Setting",
+			"insert_after": "alt_deal_stage_section",
+			"description": "Forecast category and probability a Deal gets when it reaches each Sales Stage",
 		},
 	],
 }
@@ -133,6 +151,7 @@ def execute():
 		return  # ERPNext not installed
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	_seed_stages()
+	_seed_crm_stages()
 	_backfill_deals()
 	_settings_defaults()
 	frappe.db.commit()
@@ -152,6 +171,24 @@ def _seed_stages():
 				{CATEGORY_FIELD: category, STAGE_PROBABILITY_FIELD: probability},
 				update_modified=False,
 			)
+
+
+def _seed_crm_stages():
+	"""CRM Settings > Deal Stages: one row per Alantech stage, only while the table is empty."""
+	if not frappe.db.exists("DocType", "CRM Settings") or not frappe.get_meta("CRM Settings").has_field(
+		CRM_STAGES_FIELD
+	):
+		return
+	crm = frappe.get_single("CRM Settings")
+	if crm.get(CRM_STAGES_FIELD):
+		return
+	for stage, (category, probability) in STAGE_DEFAULTS.items():
+		if not frappe.db.exists("Sales Stage", stage):
+			continue
+		crm.append(CRM_STAGES_FIELD, {"sales_stage": stage, "forecast_category": category, "probability": probability})
+	if crm.get(CRM_STAGES_FIELD):
+		crm.flags.ignore_mandatory = True
+		crm.save(ignore_permissions=True)
 
 
 def _backfill_deals():

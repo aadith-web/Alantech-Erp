@@ -21,6 +21,7 @@ Hooked as override_doctype_class["Notification Log"] (hooks.py).
 """
 
 import frappe
+from frappe import _
 from frappe.desk.doctype.notification_log.notification_log import NotificationLog
 from frappe.utils import add_to_date, now_datetime
 
@@ -97,10 +98,19 @@ def notification_allowed(user, document_type, document_name):
 	return _is_own_record(user, document_type, document_name)
 
 
+# Frappe's notice to the owner of an email that failed to send (email_queue.py). Not shown in the bell:
+# the email itself is retried and the failure is in the Email Queue list.
+FAILED_EMAIL_SUBJECT = "Failed to send email with subject"
+
+
 class AlantechNotificationLog(NotificationLog):
 	def insert(self, *args, **kwargs):
 		if not notification_allowed(self.for_user, self.document_type, self.document_name):
 			return self  # not for this user's module: nothing is created
+		if (self.subject or "").startswith(FAILED_EMAIL_SUBJECT) or (self.subject or "").startswith(
+			_("Failed to send email with subject")
+		):
+			return self  # failed-email notices are not created
 		if self._is_recent_duplicate():
 			return self
 		return super().insert(*args, **kwargs)

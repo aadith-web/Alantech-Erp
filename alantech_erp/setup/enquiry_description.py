@@ -4,7 +4,7 @@ and Quotation that come from that Lead.
 The Lead's text is copied to the other documents when they are validated, so each one shows the
 text of its Lead. A Customer made from a Lead takes it from Customer.lead_name; a Deal or Quotation
 takes it from its Lead (party) or, for a Customer, from that Customer's Lead. A later change on the
-Lead reaches them when they are next saved.
+Lead reaches a Customer or Quotation when it is next saved; a Deal keeps the text it was given.
 
 Runs after migrate (hooks.py after_migrate) and creates the fields on each run.
 """
@@ -39,7 +39,6 @@ CUSTOM_FIELDS = {
             "label": "Enquiry Description",
             "fieldtype": "Small Text",
             "insert_after": "party_name",
-            "read_only": 1,
         },
     ],
     "Quotation": [
@@ -57,11 +56,21 @@ CUSTOM_FIELDS = {
 def execute():
     """after_migrate: the field on the Lead, Customer, Deal and Quotation."""
     create_custom_fields(CUSTOM_FIELDS, update=True)
+    # create_custom_fields does not change read_only on a field that already exists: a Deal's text is editable
+    name = "Opportunity-" + FIELD
+    if frappe.db.exists("Custom Field", name) and frappe.db.get_value("Custom Field", name, "read_only"):
+        frappe.db.set_value("Custom Field", name, "read_only", 0)
+        frappe.clear_cache(doctype="Opportunity")
 
 
 def sync(doc, method=None):
-    """Customer / Opportunity / Quotation validate: the Lead's Enquiry Description."""
+    """Customer / Opportunity / Quotation validate: the Lead's Enquiry Description.
+
+    A Deal's text can be edited, so it is filled from the Lead only while it is empty and then kept as typed.
+    """
     if not doc.meta.has_field(FIELD):
+        return
+    if doc.doctype == "Opportunity" and doc.get(FIELD):
         return
     lead = _source_lead(doc)
     text = frappe.db.get_value("Lead", lead, FIELD) if lead else None
