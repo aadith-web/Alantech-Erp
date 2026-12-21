@@ -10,8 +10,9 @@ Manager roles. The return requests' Asset field had the same gap (Asset).
 execute() (after_migrate) gives SELECT only, so the role can pick and validate the value but cannot
 open, list or read the records:
 - Asset Category: HR User, HR Manager, and Employee (an employee's own Issue request in the desk form);
-- Asset: HR User and HR Manager (employees return their assets from their profile, which lists only
-  what they hold; SELECT on Asset would let them search every asset).
+- Asset: HR User and HR Manager get Read as well (patches/v16/hr_asset_read.py): HR lists, searches and
+  opens assets to pick them in an Employee Asset Handover. Employees return their assets from their
+  profile, which lists only what they hold.
 Create-only: a permission row changed later in Role Permissions Manager is kept.
 """
 
@@ -19,7 +20,7 @@ import frappe
 
 GRANTS = {
 	"Asset Category": ("HR User", "HR Manager", "Employee"),
-	"Asset": ("HR User", "HR Manager"),
+	"Asset": ("HR User", "HR Manager"),  # read too, see hr_asset_read
 }
 
 
@@ -48,7 +49,7 @@ def execute():
 					"role": role,
 					"permlevel": 0,
 					"select": 1,
-					"read": 0,  # Custom DocPerm defaults read to 1
+					"read": 1 if doctype == "Asset" else 0,  # Custom DocPerm defaults read to 1
 				}
 			).insert(ignore_permissions=True)
 			changed = True

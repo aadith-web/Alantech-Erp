@@ -2,6 +2,9 @@
 // No Deal or Quotation straight from the Lead: the Deal is made from the Quotation (Create Deal).
 // No Prospect flow either (alantech_erp/sales/prospect.py).
 frappe.ui.form.on("Lead", {
+  setup(frm) {
+    alantech.mark_salutation_form(frm);
+  },
   refresh(frm) {
     // Salutation inside the First Name box, as on the Employee form (salutation_first_name.js)
     alantech.salutation_in_first_name(frm);
