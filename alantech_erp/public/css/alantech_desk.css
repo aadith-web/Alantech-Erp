@@ -368,10 +368,17 @@ html[data-theme="dark"] input[type="checkbox"]:checked {
 }
 
 /* ---- Splash screen ------------------------------------------------------- */
+/* The Alantech logo (green / teal on transparent) sits on a white card, so it stays visible on the
+   blue login and loading background. */
 .splash img {
 	max-width: 200px;
 	max-height: 96px;
 	object-fit: contain;
+	background: #fff;
+	padding: 14px 20px;
+	border-radius: 12px;
+	box-sizing: content-box;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
 /* ---- Form grid layout (every DocType form: create and edit) --------------------------------------
@@ -1536,4 +1543,145 @@ html body .form-dashboard .form-dashboard-section.alt-act-card {
 		margin: 12px 0 0 !important;
 		padding: 0 !important;
 	}
+}
+
+/* Salutation is picked inside the First Name box (public/js/salutation_first_name.js): the standard
+   Salutation field stays hidden on those forms even while Frappe redraws them. */
+.alt-salutation-in-name [data-fieldname="salutation"] {
+	display: none !important;
+}
+
+/* ---- Page loading (public/js/page_loading.js) ----------------------------------------------- */
+.alt-page-loading-bar {
+	position: fixed;
+	top: 0;
+	left: 0;
+	height: 3px;
+	width: 100%;
+	z-index: 10000;
+	display: none;
+	background: linear-gradient(90deg, var(--al-blue, #1a6f9e), var(--al-green, #5bba47), var(--al-blue, #1a6f9e));
+	background-size: 200% 100%;
+	animation: alt-page-loading-slide 1.2s linear infinite;
+	pointer-events: none;
+}
+.alt-page-loading-bar.show {
+	display: block;
+}
+@keyframes alt-page-loading-slide {
+	from { background-position: 200% 0; }
+	to { background-position: -200% 0; }
+}
+.alt-page-loading {
+	position: fixed;
+	inset: 0;
+	z-index: 9990;
+	display: none;
+	align-items: center;
+	justify-content: center;
+	background: rgba(255, 255, 255, 0.45);
+	cursor: wait;
+}
+.alt-page-loading.show {
+	display: flex;
+}
+.alt-page-loading-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	padding: 22px 28px;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.alt-page-loading-card img {
+	max-width: 160px;
+	max-height: 70px;
+	object-fit: contain;
+}
+.alt-page-loading-spinner {
+	width: 28px;
+	height: 28px;
+	border: 3px solid var(--al-green-100, #dff2d9);
+	border-top-color: var(--al-green, #5bba47);
+	border-radius: 50%;
+	animation: alt-page-loading-spin 0.8s linear infinite;
+}
+@keyframes alt-page-loading-spin {
+	to { transform: rotate(360deg); }
+}
+
+/* ---- Notification bell beside the user's name and role (public/js/notification_bell.js) -------- */
+/* The bell moved from the dock to the header: the dock's bell is hidden. */
+.dock .sidebar-notification,
+.dock-utilities .dock-item.sidebar-notification,
+body .dock .dock-item.sidebar-notification {
+	display: none !important;
+}
+.alt-bell {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 38px;
+	height: 38px;
+	margin-right: 6px;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+.alt-bell:hover,
+.alt-bell:focus-visible {
+	background: var(--al-green-50, #f0f9ed);
+}
+.alt-bell svg {
+	width: 20px;
+	height: 20px;
+}
+.alt-bell-dot {
+	position: absolute;
+	top: 3px;
+	right: 2px;
+	min-width: 16px;
+	height: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
+	background: #e5484d;
+	color: #fff;
+	font-size: 10px;
+	line-height: 16px;
+	text-align: center;
+}
+.alt-bell-dot.hidden {
+	display: none;
+}
+.alt-bell-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-height: 60vh;
+	overflow-y: auto;
+}
+.alt-bell-list li + li {
+	border-top: 1px solid var(--border-color, #e5e7eb);
+}
+.alt-bell-item {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 10px 6px;
+	color: inherit;
+	text-decoration: none;
+}
+.alt-bell-item:hover {
+	background: var(--al-green-50, #f0f9ed);
+}
+.alt-bell-item.unread .alt-bell-subject {
+	font-weight: 600;
+}
+.alt-bell-time {
+	font-size: 12px;
 }
