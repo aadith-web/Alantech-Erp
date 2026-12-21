@@ -71,6 +71,6 @@ def mark_read(names: list[str] | str | None = None, document_type: str | None = 
 	return {"unread": count, "names": changed}
 
 
-@frappe.whitelist(methods=["GET"])
+@frappe.whitelist(methods=["GET", "POST"])  # frappe.xcall sends POST
 def get_unread_count():
 	return unread_count()
