@@ -137,6 +137,8 @@ doctype_js = {
     # Sub Bands table: enabled Sub Bands only (ClickUp 14yr2e586v1)
     "Employee Grade": "public/js/employee_grade.js",
     "Lead": "public/js/lead.js",
+    # Address Title is filled automatically from the linked party, so it is not shown (public/js/address.js)
+    "Address": "public/js/address.js",
     "Opportunity": "public/js/opportunity.js",
     "Quotation": "public/js/quotation.js",
     "Purchase Order": "public/js/purchase_order.js",
@@ -448,6 +450,7 @@ fixtures = [
     {"dt": "Client Script", "filters": [["name", "in", [
     "Notification List Subject Format",
     "Customer - Hide Create Options",
+    "Lead - Not Qualified Notes",
     ]]]},
       {"dt": "Shift Type", "filters": [["name", "in", [
         "General Shift",
@@ -759,6 +762,7 @@ doc_events = {
     # Local customer: billing address in India; Overseas: outside India
     "Address": {
         "validate": "alantech_erp.sales.customer.address_validate",
+        "on_update": "alantech_erp.sales.lead.address_to_lead",
     },
     # Deal: no Prospect; Sales Stage follows the quotation (alantech_erp/sales/deal.py)
     "Opportunity": {

@@ -324,46 +324,59 @@ function alt_add_deal_button(frm) {
 	}
 	if (!frappe.model.can_create("Opportunity")) return;
 	frm.add_custom_button(__("Create Deal"), () => {
-		const dialog = new frappe.ui.Dialog({
-			title: __("Create Deal"),
-			fields: [
-				{
-					fieldtype: "HTML",
-					options: `<p class="text-muted">${__(
-						"Deal amount: {0}. The amount and the Sales Stage follow this quotation (approval, client, revisions).",
-						[format_currency(frm.doc.grand_total, frm.doc.currency)]
-					)}</p>`,
+		// the Pipeline options are the Opportunity's own field (custom field alt_pipeline), read when the dialog opens
+		frappe.model.with_doctype("Opportunity", () => {
+			const pipelines = (frappe.meta.get_docfield("Opportunity", "alt_pipeline")?.options || "")
+				.split("\n")
+				.filter(Boolean);
+			const dialog = new frappe.ui.Dialog({
+				title: __("Create Deal"),
+				fields: [
+					{
+						fieldtype: "HTML",
+						options: `<p class="text-muted">${__(
+							"Deal amount: {0}. The amount and the Sales Stage follow this quotation (approval, client, revisions).",
+							[format_currency(frm.doc.grand_total, frm.doc.currency)]
+						)}</p>`,
+					},
+					{
+						fieldname: "pipeline",
+						fieldtype: "Select",
+						label: __("Pipeline"),
+						options: [""].concat(pipelines).join("\n"),
+						reqd: 1,
+					},
+					{ fieldname: "probability", fieldtype: "Percent", label: __("Probability"), default: 50, reqd: 1 },
+					{
+						fieldname: "expected_closing",
+						fieldtype: "Date",
+						label: __("Expected Closing Date"),
+						default: frm.doc.valid_till,
+					},
+					{
+						fieldname: "opportunity_owner",
+						fieldtype: "Link",
+						options: "User",
+						label: __("Deal Owner"),
+						default: frm.doc.owner,
+					},
+				],
+				primary_action_label: __("Create"),
+				primary_action(values) {
+					frappe
+						.call({
+							method: "alantech_erp.sales.deal.make_deal",
+							args: { quotation: frm.doc.name, ...values },
+							freeze: true,
+						})
+						.then(({ message }) => {
+							dialog.hide();
+							frappe.show_alert({ message: __("Deal {0} created", [message]), indicator: "green" });
+							frm.reload_doc();
+						});
 				},
-				{ fieldname: "probability", fieldtype: "Percent", label: __("Probability"), default: 50, reqd: 1 },
-				{
-					fieldname: "expected_closing",
-					fieldtype: "Date",
-					label: __("Expected Closing Date"),
-					default: frm.doc.valid_till,
-				},
-				{
-					fieldname: "opportunity_owner",
-					fieldtype: "Link",
-					options: "User",
-					label: __("Deal Owner"),
-					default: frm.doc.owner,
-				},
-			],
-			primary_action_label: __("Create"),
-			primary_action(values) {
-				frappe
-					.call({
-						method: "alantech_erp.sales.deal.make_deal",
-						args: { quotation: frm.doc.name, ...values },
-						freeze: true,
-					})
-					.then(({ message }) => {
-						dialog.hide();
-						frappe.show_alert({ message: __("Deal {0} created", [message]), indicator: "green" });
-						frm.reload_doc();
-					});
-			},
+			});
+			dialog.show();
 		});
-		dialog.show();
 	});
 }
