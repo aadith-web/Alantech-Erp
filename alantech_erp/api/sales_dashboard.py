@@ -356,7 +356,11 @@ def _stage_order():
 	stages = frappe.get_all("Sales Stage", fields=["name", "alt_default_probability"]) if frappe.db.exists(
 		"DocType", "Sales Stage"
 	) else []
-	return {s.name: flt(s.get("alt_default_probability")) for s in stages}
+	from alantech_erp.sales.forecast import stage_settings
+
+	order = {s.name: flt(s.get("alt_default_probability")) for s in stages}
+	order.update({stage: probability for stage, (_category, probability) in stage_settings().items()})  # CRM Settings
+	return order
 
 
 def _funnel(ctx, opportunities):

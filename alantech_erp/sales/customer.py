@@ -28,6 +28,7 @@ import frappe
 from frappe import _
 from frappe.utils import cstr, get_link_to_form
 
+from alantech_erp.setup.customer_individual import join_name
 from alantech_erp.sales import INDIVIDUAL, LOCKED_FIELD_EDITORS, TAX_LOCAL, TAX_OVERSEAS, TAX_TYPE_FIELD
 
 OVERSEAS_CATEGORY = "Overseas"
@@ -70,6 +71,7 @@ def gstin_required(customer_type, gst_category=None):
 def before_validate(doc, method=None):
 	"""Line the GST Category up with the tax type before India Compliance validates the GSTIN."""
 	_keep_stage(doc)
+	fill_individual_name(doc)
 	# Billing Currency defaults to the system currency (Overseas needs it; the form fills it too)
 	if doc.meta.has_field("default_currency") and not doc.get("default_currency"):
 		doc.default_currency = frappe.defaults.get_global_default("currency")
@@ -88,6 +90,15 @@ def before_validate(doc, method=None):
 	elif doc.get("gst_category") in NOT_LOCAL_CATEGORIES:
 		# a GSTIN: registered; refined from the GSTIN by India Compliance (SEZ, Composition...)
 		doc.gst_category = LOCAL_DEFAULT_CATEGORY
+
+
+def fill_individual_name(doc):
+	"""An Individual's Customer Name is its First Name and Last Name (setup/customer_individual.py)."""
+	if not is_individual(doc) or not doc.meta.has_field("alt_first_name"):
+		return
+	name = join_name(doc.get("alt_first_name"), doc.get("alt_last_name"))
+	if name:
+		doc.customer_name = name
 
 
 def _keep_stage(doc):
