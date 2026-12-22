@@ -90,11 +90,13 @@ app_include_js = [
 ]
 
 # include js, css files in header of web template
+# versioned like the desk files: the browser caches /assets for 12 hours, so an edit (e.g. the login
+# loading indicator) would otherwise not reach the login page until that cache expires
 web_include_css = [
-	"/assets/alantech_erp/css/alantech_tokens.css",
-	"/assets/alantech_erp/css/alantech_web.css",
+	_versioned("/assets/alantech_erp/css/alantech_tokens.css"),
+	_versioned("/assets/alantech_erp/css/alantech_web.css"),
 ]
-web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
+web_include_js = [_versioned("/assets/alantech_erp/js/alantech_desk.js")]
 # web_include_js = "/assets/alantech_erp/js/alantech_web.js"
 
 # web_include_js = "/assets/alantech_erp/js/alantech_web.js"
