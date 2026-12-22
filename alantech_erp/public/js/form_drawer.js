@@ -24,6 +24,15 @@
 // * Close: the Close button (after Save) or Esc, back to the page behind (or the DocType's list when
 //   the form was opened directly). A click on the dimmed area does not close it (half-filled forms
 //   were lost by a stray click).
+// * History (browser Back/Forward, the header's Back arrow, which is history.back()): the drawer is
+//   a route, so it has its own history entry. Close goes *back* to the page behind when that page is
+//   the entry right beneath the drawer (the usual case: opened from it), so no copy of the page
+//   behind is stacked on top of the drawer and Back after Close leaves the parent page instead of
+//   reopening the drawer. It also keeps the page behind's URL as it was (?section=assets...).
+//   Otherwise (drawer opened from a link or a reload) Close replaces the drawer's entry.
+//   A drawer that was left (Close, Esc, Save, a link) is remembered for the tab (sessionStorage):
+//   when Back/Forward lands on its entry again, it is skipped (one step back, or replaced by the page
+//   it was opened over) instead of opening it again with a fresh blank document.
 (() => {
 	const OPEN = "alt-drawer-open";
 	let base = null; // last page that was not a drawer
@@ -41,13 +50,85 @@
 		return doc ? !!doc.__islocal : String(name).startsWith("new-");
 	};
 
+	// ---- History ----
+	let opened = null; // the open drawer: { name, back (history.back() shows the page behind), route }
+	let below = null; // the page whose history entry is right beneath the one on screen, when known
+	let closing = false;
+
+	const STORE = "alt-closed-drawers";
+	const closed = () => {
+		try {
+			return JSON.parse(sessionStorage.getItem(STORE)) || {};
+		} catch (e) {
+			return {};
+		}
+	};
+	const remember_closed = (drawer_state) => {
+		const all = closed();
+		delete all[drawer_state.name];
+		all[drawer_state.name] = { back: drawer_state.back, route: drawer_state.route };
+		const names = Object.keys(all);
+		names.slice(0, Math.max(0, names.length - 50)).forEach((n) => delete all[n]);
+		try {
+			sessionStorage.setItem(STORE, JSON.stringify(all));
+		} catch (e) {
+			// storage full or blocked: the current tab still skips it until reload
+		}
+	};
+
+	// Back/Forward (or a reload) on the entry of a drawer that was left: do not open it again.
+	const skip_closed = () => {
+		const name = decodeURIComponent(location.pathname.split("/").filter(Boolean).pop() || "");
+		if (!name.startsWith("new-")) return false;
+		const entry = closed()[name];
+		if (!entry) return false;
+		if (entry.back && history.length > 1) {
+			history.go(-1); // the page it was opened over is the entry beneath it
+		} else {
+			frappe.route_flags.replace_route = true;
+			frappe.set_route(entry.route);
+		}
+		return true;
+	};
+
+	const router = frappe.router;
+	if (router && !router.__alt_drawer_history) {
+		router.__alt_drawer_history = true;
+		let pushing = false;
+		const push_state = router.push_state;
+		router.push_state = function (...args) {
+			pushing = true;
+			try {
+				return push_state.apply(this, args);
+			} finally {
+				pushing = false;
+			}
+		};
+		// push_state calls route() at once; any other call is Back/Forward or the first load
+		const route = router.route;
+		router.route = function (...args) {
+			const pushed = pushing;
+			if (!pushed && frappe.app && skip_closed()) return Promise.resolve();
+			if (!pushed) below = null;
+			else if (!frappe.route_flags.replace_route) below = frappe.container?.page || null;
+			// a replaced entry keeps the one beneath it
+			return route.apply(this, args);
+		};
+	}
+
 	const close = () => {
-		if (!drawer()) return;
+		if (!drawer() || closing) return;
+		closing = true;
+		if (opened?.back) return history.back();
+		frappe.route_flags.replace_route = true;
 		if (behind?._route) frappe.set_route(behind._route);
 		else frappe.set_route("List", frappe.get_route()[1]);
 	};
 
 	const teardown = () => {
+		if (opened) remember_closed(opened);
+		opened = null;
+		closing = false;
 		document.body.classList.remove(OPEN);
 		document.querySelectorAll(".alt-drawer").forEach((p) => p.classList.remove("alt-drawer"));
 		// After Save the same form page stays as the full page: without Bulk Actions its own buttons
@@ -201,6 +282,12 @@
 			$(behind).show();
 			behind.scrollTop = Math.max(0, scroll - above);
 		}
+		const [, doctype, name] = frappe.get_route();
+		opened = {
+			name: String(name),
+			back: !!behind && below === behind,
+			route: behind?._route || ["List", doctype],
+		};
 		// dims the page behind; a click on it does nothing (Close button or Esc)
 		overlay = $('<div class="alt-drawer-overlay"></div>').appendTo(document.body);
 		watch(page);

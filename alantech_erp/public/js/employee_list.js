@@ -24,7 +24,7 @@
 
 		listview.page.add_actions_menu_item(
 			__("Upload Document"),
-			() => {
+			() => {	
 				const selected = listview.get_checked_items(true);
 				if (selected.length !== 1) {
 					frappe.msgprint(__("Select one employee to upload a document for."));
