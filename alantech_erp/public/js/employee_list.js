@@ -1,4 +1,4 @@
-// Employee list: upload a Document for an employee without opening the employee first.
+	// Employee list: upload a Document for an employee without opening the employee first.
 // Loaded through doctype_list_js in hooks.py. Extends ERPNext's own Employee list settings
 // (status colours, "Import Employees" button) instead of replacing them.
 

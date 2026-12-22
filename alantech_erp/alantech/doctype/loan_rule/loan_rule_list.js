@@ -9,17 +9,13 @@ frappe.listview_settings["Loan Rule"] = {
 
 	formatters: {
 		enabled(value, df, doc) {
-			const can_write = frappe.model.can_write("Loan Rule");
-			const title = !can_write
-				? __("You are not allowed to change this rule")
-				: value
-				? __("Click to disable this rule")
-				: __("Click to enable this rule");
+			// always clickable: the server checks permission on save and the box is put back on failure
+			const title = value ? __("Click to disable this rule") : __("Click to enable this rule");
 			return `<input type="checkbox" class="loan-rule-enabled-toggle"
 				data-name="${frappe.utils.escape_html(doc.name)}"
 				title="${title}"
-				style="cursor: ${can_write ? "pointer" : "not-allowed"}; margin: 0;"
-				${value ? "checked" : ""} ${can_write ? "" : "disabled"}>`;
+				style="cursor: pointer; margin: 0;"
+				${value ? "checked" : ""}>`;
 		},
 	},
 
@@ -50,7 +46,7 @@ frappe.listview_settings["Loan Rule"] = {
 					listview.refresh();
 				})
 				.catch(() => {
-					// validation failed: put the box back as it was
+					// validation or permission error: put the box back as it was
 					$box.prop("checked", !enabled).prop("disabled", false);
 				});
 		});

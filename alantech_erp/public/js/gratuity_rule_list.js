@@ -3,7 +3,7 @@
 // the rule. The column is the Disable field (property setter "Gratuity Rule-disable-in_list_view").
 // The column comes after Created On.
 // The switch carries its state as screen-reader text: a cell without text gets the list's "—".
-// Users who cannot edit Gratuity Rules see the switch but cannot click it.
+// The switch is always clickable: the server checks permission on save, and a refused save leaves it as it was.
 // Loaded through doctype_list_js in hooks.py.
 (() => {
 	const DT = "Gratuity Rule";
@@ -32,8 +32,7 @@
 	const switch_html = (name, disabled) => `
 		<button type="button" role="switch" class="alt-gr-switch" aria-checked="${disabled}"
 			aria-label="${__("Disable")}" data-name="${frappe.utils.escape_html(name)}"
-			title="${disabled ? __("Disabled: click to enable") : __("Enabled: click to disable")}"
-			${frappe.model.can_write(DT) ? "" : "disabled"}>
+			title="${disabled ? __("Disabled: click to enable") : __("Enabled: click to disable")}">
 			<span class="alt-gr-switch__track"></span>
 			<span class="sr-only">${disabled ? __("Disabled") : __("Enabled")}</span>
 		</button>`;
