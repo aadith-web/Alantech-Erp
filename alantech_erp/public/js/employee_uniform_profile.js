@@ -15,7 +15,14 @@
 	const LABEL = "Uniform";
 	const ACTIVE = "bg-surface-gray-2";
 	const IDLE = "bg-transparent";
-	const CSS = `.alt-uf-panel { display: none; } .alt-uf-on > .alt-uf-panel { display: block; } .alt-uf-on > :not(.alt-uf-panel) { display: none !important; }`;
+	// .alt-uf-btn: the theme's secondary button (alantech_branding alantech_buttons.css). The theme's
+	// .btn rules do not reach into the shadow root, but its --atb-* variables are inherited, so the
+	// button reads them (fallbacks are the theme's values).
+	const CSS = `.alt-uf-panel { display: none; } .alt-uf-on > .alt-uf-panel { display: block; } .alt-uf-on > :not(.alt-uf-panel) { display: none !important; }
+.alt-uf-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--atb-gap, 8px); box-sizing: border-box; height: var(--atb-h-sm, 34px); padding: 0 var(--atb-px-sm, 12px); border: 1px solid var(--atb-sec-line, #d0d5dd); border-radius: var(--atb-radius-sm, 8px); background: var(--atb-sec-bg, #ffffff); color: var(--atb-sec-ink, #1a1a1a); font-family: var(--atb-font, inherit); font-size: var(--atb-fs-sm, 13px); font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+.alt-uf-btn:hover { background: var(--atb-sec-bg-hover, #f2f4f7); border-color: var(--atb-sec-line-hover, #258db6); color: var(--atb-sec-ink-hover, #258db6); }
+.alt-uf-btn:active { background: var(--atb-sec-bg-active, #e3e6ee); border-color: var(--atb-sec-line-hover, #258db6); }
+.alt-uf-btn:focus-visible { outline: 2px solid var(--atb-focus, #258db6); outline-offset: 2px; }`;
 
 	let panel_open = false;
 	let open_column = null; // the content column the panel is in
@@ -199,26 +206,22 @@
 		return list;
 	}
 
-	// Heading with the count, "Issue Uniform" for users who may create an Employee Uniform Issue, and
-	// "Request Reissue" for users who may create a Uniform Reissue Request (an employee asks for their
-	// own; HR issues). The buttons only open a new record for this employee; saving is checked by the server.
+	// Heading with the count and "Issue Uniform" for users who may create an Employee Uniform Issue.
+	// No "Request Reissue" button here. The button only opens a new record for this employee; saving is
+	// checked by the server.
 	function head_row(count, employee) {
 		const row = text("div", "flex items-center justify-between gap-3 flex-wrap");
 		row.append(text("div", "text-p-lg font-semibold text-ink-gray-8", `${LABEL} (${count})`));
-		const actions = text("div", "flex items-center gap-4");
+		const actions = text("div", "flex items-center gap-2");
 		const link = (label, onclick) => {
-			// blue link with a plus, like "Assign asset" on the Assets panel
-			const button = text("button", "text-p-base font-medium hover:underline", `+ ${label}`);
+			// secondary button, styled by .alt-uf-btn in CSS above
+			const button = text("button", "alt-uf-btn", `+ ${label}`);
 			button.type = "button";
-			button.style.color = "var(--ink-blue-3, #2490ef)";
 			button.addEventListener("click", onclick);
 			return button;
 		};
 		if (frappe.model.can_create(ISSUE_DOCTYPE)) {
 			actions.append(link(__("Issue Uniform"), () => frappe.new_doc(ISSUE_DOCTYPE, { employee })));
-		}
-		if (frappe.model.can_create(REQUEST_DOCTYPE)) {
-			actions.append(link(__("Request Reissue"), () => frappe.new_doc(REQUEST_DOCTYPE, { employee })));
 		}
 		row.append(actions);
 		return row;
