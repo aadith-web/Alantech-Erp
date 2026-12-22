@@ -81,6 +81,12 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
     # Open Tasks on the Activities tab: status pill and task details popup with Edit (crm_task_details.js)
     _versioned("/assets/alantech_erp/js/crm_task_details.js"),
+    # Loading indicator for pages and views (public/js/page_loading.js)
+    _versioned("/assets/alantech_erp/js/page_loading.js"),
+    # Notification bell beside the user name and role (public/js/notification_bell.js)
+    _versioned("/assets/alantech_erp/js/notification_bell.js"),
+    # Footer total for Quantity columns in child tables (public/js/grid_quantity_total.js)
+    _versioned("/assets/alantech_erp/js/grid_quantity_total.js"),
 ]
 
 # include js, css files in header of web template
@@ -137,6 +143,8 @@ doctype_js = {
     # Actions (See CTC Break-up, Preview Salary Slip) inside Bulk Actions
     "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
     "Lead": "public/js/lead.js",
+    # Address Title is filled automatically from the linked party, so it is not shown (public/js/address.js)
+    "Address": "public/js/address.js",
     "Opportunity": "public/js/opportunity.js",
     "Quotation": "public/js/quotation.js",
     "Purchase Order": "public/js/purchase_order.js",
@@ -171,6 +179,12 @@ doctype_list_js = {
     # "Create Category Chain": a Category with its Sub and Micro Categories in one save (setup/item_category_chain.py)
     "Item Category Master": "public/js/item_category_master_list.js",
     "Employee": "public/js/employee_list.js",
+    # Clear all: marks the user's unread notifications read (public/js/notification_log_list.js)
+    "Notification Log": "public/js/notification_log_list.js",
+    # Bulk Upload: many policy files at once, each one policy (alantech/doctype/company_policy)
+    "Company Policy": "public/js/company_policy_list.js",
+    # Search records box also finds Mobile No / WhatsApp (sales lead list)
+    "Lead": "public/js/lead_list.js",
     "Holiday List Assignment": "public/js/holiday_list_assignment_list.js",
     # Add Loan lists the Approved Loan Applications without a Loan (HR-F05-x)
     "Loan": "public/js/loan_list.js",
@@ -268,6 +282,8 @@ jinja = {
 # own, managers their team's, the Sales Director everything
 _SALES_HIERARCHY = "alantech_erp.sales.hierarchy"
 permission_query_conditions = {
+    # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
+    "Employee": "alantech_erp.setup.employee_access.get_permission_query_conditions",
     # Salary Adjustment: HR and the employee's reporting manager only (ClickUp 14yr2e58rx8)
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.get_permission_query_conditions",
     "Document": "alantech_erp.alantech.doctype.document.document.get_permission_query_conditions",
@@ -301,6 +317,8 @@ permission_query_conditions = {
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_permission_query_conditions",
 }
 has_permission = {
+    # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
+    "Employee": "alantech_erp.setup.employee_access.has_permission",
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.has_permission",
 	"Document": "alantech_erp.alantech.doctype.document.document.has_permission",
 	"Session Log": "alantech_erp.alantech.doctype.session_log.session_log.has_permission",
@@ -332,6 +350,8 @@ has_permission = {
 override_doctype_class = {
     # Raw material items: code and name from the Micro Category (setup/item_classification.py)
     "Item": "alantech_erp.setup.item_classification.AlantechItem",
+    # Module-wise bell notifications and duplicate check (setup/notification_routing.py)
+    "Notification Log": "alantech_erp.setup.notification_routing.AlantechNotificationLog",
     # Employee import: unused rows of the Series-pre-filled template are skipped (setup/employee_import.py)
     "Data Import": "alantech_erp.setup.employee_import.AlantechDataImport",
     # a grouped asset can be returned by the employee who holds it (ClickUp 14yr2e58t39,
@@ -446,6 +466,7 @@ fixtures = [
     {"dt": "Client Script", "filters": [["name", "in", [
     "Notification List Subject Format",
     "Customer - Hide Create Options",
+    "Lead - Not Qualified Notes",
     ]]]},
       {"dt": "Shift Type", "filters": [["name", "in", [
         "General Shift",
@@ -499,6 +520,10 @@ doc_events = {
         "validate": "alantech_erp.setup.asset_warranty.validate",
         "before_update_after_submit": "alantech_erp.setup.asset_warranty.validate",
     },
+    # no asset Issue to a Left / relieved employee, from any document (setup/asset_movement_exit.py)
+    "Asset Movement": {
+        "validate": "alantech_erp.setup.asset_movement_exit.validate",
+    },
     # Return request: Asset Condition recorded by HR before approval (ClickUp 14yr2e58th7)
     # a Damaged return goes to Asset Repair on approval, and the asset is taken back on approval
     # (Receipt handover, ClickUp 14yr2e58tav); its draft repair goes on cancel
@@ -539,6 +564,8 @@ doc_events = {
         "before_update_after_submit": "alantech_erp.setup.default_salary_structure.set_percentage_formulas",
     },
     "Dashboard Chart": {"validate": "alantech_erp.install.dashboard_chart_validate"},
+    # Dashboard "Show in Sidebar": the sidebar row follows the field (setup/sales_crm_dashboard.py)
+    "Dashboard": {"on_update": "alantech_erp.setup.sales_crm_dashboard.on_update"},
     # Loan Management flow (HR-F05-x): an HR Manager is also a Loan Manager
     # + only a System Manager gives / removes admin roles (setup/user_management.py, ClickUp 14yr2e5942j)
     "User": {"validate": [
@@ -734,6 +761,8 @@ doc_events = {
             "alantech_erp.sales.customer.validate",
             # names of a person: letters only (setup/person_names.py)
             "alantech_erp.setup.person_names.validate_person_names",
+            # Enquiry Description from the Lead (setup/enquiry_description.py)
+            "alantech_erp.setup.enquiry_description.sync",
         ],
         "onload": "alantech_erp.sales.customer.onload",
     },
@@ -759,6 +788,7 @@ doc_events = {
     # Local customer: billing address in India; Overseas: outside India
     "Address": {
         "validate": "alantech_erp.sales.customer.address_validate",
+        "on_update": "alantech_erp.sales.lead.address_to_lead",
     },
     # Deal: no Prospect; Sales Stage follows the quotation (alantech_erp/sales/deal.py)
     "Opportunity": {
@@ -768,6 +798,8 @@ doc_events = {
             "alantech_erp.sales.forecast.opportunity_validate",
             # Campaign from the Quotation / party (CRM C24)
             "alantech_erp.sales.campaign.opportunity_validate",
+            # Enquiry Description from the Lead (setup/enquiry_description.py)
+            "alantech_erp.setup.enquiry_description.sync",
         ],
         # a won Deal credits commission (basis Opportunity); re-opened / lost: reversed
         "on_update": "alantech_erp.sales.forecast.opportunity_on_update",
@@ -786,6 +818,8 @@ doc_events = {
             "alantech_erp.sales.quotation.validate",
             # Campaign from the Estimation / Deal / Customer (CRM C24)
             "alantech_erp.sales.campaign.quotation_validate",
+            # Enquiry Description from the Lead (setup/enquiry_description.py)
+            "alantech_erp.setup.enquiry_description.sync",
         ],
         "before_submit": "alantech_erp.sales.quotation.before_submit",
         "before_update_after_submit": "alantech_erp.sales.quotation.before_update_after_submit",
@@ -1035,6 +1069,12 @@ after_migrate = [
     "alantech_erp.setup.default_list_sort.apply_default_list_sort",
     # Item code fields on Item (setup/item_classification.py)
     "alantech_erp.setup.item_classification.ensure_item_fields",
+    # Address: County is not used (setup/address.py)
+    "alantech_erp.setup.address.hide_county",
+    # Customer: the Portal Users tab is not used (setup/customer_portal.py)
+    "alantech_erp.setup.customer_portal.hide_portal_users",
+    # Customer of type Individual: First / Last Name; Contact Middle Name hidden (setup/customer_individual.py)
+    "alantech_erp.setup.customer_individual.execute",
     "alantech_erp.install.apply_branding",
     "alantech_erp.alantech.doctype.notification_email_template.notification_email_template.ensure_templates",
     "alantech_erp.install.fix_dashboard_chart_types",
@@ -1058,8 +1098,14 @@ after_migrate = [
     "alantech_erp.setup.shift_times.execute",
     "alantech_erp.setup.leave_fields.execute",
     "alantech_erp.setup.sales_flow.execute",
+    # Lead ID CRM-LEAD-YY-##### and Mobile No / WhatsApp searchable with "Like" in the list
+    "alantech_erp.setup.lead_numbering_and_search.execute",
     # "Opportunity" shown as "Deal" on forms, sections, reports (Translation records)
     "alantech_erp.setup.deal_labels.execute",
+    # Enquiry Description on the Lead, Customer, Deal and Quotation (setup/enquiry_description.py)
+    "alantech_erp.setup.enquiry_description.execute",
+    # Employee role may read Branch (setup/branch_permissions.py)
+    "alantech_erp.setup.branch_permissions.execute",
     # Address Postal Code optional (setup/address_pincode.py)
     "alantech_erp.setup.address_pincode.execute",
     "alantech_erp.org_structure.fill_missing_reports_to",

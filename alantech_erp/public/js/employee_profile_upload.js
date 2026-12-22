@@ -99,12 +99,20 @@ function rowDocumentType(button) {
 		}
 	}
 
+	// The scan walks the whole page, so it runs at most every 250 ms, and only when elements were
+	// added: a menu item is always a new element, while text changes cannot add one. Before, it
+	// ran on every DOM change, which is many per frame while a form opens.
+	let timer = null;
 	function schedule() {
-		if (scheduled) return;
-		scheduled = true;
-		requestAnimationFrame(hideItems);
+		if (timer) return;
+		timer = setTimeout(() => {
+			timer = null;
+			requestAnimationFrame(hideItems);
+		}, 250);
 	}
 
-	new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+	new MutationObserver((records) => {
+		if (records.some((r) => [...r.addedNodes].some((n) => n.nodeType === 1))) schedule();
+	}).observe(document.body, { childList: true, subtree: true });
 	schedule();
 })();

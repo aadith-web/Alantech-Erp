@@ -431,18 +431,14 @@
 			}
 			return div;
 		};
-		// Each time the list view opens: the Active card selected and newest first (Created On),
-		// whatever filter / sort was saved last. The other saved filters (department, branch, ...)
-		// stay; a link that opens the list with its own filters (route options) still wins.
+		// Each time the list view opens: newest first (Created On) with no status filter, so the full list shows.
+		// The saved filters (department, branch, ...) and any link that opens the list with its own filters
+		// (route options) are kept as they are.
 		const setup_defaults = ListView.prototype.setup_defaults;
 		ListView.prototype.setup_defaults = function (...args) {
 			const ret = setup_defaults.apply(this, args);
 			if (this.doctype !== DT || (this.view_name && this.view_name !== "List")) return ret;
 			return Promise.resolve(ret).then((value) => {
-				this.filters = [
-					...(this.filters || []).filter((f) => f[1] !== "status"),
-					[DT, "status", "=", "Active"],
-				];
 				this.sort_by = "creation";
 				this.sort_order = "desc";
 				return value;

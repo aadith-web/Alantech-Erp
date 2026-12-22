@@ -101,10 +101,9 @@ CUSTOM_FIELDS = {
             "label": "Emirates ID Number",
             "fieldtype": "Data",
             "insert_after": AADHAAR_FIELD,
-            # not shown on the Employee form (Personal tab): the number lives on the employee's
-            # Emirates ID documents, which still keep this field filled (employee_numbers.py)
-            "hidden": 1,
-            "depends_on": "",
+            # shown for the UAE only, like Aadhaar for India (EMIRATES_ID_SHOWN_WHEN)
+            "hidden": 0,
+            "depends_on": EMIRATES_ID_SHOWN_WHEN,
             "mandatory_depends_on": "",
             "description": "15 digits starting with 784, e.g. 784-1990-1234567-6.",
         },
@@ -232,6 +231,9 @@ def validate_uae_ids(doc, method=None):
         check_identity_number(EMIRATES_ID_FIELD, value, doc.name)
 
     if frappe.flags.in_test and not frappe.flags.alt_check_employee_required:
+        return
+    # Data Import: the Emirates ID is not required (the form still requires it for a UAE employee)
+    if frappe.flags.in_import:
         return
     if doc.get(FIELD) != UAE or doc.flags.ignore_mandatory:  # ignore_mandatory: first creation only
         return

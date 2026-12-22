@@ -58,7 +58,7 @@ def validate_opportunity(doc, method=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def make_deal(quotation, probability=None, expected_closing=None, opportunity_owner=None):
+def make_deal(quotation, pipeline=None, probability=None, expected_closing=None, opportunity_owner=None):
 	doc = frappe.get_doc("Quotation", quotation)
 	doc.check_permission("write")
 	frappe.has_permission("Opportunity", "create", throw=True)
@@ -77,6 +77,10 @@ def make_deal(quotation, probability=None, expected_closing=None, opportunity_ow
 			_("Convert Lead {0} to a Customer before creating the Deal.").format(frappe.bold(doc.party_name)),
 			title=_("Customer Required"),
 		)
+	pipeline_field = frappe.get_meta("Opportunity").get_field("alt_pipeline")
+	pipelines = [p for p in ((pipeline_field and pipeline_field.options) or "").split("\n") if p]
+	if pipeline and pipeline not in pipelines:
+		frappe.throw(_("Pipeline {0} is not one of: {1}.").format(frappe.bold(pipeline), ", ".join(pipelines)))
 	probability = flt(probability)
 	if probability < 0 or probability > 100:
 		frappe.throw(_("Probability must be between 0 and 100%."))
@@ -104,6 +108,7 @@ def make_deal(quotation, probability=None, expected_closing=None, opportunity_ow
 			"territory": doc.get("territory"),
 			"customer_group": doc.get("customer_group"),
 			"alt_quotation": doc.name,
+			"alt_pipeline": pipeline or None,
 		}
 	)
 	stage = sales_stage_for(doc)

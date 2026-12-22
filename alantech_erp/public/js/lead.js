@@ -2,6 +2,9 @@
 // No Deal or Quotation straight from the Lead: the Deal is made from the Quotation (Create Deal).
 // No Prospect flow either (alantech_erp/sales/prospect.py).
 frappe.ui.form.on("Lead", {
+  setup(frm) {
+    alantech.mark_salutation_form(frm);
+  },
   refresh(frm) {
     // Salutation inside the First Name box, as on the Employee form (salutation_first_name.js)
     alantech.salutation_in_first_name(frm);
@@ -17,8 +20,22 @@ frappe.ui.form.on("Lead", {
   },
   salutation(frm) {
     alantech.salutation_in_first_name(frm);
+    alt_lead_sync_full_name(frm);
   },
+  // Full Name (lead_name) follows the name parts while typing, as the server builds it on save
+  // (ERPNext Lead.set_full_name). An empty First Name leaves Full Name as it is.
+  first_name: (frm) => alt_lead_sync_full_name(frm),
+  middle_name: (frm) => alt_lead_sync_full_name(frm),
+  last_name: (frm) => alt_lead_sync_full_name(frm),
 });
+
+function alt_lead_sync_full_name(frm) {
+  if (!frm.doc.first_name) return;
+  const full_name = [frm.doc.salutation, frm.doc.first_name, frm.doc.middle_name, frm.doc.last_name]
+    .filter(Boolean)
+    .join(" ");
+  if (frm.doc.lead_name !== full_name) frm.set_value("lead_name", full_name);
+}
 
 // Mobile No and WhatsApp: country code picker + mobile number check as on the Employee form
 // (employee.js cell_number). The server checks again on save (alantech_erp/sales/lead.py).
@@ -51,6 +68,8 @@ function alt_lead_check_mobile(frm, fieldname) {
 frappe.ui.form.on("Lead", {
   onload(frm) {
     Object.keys(ALT_LEAD_MOBILE_FIELDS).forEach((f) => frm.set_df_property(f, "description", ALT_LEAD_MOBILE_HINT));
+    // not used by the sales team: hidden on the Lead form (the values stay on the record)
+    ["unsubscribed", "blog_subscriber"].forEach((f) => frm.set_df_property(f, "hidden", 1));
   },
   mobile_no: (frm) => alt_lead_check_mobile(frm, "mobile_no"),
   whatsapp_no: (frm) => alt_lead_check_mobile(frm, "whatsapp_no"),

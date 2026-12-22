@@ -39,6 +39,7 @@ DOCTYPE = "Sales Activity"
 REFERENCE_DOCTYPES = ("Lead", "Customer", "Opportunity")
 
 CALL, MEETING, TASK, NOTE, EMAIL, COMMENT = "Call", "Meeting", "Task", "Note", "Email", "Comment"
+EVENT = "Event"
 SCHEDULED_TYPES = (CALL, MEETING)  # have an Event
 LOGGED_TYPES = (NOTE, EMAIL, COMMENT)  # completed as soon as they are saved
 OPEN, COMPLETED, CANCELLED = "Open", "Completed", "Cancelled"
@@ -546,3 +547,116 @@ def send_follow_up_reminders():
 				"email_content": f"<ul>{lines}</ul>",
 			}
 		).insert(ignore_permissions=True)
+
+
+@frappe.whitelist()
+def list_summary(doctype: str, names):
+	"""List view columns (Lead list: Notes and Open Activities): per record, the number of its notes and of
+	its open items (Sales Activities, ToDo tasks, Events), and the next open item with its type, date and time.
+
+	Order of the "next" item: by start time. An item with a time (a call, meeting, event) sorts by that
+	time; a task with only a date sorts at the end of its day, so a timed item on the same day comes first.
+	Reads through frappe.get_list, so each user sees only what they may see (sales hierarchy, ToDo, Event).
+	"""
+	if doctype not in REFERENCE_DOCTYPES:
+		frappe.throw(_("Activities are not shown for {0}.").format(doctype))
+	frappe.has_permission(doctype, "read", throw=True)
+	names = [n for n in (frappe.parse_json(names) or []) if n][:200]
+	if not names:
+		return {}
+
+	summary = {n: {"notes": 0, "open": 0, "firsts": {}} for n in names}
+
+	def add_open(reference, start, timed, subject, kind):
+		"""start: a datetime; timed: whether it has a time of day (else it is due at the end of its day)."""
+		entry = summary.get(reference)
+		if entry is None or start is None:
+			return
+		entry["open"] += 1
+		# the earliest item of each type (a task and an event both show, not only the first one)
+		first = entry["firsts"].get(kind)
+		if first is None or start < first["start"]:
+			entry["firsts"][kind] = {"start": start, "timed": timed, "subject": subject, "type": kind}
+
+	def end_of_day(value):
+		return get_datetime(f"{getdate(value).isoformat()} 23:59:59")
+
+	rows = frappe.get_list(
+		DOCTYPE,
+		filters={"reference_doctype": doctype, "reference_name": ["in", names]},
+		fields=["reference_name", "activity_type", "status", "subject", "activity_date", "follow_up_date", "todo", "event"],
+		limit_page_length=0,
+	)
+	linked_todos, linked_events = set(), set()
+	for row in rows:
+		if row.todo:
+			linked_todos.add(row.todo)
+		if row.event:
+			linked_events.add(row.event)
+		if row.activity_type == NOTE:
+			if row.reference_name in summary:
+				summary[row.reference_name]["notes"] += 1
+			continue
+		if row.status != OPEN:
+			continue
+		if row.follow_up_date:
+			add_open(row.reference_name, end_of_day(row.follow_up_date), False,
+				row.subject or row.activity_type, row.activity_type)
+		elif row.activity_date:
+			add_open(row.reference_name, get_datetime(row.activity_date), True,
+				row.subject or row.activity_type, row.activity_type)
+
+	# open ToDos on the records (tasks assigned straight from the record, not through a Sales Activity)
+	todos = frappe.get_list(
+		"ToDo",
+		filters={"reference_type": doctype, "reference_name": ["in", names], "status": "Open"},
+		fields=["name", "reference_name", "date", "description"],
+		limit_page_length=0,
+	)
+	for todo in todos:
+		if todo.name in linked_todos or not todo.date:
+			continue  # counted through its Sales Activity; a ToDo without a date is not scheduled
+		subject = frappe.utils.strip_html(todo.description or "").strip()[:140]
+		add_open(todo.reference_name, end_of_day(todo.date), False, subject, TASK)
+
+	# open Events on the records (Event Participants, as the Activities tab shows them); an Event that a
+	# Sales Activity Call / Meeting made is already counted through that activity
+	links = frappe.get_all(
+		"Event Participants",
+		filters={"parenttype": "Event", "reference_doctype": doctype, "reference_docname": ["in", names]},
+		fields=["parent", "reference_docname"],
+		limit_page_length=0,
+	)
+	if links:
+		events = {
+			e.name: e
+			for e in frappe.get_list(
+				"Event",
+				filters={"name": ["in", list({l.parent for l in links})], "status": "Open"},
+				fields=["name", "subject", "starts_on"],
+				limit_page_length=0,
+			)
+		}
+		for link in links:
+			event = events.get(link.parent)
+			if not event or event.name in linked_events or not event.starts_on:
+				continue
+			add_open(link.reference_docname, get_datetime(event.starts_on), True, event.subject or EVENT, EVENT)
+
+	result = {}
+	for name, entry in summary.items():
+		items = sorted(entry["firsts"].values(), key=lambda f: f["start"])[:3]
+		result[name] = {
+			"notes": entry["notes"],
+			"open": entry["open"],
+			"items": [
+				{
+					"type": f["type"],
+					"due": f["start"].date().isoformat(),
+					"time": f["start"].strftime("%H:%M") if f["timed"] else None,
+					"subject": f["subject"],
+				}
+				for f in items
+			],
+		}
+	return result

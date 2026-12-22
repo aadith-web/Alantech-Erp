@@ -45,8 +45,17 @@ frappe.ui.form.on("Customer", {
 		alt_show_address_prompt(frm);
 	},
 
+	alt_first_name(frm) {
+		alt_join_name(frm);
+	},
+
+	alt_last_name(frm) {
+		alt_join_name(frm);
+	},
+
 	customer_type(frm) {
 		alt_apply_customer_type(frm);
+		alt_join_name(frm);
 		alt_apply_tax_type(frm);
 		if (frm.doc.customer_type === ALT_INDIVIDUAL && frm.doc.alt_tax_type === ALT_LOCAL && !frm.doc.gstin && frm.fields_dict.gst_category) {
 			frm.set_value("gst_category", "Unregistered");
@@ -145,6 +154,8 @@ function alt_gstin_needed(doc) {
 
 function alt_apply_customer_type(frm) {
 	const company = frm.doc.customer_type !== ALT_INDIVIDUAL;
+	// Individual: Customer Name comes from First Name and Last Name (setup/customer_individual.py)
+	if (frm.fields_dict.customer_name) frm.set_df_property("customer_name", "read_only", company ? 0 : 1);
 	for (const field of ["territory", "industry"]) {
 		if (frm.fields_dict[field]) frm.toggle_reqd(field, company);
 	}
@@ -153,6 +164,12 @@ function alt_apply_customer_type(frm) {
 			if (frm.fields_dict[field]) frm.toggle_reqd(field, true);
 		}
 	}
+}
+
+function alt_join_name(frm) {
+	if (frm.doc.customer_type !== ALT_INDIVIDUAL) return;
+	const name = [frm.doc.alt_first_name, frm.doc.alt_last_name].map((p) => (p || "").trim()).filter(Boolean).join(" ");
+	if (name && name !== frm.doc.customer_name) frm.set_value("customer_name", name);
 }
 
 function alt_apply_lock(frm) {

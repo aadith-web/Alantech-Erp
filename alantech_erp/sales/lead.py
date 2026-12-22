@@ -18,10 +18,11 @@ import re
 import frappe
 from erpnext.crm.doctype.lead.lead import Lead
 from frappe import _
-from frappe.utils import cstr, comma_and, escape_html, get_link_to_form
+from frappe.utils import cstr, comma_and, escape_html, get_link_to_form, now_datetime
 
 # Phone fields checked as mobile numbers, with the label named in the message
 MOBILE_FIELDS = {"mobile_no": "Mobile No", "whatsapp_no": "WhatsApp"}
+NOT_QUALIFIED = "Not Qualified"
 
 
 def validate(doc, method=None):
@@ -47,6 +48,28 @@ def validate(doc, method=None):
 			frappe.throw(error, frappe.InvalidPhoneNumberError, title=_("Invalid {0}").format(_(label)))
 		doc.set(field, format_mobile_number(value))
 
+	doc.mobile_search = mobile_search_text(doc.get("mobile_no"), doc.get("whatsapp_no"))
+
+
+def mobile_search_text(*numbers):
+	"""Digits-only copy of Mobile No / WhatsApp for the list search (Lead.mobile_search): country
+	code + number, the number with its trunk 0 and the number alone, so a search finds +971-50...,
+	00971... and 050... alike. Searched with the digits only (listSearch.js alt_search_digit_fields)."""
+	import phonenumbers
+
+	parts = []
+	for number in numbers:
+		raw = cstr(number).strip()
+		if not raw:
+			continue
+		try:
+			parsed = phonenumbers.parse(raw)
+			national = phonenumbers.national_significant_number(parsed)
+			parts += [f"{parsed.country_code}{national}", f"0{national}", national]
+		except phonenumbers.NumberParseException:
+			parts.append(re.sub(r"\D", "", raw))
+	return " ".join(dict.fromkeys(p for p in parts if p))
+
 
 class AlantechLead(Lead):
 	"""ERPNext makes a Contact for a new Lead. A Lead with neither Mobile No nor Email ID gets none,
@@ -56,11 +79,27 @@ class AlantechLead(Lead):
 	def validate(self):
 		super().validate()
 		self.check_mobile_no_is_unique()
+		self.check_not_qualified()
+
+	def check_not_qualified(self):
+		"""Not Qualified needs a new row in the Notes table. Setting it records who and when (alt_qualified_by / alt_qualified_on)."""
+		if self.status != NOT_QUALIFIED or not (self.is_new() or self.has_value_changed("status")):
+			return
+		saved = set(frappe.get_all("CRM Note", filters={"parent": self.name, "parentfield": "notes"}, pluck="name")) if not self.is_new() else set()
+		new_notes = [row for row in self.get("notes") or [] if row.name not in saved and cstr(row.note).strip()]
+		if not new_notes:
+			frappe.throw(_("Add a note in the Notes tab to mark a Lead as Not Qualified"), title=_("Note Required"))
+		self.alt_qualified_by = frappe.session.user
+		self.alt_qualified_on = now_datetime()
 
 	def check_mobile_no_is_unique(self):
 		"""Same number in another format ("+91 98470 12345" / "09847012345") counts as the same Mobile No."""
 		from alantech_erp.sales.customer_unique import mobile_key
 
+		# New leads and changed numbers only: a save that leaves the number as it is is not blocked
+		# by an older duplicate (the Yes / No prompt works the same way, see find_lead_conflicts)
+		if not (self.is_new() or self.has_value_changed("mobile_no")):
+			return
 		key = mobile_key(self.mobile_no) if self.mobile_no else None
 		if not key:
 			return
@@ -85,6 +124,8 @@ class AlantechLead(Lead):
 
 	def check_email_id_is_unique(self):
 		"""ERPNext's check, but the message names each lead (its title and ID) that already has the email."""
+		if not (self.is_new() or self.has_value_changed("email_id")):
+			return  # new leads and changed emails only, as the Mobile No check
 		if not self.email_id or frappe.db.get_single_value("CRM Settings", "allow_lead_duplication_based_on_emails"):
 			return
 		duplicates = frappe.get_all(
@@ -143,8 +184,18 @@ def _lead_conflicts(lead, mobile_no=None, email_id=None):
 
 @frappe.whitelist()
 def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
-	"""Shown as Yes / No before a lead is saved with a Mobile No / Email ID another lead has."""
+	"""Shown as Yes / No before a lead is saved with a Mobile No / Email ID another lead has.
+	A value the saved lead already has is not checked again: an older duplicate must not block
+	saving a change to another field."""
+	from alantech_erp.sales.customer_unique import email_key, mobile_key
+
 	frappe.has_permission("Lead", "read", throw=True)
+	if lead:
+		saved = frappe.db.get_value("Lead", lead, ["mobile_no", "email_id"], as_dict=True) or {}
+		if mobile_no and mobile_key(mobile_no) == mobile_key(saved.get("mobile_no")):
+			mobile_no = None
+		if email_id and email_key(email_id) == email_key(saved.get("email_id")):
+			email_id = None
 	rows = _lead_conflicts(lead or None, mobile_no, email_id)
 	for row in rows:  # leads the user may not open: no name, no link
 		if not frappe.has_permission("Lead", "read", row["lead"]):
@@ -257,6 +308,45 @@ def address_on_update(doc, method=None):
 	address = frappe.get_doc("Address", name)
 	address.address_line1 = cstr(doc.address_line1).strip()
 	address.save(ignore_permissions=True)
+
+
+# Address fields shown in the Lead's Address & Contacts block -> the Address field they come from
+LEAD_ADDRESS_FIELDS = {
+	"address_line1": "address_line1",
+	"city": "city",
+	"state": "state",
+	"country": "country",
+	"pincode": "pincode",
+}
+
+
+def address_to_lead(doc, method=None):
+	"""An Address added or saved on a Lead (the + Address button) fills the Lead's Address & Contacts fields
+	from the primary Address of that Lead (the latest when none is primary). Only the Address that is the
+	Lead's current one is copied, so an older Address does not overwrite the fields."""
+	meta = frappe.get_meta("Lead")
+	for link in doc.get("links") or []:
+		if link.link_doctype != "Lead" or not link.link_name:
+			continue
+		addresses = frappe.get_all(
+			"Dynamic Link",
+			filters={"parenttype": "Address", "link_doctype": "Lead", "link_name": link.link_name},
+			pluck="parent",
+			distinct=True,
+		)
+		primary = frappe.db.get_value(
+			"Address", {"name": ["in", addresses], "is_primary_address": 1}, "name", order_by="modified desc"
+		)
+		current = primary or frappe.db.get_value("Address", {"name": ["in", addresses]}, "name", order_by="modified desc")
+		if current != doc.name:
+			continue
+		values = {
+			lead_field: doc.get(address_field)
+			for lead_field, address_field in LEAD_ADDRESS_FIELDS.items()
+			if meta.has_field(lead_field) and doc.get(address_field) is not None
+		}
+		if values:
+			frappe.db.set_value("Lead", link.link_name, values, update_modified=False)
 
 
 def on_update(doc, method=None):

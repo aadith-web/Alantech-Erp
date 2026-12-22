@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 20:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "sales_stage",
+  "forecast_category",
+  "probability"
+ ],
+ "fields": [
+  {
+   "fieldname": "sales_stage",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Sales Stage",
+   "options": "Sales Stage",
+   "reqd": 1,
+   "columns": 4
+  },
+  {
+   "fieldname": "forecast_category",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Forecast Category",
+   "options": "\nPipeline\nBest Case\nCommit\nClosed\nOmitted",
+   "reqd": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "probability",
+   "fieldtype": "Percent",
+   "in_list_view": 1,
+   "label": "Probability (%)",
+   "reqd": 1,
+   "columns": 2
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-21 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "AlanTech",
+ "name": "Deal Stage Setting",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "ASC",
+ "states": []
+}
