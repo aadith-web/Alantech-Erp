@@ -62,6 +62,7 @@ app_include_css = [
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   list_check_toggle (HRMS list views: Check columns are clickable switches that save the record),
+#   modal_stack (a popup opened from another one stacks above it, with its own overlay),
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
 #   save_confirm (Save on a Draft document asks "Do you want to save the changes?"),

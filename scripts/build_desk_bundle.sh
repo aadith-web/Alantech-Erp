@@ -23,6 +23,7 @@ FILES=(
   loan_applicant_name.js
   list_actions.js
   list_check_toggle.js
+  modal_stack.js
   workflow_approved_message.js
   default_list_sort.js
   employee_hub_fallback.js
