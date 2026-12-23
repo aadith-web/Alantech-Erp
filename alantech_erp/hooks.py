@@ -172,6 +172,8 @@ doctype_js = {
     "Employee Checkin": "public/js/employee_checkin.js",
     # Campaign owner, budget, costs, child campaigns and results (CRM C36)
     "Campaign": "public/js/campaign.js",
+    # Permissions, Password, Create User Email and Impersonate inside Bulk Actions (public/js/user.js)
+    "User": "public/js/user.js",
 }
 extend_doctype_class = {
     # "Create User Automatically" without an email: no user, no error (setup/employee_user.py)
