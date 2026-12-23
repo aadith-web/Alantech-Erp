@@ -259,6 +259,22 @@ class IntegrationTestYearEnd(YearEndCase):
 		self.act(self.mgr_user, "Send to HR")
 		self.assertEqual(self.act(self.hr_user, "Return to Manager").workflow_state, ye.MANAGER)
 
+	def test_who_is_notified(self):
+		def told(user):
+			return frappe.db.exists("Notification Log", {"for_user": user, "document_name": self.appraisal.name})
+
+		self.to_manager_review()
+		self.assertTrue(told(self.mgr_user))  # the Reports To user, without any HR role
+		self.assertFalse(told(self.other_user))
+		self.assertFalse(told(self.hr_user))
+
+	def test_no_reporting_manager(self):
+		frappe.db.set_value("Employee", self.emp.name, "reports_to", None)
+		self.to_manager_review()
+		self.assertTrue(frappe.db.exists("Notification Log", {"for_user": self.hr_user, "document_name": self.appraisal.name}))
+		self.edit(self.hr_user, [4, 3, 5], "manager_rating")
+		self.assertEqual(self.act(self.hr_user, "Send to HR").workflow_state, ye.HR_REVIEW)
+
 	def test_others_cannot_review(self):
 		self.to_manager_review()
 		frappe.share.add_docshare("Appraisal", self.appraisal.name, self.other_user, write=1,

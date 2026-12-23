@@ -11,8 +11,9 @@ Map agreed with the user (roles that receive a module's notifications):
       System Manager (and the Administrator account)
 
 A user outside the module still gets a notification about a record that is theirs: the record's
-owner, a user or approver named on the record (a Link to User), or the employee whose record it is
-(Link to Employee with their user). Notifications of modules not listed are sent as before.
+owner, a user or approver named on the record (a Link to User), the employee whose record it is (Link to
+Employee with their user), or that employee's reporting manager (Reports To: they review the appraisal, goals
+and development plan). Notifications of modules not listed are sent as before.
 
 Also: the same notification (same user, record and subject) is not created twice within
 DUPLICATE_WINDOW_MINUTES (the same event can be queued twice, e.g. a save and a submit).
@@ -69,7 +70,8 @@ def _links_to_employee(document_type):
 
 
 def _is_own_record(user, document_type, document_name):
-	"""True when the record is the user's: owner, a User link on it, or the employee's own record."""
+	"""True when the record is the user's: owner, a User link on it, the employee's own record, or the
+	record of an employee who reports to them."""
 	if not document_type or not document_name or not frappe.db.exists(document_type, document_name):
 		return False
 	if frappe.db.get_value(document_type, document_name, "owner") == user:
@@ -82,8 +84,10 @@ def _is_own_record(user, document_type, document_name):
 			continue
 		if df.options == "User" and value == user:
 			return True
-		if df.options == "Employee" and frappe.db.get_value("Employee", value, "user_id") == user:
-			return True
+		if df.options == "Employee":
+			own, reports_to = frappe.db.get_value("Employee", value, ["user_id", "reports_to"]) or (None, None)
+			if own == user or (reports_to and frappe.db.get_value("Employee", reports_to, "user_id") == user):
+				return True
 	return False
 
 

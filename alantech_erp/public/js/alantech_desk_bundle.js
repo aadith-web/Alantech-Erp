@@ -4283,7 +4283,9 @@ frappe.provide("alantech");
 	alantech.mark_salutation_form = (frm) => frm.$wrapper?.addClass("alt-salutation-in-name");
 })();
 
-frappe.ready(() => alantech.preload_salutations());
+// frappe.ready exists on website pages only: called here it threw, and none of the scripts after this one
+// in alantech_desk_bundle.js ran (session timeout, Employee Self Service, sidebar)
+$(document).on("app_ready", () => alantech.preload_salutations());
 
 ;/* ---- session_timeout.js ---- */
 // Idle session warning: after 15 minutes without mouse, keyboard, touch or scroll activity in the
