@@ -77,6 +77,7 @@ app_include_css = [
 #   ess_attendance (ESS Attendance: no Add / Mark Attendance, Check In / Check Out button)
 #   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
 #   sidebar_accordion (sidebar: menu groups start closed, one open at a time, active row opened and scrolled into view)
+#   connections_button (Salary Structure, Attendance, Leave, Shift, Payroll Period: links as a header Connections dropdown)
 #   connections_sidebar (forms without a Connections tab: its cards at the bottom of the right side panel)
 #   profile_first_name (Employee profile: "Only <first name> and HR" on the private section)
 app_include_js = [
@@ -144,8 +145,12 @@ doctype_js = {
     "Employee": "public/js/employee.js",
     # Sub Bands table: enabled Sub Bands only (ClickUp 14yr2e586v1)
     "Employee Grade": "public/js/employee_grade.js",
+    # Preview Salary Slip in Bulk Actions instead of Actions
+    "Salary Structure": "public/js/salary_structure.js",
     # Actions (See CTC Break-up, Preview Salary Slip) inside Bulk Actions
     "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
+    # View Ledger and View Leave Balance inside Bulk Actions
+    "Leave Allocation": "public/js/leave_allocation.js",
     "Lead": "public/js/lead.js",
     # Address Title is filled automatically from the linked party, so it is not shown (public/js/address.js)
     "Address": "public/js/address.js",

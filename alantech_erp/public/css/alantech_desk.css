@@ -1808,3 +1808,18 @@ body .dock .dock-item.sidebar-notification {
 	width: 20px;
 	height: 20px;
 }
+
+/* Connections as a header dropdown (connections_button.js): Frappe's Connections cards hidden on
+   these forms; keep this list in step with DOCTYPES there */
+:is(
+	.page-container[data-page-route="Salary Structure"],
+	.page-container[data-page-route="Attendance"],
+	.page-container[data-page-route="Attendance Request"],
+	.page-container[data-page-route="Shift Request"],
+	.page-container[data-page-route="Shift Type"],
+	.page-container[data-page-route="Leave Allocation"],
+	.page-container[data-page-route="Leave Application"],
+	.page-container[data-page-route="Payroll Period"]
+) .form-dashboard-section.form-links {
+	display: none !important;
+}

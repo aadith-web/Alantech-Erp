@@ -202,6 +202,9 @@
 
 	frappe.ui.form.on("*", {
 		setup(frm) {
+			// connections_button.js: these show the links as a header Connections button
+			const asButton = frappe.ui.form.at_connections_button;
+			if (asButton && asButton.has(frm.doctype)) return;
 			if (!frm.meta.istable && !KEEP_IN_FORM.includes(frm.doctype)) patch(frm);
 		},
 		refresh(frm) {

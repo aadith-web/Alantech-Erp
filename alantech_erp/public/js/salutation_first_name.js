@@ -61,4 +61,6 @@ frappe.provide("alantech");
 	alantech.mark_salutation_form = (frm) => frm.$wrapper?.addClass("alt-salutation-in-name");
 })();
 
-frappe.ready(() => alantech.preload_salutations());
+// once the desk page is ready (frappe.ready exists only on website pages: calling it here threw and
+// stopped every script after this one in alantech_desk_bundle.js)
+$(() => alantech.preload_salutations());

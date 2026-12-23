@@ -47,6 +47,7 @@ FILES=(
   ess_attendance.js
   sidebar_header_menu.js
   sidebar_accordion.js
+  connections_button.js
   connections_sidebar.js
   profile_first_name.js
 )
