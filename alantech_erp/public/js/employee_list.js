@@ -537,6 +537,9 @@
 	const prev_refresh = settings.refresh;
 	settings.refresh = function (listview) {
 		if (prev_refresh) prev_refresh.apply(this, arguments);
+		// Image view never calls onload (ImageView.setup_view skips it), so a page opened or
+		// reloaded straight on the Image view gets its toolbar styles here (add_style runs once)
+		add_style();
 		update_cards(listview);
 		fill_reports_to(listview);
 		add_toolbar(listview);
