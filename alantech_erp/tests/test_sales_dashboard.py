@@ -266,9 +266,12 @@ class TestSalesDashboard(IntegrationTestCase):
 		self.assertAlmostEqual(k["target"]["pct"], 41.7, delta=0.1)
 		p = d["pipeline"]
 		self.assertAlmostEqual(p["weighted"], 500000 * 0.6 + 300000 * 0.9 + 200000 * 0.1 + 100000 * 0.3)
-		self.assertEqual({s["stage"]: s["count"] for s in p["stages"]},
-			{"Quotation Draft": 1, "Quotation Approval": 1, "Quotation Sent": 1, "Client Accepted": 1})
-		self.assertEqual([s["stage"] for s in p["stages"]][0], "Quotation Draft")  # by stage probability
+		# a funnel: each stage includes the Deals of every later one; a stage without Deals is still a step
+		self.assertEqual([(s["stage"], s["count"], s["in_stage"], s["value"]) for s in p["stages"]], [
+			("Quotation Draft", 4, 1, 1100000), ("Quotation Revision", 3, 0, 900000), ("Quotation Approval", 3, 1, 900000),
+			("Quotation Approved", 2, 0, 800000), ("Quotation Sent", 2, 1, 800000), ("Client Accepted", 1, 1, 300000)])
+		self.assertEqual(p["stages"][4]["route"][2]["sales_stage"], ["in", ["Quotation Sent", "Client Accepted"]])
+		self.assertEqual(p["stages"][4]["in_stage_route"][2]["sales_stage"], "Quotation Sent")
 		self.assertEqual(d["bookings"][-1]["booked"], 500000)
 		self.assertAlmostEqual(d["bookings"][-1]["target"], TARGET, delta=1)
 
@@ -317,6 +320,8 @@ class TestSalesDashboard(IntegrationTestCase):
 	def test_05_executive_sees_own_records_only(self):
 		d = self.executive()
 		self.assertEqual(d["kpis"]["pipeline"]["count"], 4)  # not the other user's opportunity
+		self.assertEqual([s["count"] for s in d["pipeline"]["stages"]], [4, 3, 3, 2, 2, 1])
+		self.assertEqual(len(d["pipeline"]["stages"][4]["route"][2]["name"][1]), 2)  # the Deals counted there
 		self.assertEqual(d["kpis"]["confirmed"]["value"], 500000)
 		self.assertAlmostEqual(d["kpis"]["target"]["value"], TARGET, delta=1)
 		self.assertEqual(d["kpis"]["follow_ups"]["today"], 1)

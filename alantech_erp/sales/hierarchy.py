@@ -49,7 +49,7 @@ USER_FIELDS = {
 	"Opportunity": ("opportunity_owner",),
 	"Estimation": ("prepared_by", "sales_user"),
 	"Technical Offer": ("sales_user",),
-	"Quotation": ("alt_level_1_user", "alt_level_2_user"),  # the approvers named on it
+	"Quotation": ("alt_level_1_user", "alt_level_2_user", "alt_level_3_user"),  # the approvers named on it
 	"Sales Order": (),
 	"Sales Activity": ("activity_owner",),
 }

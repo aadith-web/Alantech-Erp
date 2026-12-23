@@ -1,7 +1,7 @@
 """Approval Request: one common log of every approval step, for every approval flow.
 
 on_update (all doctypes, hooks.py "*") opens a Pending request when a document enters a pending
-state of an enabled Approval Flow, and closes it on the next state change (Approved, Rejected).
+state of a workflow with Approval Steps, and closes it on the next state change (Approved, Rejected).
 A change of approver (change_approver, leave cover) closes the request as Reassigned and opens
 a new one for the new approver, so the log shows who acted and who covered for whom.
 """
@@ -9,19 +9,16 @@ a new one for the new approver, so the log shows who acted and who covered for w
 import frappe
 from frappe.utils import flt, now_datetime
 
-from alantech_erp.sales.approval_routing import active_delegate, flows, step_for
+from alantech_erp.sales.approval_routing import active_delegation, flows, step_for
 
 DOCTYPE = "Approval Request"
 
 
 def _flow_doctypes():
-	"""Doctypes with an enabled Approval Flow (cached for the request)."""
+	"""Doctypes whose active workflow has Approval Steps (cached for the request)."""
 	cache = getattr(frappe.local, "alt_flow_doctypes", None)
 	if cache is None:
-		# during migrate the doctype (and its table) can be missing: nothing is a flow yet
-		if not frappe.db.table_exists("Approval Flow"):
-			return set()
-		cache = set(frappe.get_all("Approval Flow", filters={"enabled": 1}, pluck="name"))
+		cache = set(flows())
 		setattr(frappe.local, "alt_flow_doctypes", cache)
 	return cache
 
@@ -45,6 +42,7 @@ def open_request(doc):
 	picked = doc.get(step["picked"]) if step.get("picked") else None
 	acting = doc.get(step["acting"]) if step.get("acting") else None
 	delegated = bool(acting and picked and acting != picked)
+	delegation = active_delegation(picked, doc.doctype, step["role"]) if delegated else None
 	level = str(step.get("level") or "Level 1").split()[-1]
 	frappe.get_doc(
 		{
@@ -59,7 +57,7 @@ def open_request(doc):
 			"approver": acting,
 			"picked_approver": picked,
 			"delegated": 1 if delegated else 0,
-			"delegation": active_delegate(picked, doc.doctype, step["role"]) if delegated else None,
+			"delegation": delegation.name if delegation else None,
 			"requested_on": now_datetime(),
 		}
 	).insert(ignore_permissions=True)

@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 """Approvers can open the documents they approve, and the parties on them.
 
-Each Approval Flow step names an approver role (sales/approval_routing.py). An approver who is not
+Each approval step of a workflow names an approver role (sales/approval_routing.py). An approver who is not
 already allowed on the document (for example Accounts User on a Quotation) cannot open it from the
 approval link, and the workflow's save of an approval needs WRITE on the doctype as well. So every
 approver role of an enabled flow gets READ and WRITE (no create or delete) on the flow's document

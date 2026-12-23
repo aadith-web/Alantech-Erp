@@ -59,7 +59,7 @@ class TestApprovalRouting(TestCase):
 		_delegation(self.manager, self.cover, add_days(nowdate(), -2), add_days(nowdate(), 2))
 		self.assertEqual(active_delegate(self.manager), self.cover)
 		self.assertEqual(effective_approver(self.manager), self.cover)
-		self.assertIsNone(active_delegate(self.manager, add_days(nowdate(), 10)))
+		self.assertIsNone(active_delegate(self.manager, on=add_days(nowdate(), 10)))
 		self.assertEqual(effective_approver(self.cover), self.cover)  # no cover for the cover person
 
 	def test_cover_must_hold_same_role(self):

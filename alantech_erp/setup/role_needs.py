@@ -1,0 +1,177 @@
+# Copyright (c) 2026, JincyTricta and contributors
+# For license information, please see license.txt
+"""Rights a role needs for work it is already given, on top of the designation matrix.
+
+setup/designation_roles.py sets the rights from the workbook. The workbook lists the documents of each
+designation, but not everything those documents take:
+
+  workflow steps   an active Workflow lets a role take a step: read and write, and submit / cancel when
+                   the step submits / cancels. (Quotation: Sales User sends to the client; Leave
+                   Application: HR Manager cancels an approved leave.)
+  approvers        read on the party, items and taxes that are read when an approval is saved
+  link fields      `select` (pick it in a field; not open it, not its list) on the master records the
+                   forms a designation may fill in point to, e.g. Account in a Journal Entry
+  items            read on Item with a form that has item rows, read on Payment Terms Template with a
+                   payment schedule: ERPNext reads them when they are picked
+
+Rights are only added. Nothing here gives create or delete, and submitting or cancelling a Quotation or
+Purchase Order works through the workflow's steps only (sales/workflow_guard.py). Self-service rows
+(Employee) are left alone. Recalculated on every migrate, so a changed workflow is followed.
+"""
+
+import frappe
+from frappe.utils import cint
+
+ACT = {"select", "read", "write", "report", "print", "email"}
+LOOK = {"select", "read"}
+SELF_SERVICE = {"Employee", "All", "Desk User", "Guest"}
+
+# A quotation the client wants changed is cancelled by the workflow and amended by the same person
+MORE = {("Quotation", "Sales User"): {"amend"}}
+
+APPROVER_READS = {
+	"Quotation": ("Customer", "Item", "Item Group", "Item Price", "Price List", "Sales Taxes and Charges Template",
+		"Address", "Contact", "Approval Request"),
+	"Purchase Order": ("Supplier", "Item", "Item Group", "Purchase Taxes and Charges Template", "Address", "Contact",
+		"Approval Request"),
+}
+
+# Link targets that are not master data to pick from, or say more than a name
+NOT_PICKED = {
+	"User", "Role", "DocType", "Workflow State", "Email Account", "Auto Repeat", "Lead", "Issue", "Asset", "POS Profile",
+}
+# An employee's own claim: the accounts are filled in by Accounts
+NOT_IN = {("Expense Claim", "Account"), ("Expense Claim", "Delivery Trip")}
+
+
+def collect(spec, designations):
+	"""{doctype: {role: {rights}}}"""
+	needs = {}
+
+	def add(doctype, role, rights):
+		if role in SELF_SERVICE or not frappe.db.exists("Role", role):
+			return
+		needs.setdefault(doctype, {}).setdefault(role, set()).update(rights)
+
+	_workflow_steps(add)
+	_approvers(add)
+	_forms(spec, designations, add)
+	return needs
+
+
+def _workflow_steps(add):
+	for name in frappe.get_all("Workflow", filters={"is_active": 1}, pluck="name"):
+		workflow = frappe.get_doc("Workflow", name)
+		doctype = workflow.document_type
+		if not frappe.db.exists("DocType", doctype):
+			continue
+		submittable = frappe.get_meta(doctype).is_submittable
+		status = {s.state: cint(s.doc_status) for s in workflow.states}
+		for step in workflow.transitions:
+			rights = set(ACT)
+			if submittable and status.get(step.next_state) == 1:
+				rights.add("submit")
+			elif submittable and status.get(step.next_state) == 2:
+				rights.add("cancel")
+			add(doctype, step.allowed, rights | MORE.get((doctype, step.allowed), set()))
+
+
+def approver_roles():
+	"""{doctype: {role}} of the approval steps set in the workflows."""
+	from alantech_erp.sales.approval_routing import flows
+
+	return {dt: {s["role"] for s in states.values() if s.get("role")} for dt, states in flows().items()}
+
+
+def _approvers(add):
+	for doctype, roles in approver_roles().items():
+		for target in APPROVER_READS.get(doctype, ()):
+			if frappe.db.exists("DocType", target):
+				for role in roles:
+					add(target, role, LOOK)
+
+
+def _link_targets(doctype):
+	"""({doctypes picked in the form}, has item rows, has a payment schedule)"""
+	meta = frappe.get_meta(doctype)
+	fields = [(f, False) for f in meta.fields]
+	for table in meta.get_table_fields():
+		if not table.hidden:
+			fields += [(f, True) for f in frappe.get_meta(table.options).fields]
+	targets, items = set(), False
+	for f, in_row in fields:
+		if f.fieldtype != "Link" or not f.options or f.hidden or f.read_only or f.permlevel:
+			continue
+		if f.options == "Item" and in_row:
+			items = True
+		if f.options in NOT_PICKED or (doctype, f.options) in NOT_IN or not frappe.db.exists("DocType", f.options):
+			continue
+		target = frappe.get_meta(f.options)
+		if not (target.istable or target.is_submittable or target.issingle):
+			targets.add(f.options)
+	return targets, items, bool(meta.get_field("payment_schedule"))
+
+
+def _forms(spec, designations, add):
+	from alantech_erp.setup.designation_roles import profile_roles
+
+	cache, open_to = {}, {}
+	for designation in designations:
+		roles = set(profile_roles(designation)) | {"All", "Desk User"}
+		for doctype, words in spec[designation]["doctypes"].items():
+			if not {"write", "create"} & set(words) or not frappe.db.exists("DocType", doctype):
+				continue
+			if doctype not in cache:
+				cache[doctype] = _link_targets(doctype)
+			targets, items, payment_schedule = cache[doctype]
+			for target in targets:
+				if target not in open_to:
+					open_to[target] = {p.role for p in frappe.get_meta(target).permissions if not p.permlevel and (p.read or p.select)}
+				# another role of the designation's profile already has it
+				if designation in open_to[target] or not roles & open_to[target]:
+					add(target, designation, {"select"})
+			if items:
+				add("Item", designation, LOOK)
+			if payment_schedule:
+				add("Payment Terms Template", designation, LOOK)
+
+
+def grant(needs):
+	"""Add the missing rights on DocTypes outside the matrix; other rows and rights stay as they are."""
+	from frappe.permissions import setup_custom_perms
+
+	changed = []
+	for doctype, roles in sorted(needs.items()):
+		missing = {}
+		for role, rights in roles.items():
+			rows = [p for p in frappe.get_meta(doctype).permissions if p.role == role and not p.permlevel]
+			lacking = {r for r in rights if not any(p.get(r) for p in rows)}
+			# only a listing flag is lacking (report / print / email): the role's row was set that way
+			if lacking - (ACT - {"read", "write", "select"}) - ({"select"} if any(p.read for p in rows) else set()):
+				missing[role] = lacking
+		if not missing:
+			continue
+		setup_custom_perms(doctype)  # copies the standard rows first, so they keep applying
+		for role, rights in sorted(missing.items()):
+			values = {r: 1 for r in rights}
+			name = frappe.db.get_value("Custom DocPerm", {"parent": doctype, "role": role, "permlevel": 0, "if_owner": 0})
+			if name:
+				frappe.db.set_value("Custom DocPerm", name, values, update_modified=False)
+				continue
+			row = dict.fromkeys(("read", "write", "create", "delete", "submit", "cancel", "amend", "select", "report",
+				"export", "import", "share", "print", "email"), 0)
+			frappe.get_doc({
+				"doctype": "Custom DocPerm", "parent": doctype, "parenttype": "DocType", "parentfield": "permissions",
+				"role": role, "permlevel": 0, **row, **{r: 1 for r in roles[role]},
+			}).db_insert()
+		frappe.clear_cache(doctype=doctype)
+		changed.append(doctype)
+	return changed
+
+
+def approver_roles_without_designation(designations):
+	"""Approver roles of the workflows that no designation profile and no user has: nobody could approve."""
+	from alantech_erp.setup.designation_roles import _holders, profile_roles
+
+	held = {r for d in designations for r in profile_roles(d)}
+	return sorted({r for roles in approver_roles().values() for r in roles if r not in held and not _holders(r)})

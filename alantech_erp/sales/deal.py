@@ -6,7 +6,7 @@ A revised quotation updates the amount (sales/quotation.py sync_deal). Closing i
 with the Sales Order; Lost is the standard "Declare Lost" (reasons and competitors).
 
 Sales Stage: set from the quotation (sales_stage_for) and moved along with it as the quotation goes
-through approval, the client and revisions; it is read only on a Deal made from a quotation.
+through approval, the client and revisions. The user can also pick a stage on the Deal (click the stage path).
 """
 
 import frappe
@@ -43,18 +43,23 @@ def stage_exists(stage):
 	return bool(stage) and stage in SALES_STAGES and frappe.db.exists("Sales Stage", stage)
 
 
+STAGE_SELECT_FIELD = "alt_deal_stage"  # Select copy of sales_stage for the Kanban board (setup/sales_performance.py)
+
+
 def validate_opportunity(doc, method=None):
 	"""Opportunity validate: no Prospect flow (Deals are for Customers, made from the Quotation)."""
+	if doc.meta.has_field(STAGE_SELECT_FIELD):
+		doc.set(STAGE_SELECT_FIELD, doc.get("sales_stage") or None)
+	if doc.get("sales_stage") and (doc.is_new() or doc.has_value_changed("sales_stage")):
+		# the Deal's status follows its stage (CRM Settings > Deal Stages)
+		from alantech_erp.sales.forecast import stage_status
+
+		doc.status = stage_status(doc.sales_stage) or doc.status
 	if doc.get("opportunity_from") == "Prospect":
 		frappe.throw(
 			_("Prospects are not used. Convert the Lead to a Customer and create the Deal from its Quotation."),
 			title=_("Prospect Not Used"),
 		)
-	if doc.get("alt_quotation") and doc.has_value_changed("sales_stage") and not doc.is_new():
-		# the stage follows the quotation; only the quotation moves it
-		expected = sales_stage_for(frappe.get_doc("Quotation", doc.alt_quotation))
-		if expected and stage_exists(expected) and doc.sales_stage != expected:
-			doc.sales_stage = expected
 
 
 @frappe.whitelist(methods=["POST"])

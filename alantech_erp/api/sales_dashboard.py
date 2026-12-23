@@ -59,7 +59,7 @@ from alantech_erp.sales import forecast
 
 MANAGER_ROLES = {"Sales Manager", "System Manager"}
 OPEN_OPPORTUNITY = ["Open", "Replied", "Quotation"]
-OPEN_LEAD_EXCLUDED = ["Converted", "Do Not Contact", "Opportunity", "Quotation", "Lost Quotation"]
+OPEN_LEAD_EXCLUDED = ["Converted", "Do Not Contact", "Opportunity", "Quotation", "Lost Quotation", "Inactive"]
 CONVERTED_LEAD = ["Opportunity", "Quotation", "Converted", "Lost Quotation"]
 OPEN_QUOTATION = ["Open", "Replied"]
 ORDERED_QUOTATION = ["Ordered", "Partially Ordered"]
@@ -197,7 +197,7 @@ def _fiscal_year(d, company=None):
 	try:
 		from erpnext.accounts.utils import get_fiscal_year
 
-		fy = get_fiscal_year(d, company=company, as_dict=True)
+		fy = get_fiscal_year(d, company=company, as_dict=True, verbose=0)
 		return getdate(fy.year_start_date), getdate(fy.year_end_date)
 	except Exception:
 		d = getdate(d)
@@ -353,31 +353,55 @@ def _open_opportunities(ctx):
 
 
 def _stage_order():
+	"""({stage: position in the pipeline}, [CRM Settings stages in that order, without Lost]).
+
+	By probability; stages with the same one in the order of the CRM Settings > Deal Stages table."""
+	from alantech_erp.sales import STAGE_LOST
+	from alantech_erp.sales.forecast import stage_settings
+
 	stages = frappe.get_all("Sales Stage", fields=["name", "alt_default_probability"]) if frappe.db.exists(
 		"DocType", "Sales Stage"
 	) else []
-	from alantech_erp.sales.forecast import stage_settings
-
-	order = {s.name: flt(s.get("alt_default_probability")) for s in stages}
-	order.update({stage: probability for stage, (_category, probability) in stage_settings().items()})  # CRM Settings
-	return order
+	configured = stage_settings()
+	probability = {s.name: flt(s.get("alt_default_probability")) for s in stages}
+	probability.update({stage: value for stage, (_category, value) in configured.items()})
+	table = {stage: i for i, stage in enumerate(configured)}
+	ordered = sorted(probability, key=lambda s: (probability[s], table.get(s, len(table)), s))
+	return {stage: i for i, stage in enumerate(ordered)}, [s for s in ordered if s in table and s != STAGE_LOST]
 
 
 def _funnel(ctx, opportunities):
-	order = _stage_order()
-	groups = OrderedDict()
+	"""Open Deals as a funnel: a stage's count and value are the Deals that reached it, so those now in
+	it and in every later stage. in_stage / in_stage_value: only the Deals now in it."""
+	if not opportunities:
+		return []
+	order, configured = _stage_order()
+	no_stage = _("No Stage")
+	# every stage of the pipeline is a step, also one with no Deal in it now
+	groups = {stage: [] for stage in configured}
 	for o in opportunities:
-		stage = o.sales_stage or _("No Stage")
-		g = groups.setdefault(stage, {"stage": stage, "count": 0, "value": 0.0, "names": []})
-		g["count"] += 1
-		g["value"] += flt(o.base_opportunity_amount)
-		g["names"].append(o.name)
-	out = sorted(groups.values(), key=lambda g: (order.get(g["stage"], -1), g["stage"]))
-	for g in out:
-		extra = {"status": ["in", OPEN_OPPORTUNITY]}
-		extra["sales_stage"] = g["stage"] if g["stage"] in order else ["is", "not set"]
-		g["route"] = route(ctx, "Opportunity", extra, g.pop("names"))
-	return out
+		groups.setdefault(o.sales_stage or no_stage, []).append(o)
+
+	open_deals = {"status": ["in", OPEN_OPPORTUNITY]}
+	out, reached, later = [], [], []
+	for stage in sorted(groups, key=lambda s: (order.get(s, -1), s), reverse=True):  # last stage first
+		here = groups[stage]
+		reached = here + reached
+		known = stage in order
+		later = [stage, *later]
+		out.append({
+			"stage": stage,
+			"count": len(reached),
+			"value": sum(flt(o.base_opportunity_amount) for o in reached),
+			"in_stage": len(here),
+			"in_stage_value": sum(flt(o.base_opportunity_amount) for o in here),
+			# Deals without a stage come first: that step is every open Deal
+			"route": route(ctx, "Opportunity", {**open_deals, **({"sales_stage": ["in", later]} if known else {})},
+				[o.name for o in reached]),
+			"in_stage_route": route(ctx, "Opportunity",
+				{**open_deals, "sales_stage": stage if known else ["is", "not set"]}, [o.name for o in here]),
+		})
+	return out[::-1]
 
 
 def _party(row):
@@ -535,6 +559,8 @@ def _target(ctx, start, end):
 		if not ctx.my_person:
 			return 0.0
 		root = ctx.my_person
+	elif ctx.persons is not None and not ctx.persons:
+		return 0.0  # a branch without Sales Persons: nobody's target, not everybody's
 	try:
 		people = forecast.get_forecast(company=ctx.company, from_date=start, to_date=end, root=root)
 	except Exception:
@@ -801,14 +827,14 @@ def _attention(ctx, opps, pending, expiring):
 		"counts": [
 			{"key": "pending_approval", "label": "Quotations pending approval", "count": len(pending),
 				"route": route(ctx, "Quotation", {"docstatus": 0, "workflow_state": ["like", "Pending%"]}, [q.name for q in pending])},
-			{"key": "overdue_activities", "label": "Opportunities with overdue activities", "count": len(opp_overdue_acts),
+			{"key": "overdue_activities", "label": "Deals with overdue activities", "count": len(opp_overdue_acts),
 				"route": route(ctx, "Opportunity", dict(open_filter, name=["in", opp_overdue_acts or [NONE]]), opp_overdue_acts)},
 			{"key": "expiring", "label": "Quotations valid only the next 7 days", "count": len(expiring),
 				"route": route(ctx, "Quotation", {"docstatus": 1, "status": ["in", OPEN_QUOTATION],
 					"valid_till": ["between", [str(ctx.today), str(add_days(ctx.today, EXPIRY_DAYS))]]}, [q.name for q in expiring])},
-			{"key": "stagnant", "label": f"Inactive opportunities (> {STAGNANT_DAYS} days)", "count": len(stagnant),
+			{"key": "stagnant", "label": f"Inactive deals (> {STAGNANT_DAYS} days)", "count": len(stagnant),
 				"route": route(ctx, "Opportunity", dict(open_filter, modified=["<", str(stale_before)]), [o.name for o in stagnant])},
-			{"key": "overdue_closure", "label": "Opportunities past their closing date", "count": len(overdue_close),
+			{"key": "overdue_closure", "label": "Deals past their closing date", "count": len(overdue_close),
 				"route": route(ctx, "Opportunity", dict(open_filter, expected_closing=["<", str(ctx.today)]), [o.name for o in overdue_close])},
 		],
 		"rows": rows_,
@@ -1002,7 +1028,7 @@ def _my_quotations(ctx, quotes, expiring):
 def _quick_actions():
 	actions = [
 		("lead", "Create Lead", "Lead", {}),
-		("opportunity", "Create Opportunity", "Opportunity", {}),
+		("opportunity", "Create Deal", "Opportunity", {}),
 		("quotation", "Create Quotation", "Quotation", {}),
 		("meeting", "Schedule Meeting", "Sales Activity", {"activity_type": "Meeting"}),
 		("call", "Log Customer Call", "Sales Activity", {"activity_type": "Call"}),

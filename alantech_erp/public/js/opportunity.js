@@ -13,6 +13,69 @@ const ALT_SALES_STAGES = [
 	"Lost",
 ];
 
+// Stage path across the top of the Deal (like Zoho): Start and Closing dates above, and the stages as arrows
+// (the current one highlighted, scrollable with the arrows at each end).
+function show_stage_bar(frm) {
+	frm.$wrapper.find(".alt-stage-bar").remove();
+	const path = ALT_SALES_STAGES.filter((s) => s !== "Lost");
+	const current = frm.doc.sales_stage;
+	const lost = current === "Lost";
+	const steps = lost ? [...path, "Lost"] : path;
+	const index = steps.indexOf(current);
+
+	const arrow = (i) => {
+		const current_step = i === index;
+		const lost_step = steps[i] === "Lost";
+		const style = current_step
+			? "background:#eef2ff;color:#4338ca;border-color:#6366f1;font-weight:600"
+			: lost_step
+			? "background:#fde2e2;color:#b42318;border-color:#fca5a5"
+			: "background:#ffffff;color:#374151;border-color:#d1d5db";
+		return (
+			`<div class="alt-stage" data-stage="${frappe.utils.escape_html(steps[i])}" style="flex:0 0 auto;` +
+			`min-width:150px;padding:10px 26px;font-size:12px;text-align:center;white-space:nowrap;border:1px solid;` +
+			`${style};cursor:pointer;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%);` +
+			`margin-left:${i ? "-1px" : "0"}">${frappe.utils.escape_html(__(steps[i]))}</div>`
+		);
+	};
+	const path_html = steps.map((_, i) => arrow(i)).join("");
+
+	const start = frm.doc.creation ? frappe.datetime.str_to_user(frm.doc.creation.split(" ")[0]) : "";
+	const closing = frm.doc.expected_closing ? frappe.datetime.str_to_user(frm.doc.expected_closing) : "";
+	const html = `<div class="alt-stage-bar" style="padding:10px 4px 4px">
+		<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+			<div style="font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.04em">${__("Start")}<br>
+				<span style="font-size:13px;color:#111827;text-transform:none">${frappe.utils.escape_html(start)}</span></div>
+			<div style="font-size:11px;color:#6b7280;text-align:right;text-transform:uppercase;letter-spacing:.04em">${__("Closing")}<br>
+				<span style="font-size:13px;color:#111827;text-transform:none">&#9201; ${frappe.utils.escape_html(closing)}</span></div>
+		</div>
+		<div style="display:flex;align-items:center;gap:8px">
+			<span style="color:#9ca3af;font-size:18px;padding:0 4px">&lsaquo;</span>
+			<div style="flex:1 1 auto;display:flex;overflow-x:auto;padding:4px 2px">${path_html}</div>
+			<span style="color:#9ca3af;font-size:18px;padding:0 4px">&rsaquo;</span>
+		</div>
+	</div>`;
+	// above the fields (the Dashboard tab would hide it)
+	const layout = frm.$wrapper.find(".form-layout").first();
+	if (!layout.length) return;
+	layout.before(html);
+	// click a stage: it becomes the Deal's Sales Stage and the Deal is saved (probability follows the stage)
+	frm.$wrapper.find(".alt-stage-bar .alt-stage").on("click", function () {
+		const stage = $(this).data("stage");
+		if (!stage || stage === frm.doc.sales_stage) return;
+		stage_defaults(stage).then((d) => {
+			const values = { sales_stage: stage };
+			if (d.probability !== null && d.probability !== undefined) values.probability = flt(d.probability);
+			if (d.status) values.status = d.status; // the Deal's status follows its stage
+			frm.set_value(values).then(() => frm.save());
+		});
+	});
+	// bring the current stage into view in the scrolling path
+	const path_box = frm.$wrapper.find(".alt-stage-bar .alt-stage").first().parent()[0];
+	const current_el = frm.$wrapper.find(`.alt-stage-bar .alt-stage[data-stage="${CSS.escape(current || "")}"]`)[0];
+	if (path_box && current_el) path_box.scrollLeft = current_el.offsetLeft - path_box.clientWidth / 2;
+}
+
 // Stage probability / category as set in CRM Settings > Deal Stages (falls back to the Sales Stage)
 function stage_defaults(stage) {
 	return frappe.xcall("alantech_erp.sales.forecast.stage_defaults_for_form", { stage });
@@ -109,8 +172,8 @@ frappe.ui.form.on("Opportunity", {
 		if (!stage) return;
 		stage_defaults(stage).then((d) => {
 			if (frm.doc.sales_stage !== stage) return; // changed again while loading
-			if (d.probability === null || d.probability === undefined) return;
-			frm.set_value("probability", flt(d.probability));
+			if (d.probability !== null && d.probability !== undefined) frm.set_value("probability", flt(d.probability));
+			if (d.status) frm.set_value("status", d.status); // the Deal's status follows its stage
 			show_probability_hint(frm);
 		});
 	},
@@ -133,6 +196,7 @@ frappe.ui.form.on("Opportunity", {
 		setTimeout(() => frm.remove_custom_button(__("Quotation"), __("Create")), 0);
 
 		show_stage_links(frm);
+		show_stage_bar(frm);
 
 		if (frm.doc.alt_quotation) {
 			frm.add_custom_button(__("Quotation"), () => frappe.set_route("Form", "Quotation", frm.doc.alt_quotation), __("View"));

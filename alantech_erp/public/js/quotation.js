@@ -9,7 +9,7 @@ const ALT_REJECTED = "Rejected";
 const ALT_PENDING_MANAGER = "Pending Manager Approval";
 const ALT_PENDING_LEVEL_2 = "Pending Level 2 Approval";
 const ALT_PENDING_MD = "Pending Managing Director Approval";
-// waiting states and the user field of the approver who acts in each (Approval Flow steps)
+// waiting states and the user field of the approver who acts in each (the workflow's Approval Steps)
 const ALT_ACTING_FIELD = {
 	"Pending Manager Approval": "alt_level_1_user",
 	[ALT_PENDING_LEVEL_2]: "alt_level_2_user",
@@ -19,6 +19,8 @@ const ALT_ACTING_FIELD = {
 const ALT_REJECT_ACTION = "Reject";
 const ALT_APPROVE_ACTION = "Approve";
 const ALT_APPROVED = "Approved";
+const ALT_SENT_TO_CLIENT = "Sent to Client";
+const ALT_SEND_ACTION = "Send to Client";
 // fixed once approved (alantech_erp/sales/quotation.py check_approved_changes)
 const ALT_APPROVED_FIXED_FIELDS = [
 	"quotation_to",
@@ -69,6 +71,7 @@ frappe.ui.form.on("Quotation", {
 
 	refresh(frm) {
 		alt_add_deal_button(frm);
+		alt_add_email_button(frm);
 		if (!frm.doc.workflow_state) return; // workflow not active on this site
 
 		// ERPNext adds its buttons after this handler runs; tidy up once they are on the page.
@@ -95,6 +98,11 @@ frappe.ui.form.on("Quotation", {
 	// Reject needs remarks; Approve asks for optional remarks (changes to make before sending).
 	// Ask for them, store them, then let the workflow action run.
 	before_workflow_action(frm) {
+		// the status changes when the email is sent, not now
+		if (frm.selected_workflow_action === ALT_SEND_ACTION) {
+			alt_email_client(frm, true);
+			return Promise.reject();
+		}
 		// Approve: the next approver (if the band has one), then the remarks (approval_picker.js)
 		if (frm.selected_workflow_action === ALT_APPROVE_ACTION) {
 			return alantech.approval.pick_next(frm, ALT_APPROVE_ACTION).then(() => alt_ask_approval_remarks(frm));
@@ -143,6 +151,101 @@ frappe.ui.form.on("Quotation", {
 		});
 	},
 });
+
+// Email form for the client: To, subject, message (Email Template "Quotation to Client") and the PDF are
+// filled in. It opens only when the site has an outgoing Email Account (alantech_erp/sales/quotation_email.py).
+//   Send to Client   change_status: Send submits the quotation and sends the email together; closing the
+//                    form or an error leaves the quotation Approved
+//   Email to Client  a quotation sent before, emailed again
+function alt_email_client(frm, change_status) {
+	return frappe
+		.xcall("alantech_erp.sales.quotation_email.get_client_email", {
+			name: frm.doc.name,
+			send_to_client: change_status ? 1 : 0,
+		})
+		.then((mail) => {
+			const Composer = change_status ? alt_status_composer() : frappe.views.CommunicationComposer;
+			const composer = new Composer({
+				frm,
+				doc: frm.doc,
+				title: __("Email Quotation to Client"),
+				recipients: mail.recipients,
+				subject: mail.subject,
+				message: mail.message,
+				attach_document_print: true,
+			});
+			// scheduled for later, the status would change before the email goes out
+			if (change_status) composer.dialog.$wrapper.find(".email-composer-send-toggle").hide();
+			if (!mail.recipients) {
+				frappe.show_alert({ message: __("The client has no email address. Enter it in To."), indicator: "orange" });
+			} else {
+				// To is filled in: close its suggestions, they cover the message
+				composer.dialog.$wrapper.one("shown.bs.modal", () =>
+					setTimeout(() => composer.dialog.fields_dict.recipients.$input?.trigger("blur"), 300)
+				);
+			}
+		})
+		.catch(() => {}); // the server's message is shown
+}
+
+// Frappe's email form, sending through send_to_client, which also changes the status.
+function alt_status_composer() {
+	return class extends frappe.views.CommunicationComposer {
+		send_email(btn, form_values, ...rest) {
+			if (!form_values.recipients && !form_values.cc && !form_values.bcc) {
+				frappe.msgprint(__("Enter the client's email address in To."));
+				return;
+			}
+			// Frappe closes the form before it sends; here it stays open until the email has gone out
+			const hide = this.dialog.hide;
+			this.dialog.hide = () => {};
+			// Frappe collects the arguments and calls the server at once; only that one call is changed
+			const call = frappe.call;
+			frappe.call = (opts) => {
+				frappe.call = call;
+				return call.call(frappe, {
+					...opts,
+					method: "alantech_erp.sales.quotation_email.send_to_client",
+					freeze: true,
+					freeze_message: __("Sending the email..."),
+					// no Undo as in Frappe's own: the quotation is submitted
+					callback: (r) => {
+						if (r.exc) return;
+						this.dialog.hide();
+						this.clear_cache();
+						if (r.message?.emails_not_sent_to) {
+							frappe.msgprint(
+								__("Email not sent to {0} (unsubscribed / disabled)", [
+									frappe.utils.escape_html(r.message.emails_not_sent_to),
+								])
+							);
+						}
+						frappe.show_alert({ message: __("Email sent. The quotation is now Sent to Client."), indicator: "green" });
+						this.frm.reload_doc();
+					},
+				});
+			};
+			try {
+				return super.send_email(btn, form_values, ...rest);
+			} finally {
+				frappe.call = call;
+				this.dialog.hide = hide;
+			}
+		}
+	};
+}
+
+function alt_add_email_button(frm) {
+	if (frm.doc.docstatus !== 1 || !frappe.model.can_email("Quotation", frm)) return;
+	if (frm.doc.workflow_state && ![ALT_SENT_TO_CLIENT, ALT_CLIENT_APPROVED].includes(frm.doc.workflow_state)) return;
+	frm.add_custom_button(__("Email to Client"), () => alt_email_client(frm));
+}
+
+function alt_emailed(frm) {
+	// the form's list does not say sent or received; a client's reply also means one has gone out
+	const mails = (frm.get_docinfo() || {}).communications || [];
+	return mails.some((c) => c.communication_medium === "Email");
+}
 
 // Approve popup: remarks for the salesperson (the next approver is picked before this popup).
 function alt_ask_approval_remarks(frm) {
@@ -205,11 +308,16 @@ function alt_show_approval_intro(frm) {
 		// the approvers and their remarks are in the comments (sales/quotation.py _remarks_comment)
 		const message =
 			frm.doc.owner === frappe.session.user
-				? __("Approved. Make any changes asked for (see the comments; items and prices are fixed), save, then use <b>Send to Client</b>. After that it cannot be edited.")
+				? __("Approved. Make any changes asked for (see the comments; items and prices are fixed), save, then use <b>Send to Client</b>: the email form opens, and once the email is sent the status changes and it cannot be edited.")
 				: __("Approved. Only {0} can change it before it is sent to the client.", [
 						frappe.utils.escape_html(frappe.user.full_name(frm.doc.owner) || frm.doc.owner),
 				  ]);
 		frm.set_intro(message, "green");
+		return;
+	}
+
+	if (state === ALT_SENT_TO_CLIENT && frm.doc.docstatus === 1 && !alt_emailed(frm)) {
+		frm.set_intro(__("Marked as sent to the client, but not emailed from here. Use <b>Email to Client</b> to send it."), "blue");
 		return;
 	}
 
@@ -238,6 +346,7 @@ function alt_show_approval_intro(frm) {
 		return;
 	}
 	if (frm.doc.docstatus === 0 && !frm.is_new()) {
+		const manager = frm.doc.alt_sales_manager ? name_of(frm.doc.alt_sales_manager) : __("the Sales Manager");
 		frm.set_intro(
 			frm.doc.alt_estimation
 				? __("Priced from Estimation {0}. Submit for approval when ready; {1} approves before it goes to the client.", [
@@ -252,7 +361,7 @@ function alt_show_approval_intro(frm) {
 
 // Change Approver: the approver acting now (or System Manager) hands a pending quotation to another
 // approver of the same role, with a reason. Level 1 changes also update the picked Sales Manager.
-// The role and acting user come from the server (Approval Flow steps, sales/approval_routing.py).
+// The role and acting user come from the server (the workflow's Approval Steps, sales/approval_routing.py).
 function alt_add_change_approver_button(frm) {
 	if (frm.is_new() || frm.doc.docstatus !== 0) return;
 	if (!ALT_ACTING_FIELD[frm.doc.workflow_state]) return;
@@ -269,6 +378,10 @@ function alt_add_change_approver_button(frm) {
 }
 
 function alt_show_change_approver(frm, step) {
+	// all approvals for a period, not only this quotation (Approval Delegation)
+	frm.add_custom_button(__("Delegate Approvals"), () =>
+		frappe.new_doc("Approval Delegation", { manager: step.acting })
+	);
 	frm.add_custom_button(__("Change Approver"), () => {
 		const role = step.role;
 		const dialog = new frappe.ui.Dialog({

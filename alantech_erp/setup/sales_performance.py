@@ -13,6 +13,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from alantech_erp.sales import (
+	SALES_STAGES,
 	STAGE_ACCEPTED,
 	STAGE_APPROVAL,
 	STAGE_APPROVED,
@@ -21,6 +22,7 @@ from alantech_erp.sales import (
 	STAGE_REVISION,
 	STAGE_SENT,
 )
+from alantech_erp.sales.deal import STAGE_SELECT_FIELD
 from alantech_erp.sales.forecast import (
 	BEST_CASE,
 	CATEGORIES,
@@ -53,6 +55,17 @@ CUSTOM_FIELDS = {
 			"in_standard_filter": 1,
 			"no_copy": 1,
 			"description": "Set from the Sales Stage when it moves; change it to override (Commit = will close this period)",
+		},
+		{
+			"fieldname": STAGE_SELECT_FIELD,
+			"label": "Deal Stage",
+			"fieldtype": "Select",
+			# a copy of the Sales Stage as a Select, so the Deal Kanban board can group by it
+			"options": "\n" + "\n".join(SALES_STAGES),
+			"insert_after": "sales_stage",
+			"read_only": 1,
+			"no_copy": 1,
+			"description": "Copy of the Sales Stage (for the Kanban board)",
 		},
 		{
 			"fieldname": SALES_PERSON_FIELD,
@@ -152,6 +165,8 @@ def execute():
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	_seed_stages()
 	_seed_crm_stages()
+	_backfill_deal_status()
+	_backfill_stage_select()
 	_backfill_deals()
 	_settings_defaults()
 	frappe.db.commit()
@@ -173,6 +188,38 @@ def _seed_stages():
 			)
 
 
+def _backfill_stage_select():
+	"""Deal Stage (Select) follows the Sales Stage for every Deal."""
+	frappe.db.sql(
+		"""update `tabOpportunity` set `{0}` = `sales_stage`
+		where ifnull(`{0}`, '') != ifnull(`sales_stage`, '')""".format(STAGE_SELECT_FIELD)
+	)
+
+
+def _backfill_deal_status():
+	"""CRM Settings Deal Status for rows made before it existed, and Deals whose status does not match their stage."""
+	if not frappe.db.exists("DocType", "CRM Settings") or not frappe.get_meta("CRM Settings").has_field(
+		CRM_STAGES_FIELD
+	):
+		return
+	for row in frappe.get_all(
+		"Deal Stage Setting",
+		filters={"parent": "CRM Settings", "parentfield": CRM_STAGES_FIELD},
+		fields=["name", "sales_stage", "deal_status"],
+	):
+		if not row.deal_status:
+			frappe.db.set_value("Deal Stage Setting", row.name, "deal_status", "Lost" if row.sales_stage == "Lost" else "Open", update_modified=False)
+	# a Deal in a stage whose status is Lost is Lost; one in any other stage is Open (not Converted / Closed by hand)
+	frappe.db.sql(
+		"""update `tabOpportunity` set `status` = 'Lost'
+		where `sales_stage` = 'Lost' and `status` = 'Open'"""
+	)
+	frappe.db.sql(
+		"""update `tabOpportunity` set `status` = 'Open'
+		where `sales_stage` != 'Lost' and `status` = 'Lost' and ifnull(`lost_on`, '') = ''"""
+	)
+
+
 def _seed_crm_stages():
 	"""CRM Settings > Deal Stages: one row per Alantech stage, only while the table is empty."""
 	if not frappe.db.exists("DocType", "CRM Settings") or not frappe.get_meta("CRM Settings").has_field(
@@ -185,7 +232,15 @@ def _seed_crm_stages():
 	for stage, (category, probability) in STAGE_DEFAULTS.items():
 		if not frappe.db.exists("Sales Stage", stage):
 			continue
-		crm.append(CRM_STAGES_FIELD, {"sales_stage": stage, "forecast_category": category, "probability": probability})
+		crm.append(
+			CRM_STAGES_FIELD,
+			{
+				"sales_stage": stage,
+				"forecast_category": category,
+				"probability": probability,
+				"deal_status": "Lost" if stage == STAGE_LOST else "Open",
+			},
+		)
 	if crm.get(CRM_STAGES_FIELD):
 		crm.flags.ignore_mandatory = True
 		crm.save(ignore_permissions=True)

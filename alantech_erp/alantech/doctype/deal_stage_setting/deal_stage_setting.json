@@ -7,7 +7,8 @@
  "field_order": [
   "sales_stage",
   "forecast_category",
-  "probability"
+  "probability",
+  "deal_status"
  ],
  "fields": [
   {
@@ -33,6 +34,15 @@
    "fieldtype": "Percent",
    "in_list_view": 1,
    "label": "Probability (%)",
+   "reqd": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "deal_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Deal Status",
+   "options": "\nOpen\nQuotation\nConverted\nLost\nReplied\nClosed",
    "reqd": 1,
    "columns": 2
   }

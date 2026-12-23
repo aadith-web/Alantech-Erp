@@ -98,7 +98,7 @@ CUSTOM_FIELDS = {
 			"options": f"\n{LEVEL_1}\n{LEVEL_2}\n{LEVEL_3}",
 			"insert_after": "alt_approval_section",
 			"in_standard_filter": 1,
-			"description": "Approval steps by the grand total (company currency), from the Approval Flow bands",
+			"description": "Approval steps by the grand total (company currency), from the workflow's approval steps",
 			**_APPROVAL_FIELD,
 		},
 		{
@@ -317,7 +317,7 @@ STATE_STYLES = {
 	LOST: "Danger",
 }
 
-# Quotation approval steps come from the Approval Flow (setup/approval_workflow.py). After Approved
+# Quotation approval steps are on the workflow (setup/approval_workflow.py). After Approved
 # the client decision is recorded by the salesperson: (state, doc_status, role that can edit there).
 CLIENT_STATES = [
 	(SENT_TO_CLIENT, "1", SALES_USER),
@@ -351,7 +351,7 @@ LEVEL_3_FIELDS = [
 		"fieldtype": "Int",
 		"read_only": 1,
 		"insert_after": "alt_approval_level",
-		"description": "Band of the Approval Flow for the grand total (set on save; the workflow follows it)",
+		"description": "Band of the approval steps for the grand total (set on save; the workflow follows it)",
 		**_APPROVAL_FIELD,
 	},
 	{
@@ -392,11 +392,27 @@ LEVEL_3_FIELDS = [
 ]
 
 
+# The approver picked for levels 2 and 3. alt_level_N_user holds who acts now: the picked approver, or
+# the person they delegated to (Approval Delegation), so the approval can go back when that ends.
+PICKED_FIELDS = [
+	{
+		"fieldname": f"alt_level_{level}_picked",
+		"label": f"Level {level} Approver (Picked)",
+		"fieldtype": "Link",
+		"options": "User",
+		"insert_after": f"alt_level_{level}_user",
+		"hidden": 1,
+		**_APPROVAL_FIELD,
+	}
+	for level in (2, 3)
+]
+
+
 def execute():
 	if not frappe.db.exists("DocType", "Quotation"):
 		return  # ERPNext not installed on this site
 
-	quotation_fields = CUSTOM_FIELDS["Quotation"] + LEVEL_3_FIELDS
+	quotation_fields = CUSTOM_FIELDS["Quotation"] + LEVEL_3_FIELDS + PICKED_FIELDS
 	for field in quotation_fields:
 		if field["fieldname"] in HIDDEN_APPROVAL_FIELDS:
 			field["hidden"] = 1  # shown as comments on the timeline instead (sales/quotation.py)
@@ -414,9 +430,6 @@ def execute():
 	_create_role()
 	_create_workflow_states()
 	_create_workflow_actions()
-	from alantech_erp.sales.approval_routing import seed_default_flows
-
-	seed_default_flows()  # Approval Flow doctype rows for the routing (sales and purchase)
 	_create_workflow()
 	from alantech_erp.setup.approval_permissions import execute as approver_read_permissions
 
@@ -448,20 +461,24 @@ def _create_workflow_actions():
 			).insert(ignore_permissions=True)
 
 
-def _create_workflow():
-	"""Approval steps from the Approval Flow (setup/approval_workflow.py), then the client decision."""
-	from alantech_erp.setup.approval_workflow import sync_workflow
-
-	is_new = not frappe.db.exists("Workflow", WORKFLOW_NAME)
-	sync_workflow(
-		"Quotation",
-		approved=("0", SALES_USER),  # Approved stays a draft so the owner can apply the remarks
-		extra_states=CLIENT_STATES,
-		extra_transitions=[
+def client_decision():
+	"""What follows the approval steps in the Quotation workflow (setup/approval_workflow.py generate)."""
+	return {
+		"approved": ("0", SALES_USER),  # Approved stays a draft so the owner can apply the remarks
+		"states": list(CLIENT_STATES),
+		"transitions": [
 			{"state": s, "action": a, "next_state": n, "allowed": r, "self_approval": sa, "condition": c}
 			for s, a, n, r, sa, c in CLIENT_TRANSITIONS
 		],
-	)
+	}
+
+
+def _create_workflow():
+	"""Approval steps of the workflow (setup/approval_workflow.py), then the client decision."""
+	from alantech_erp.setup.approval_workflow import sync_workflow
+
+	is_new = not frappe.db.exists("Workflow", WORKFLOW_NAME)
+	sync_workflow("Quotation")
 	if is_new and frappe.db.exists("Workflow", WORKFLOW_NAME):
 		# Inserting the workflow puts every existing submitted quotation in "Approved".
 		# Move the ones already ordered or lost to the matching state.
@@ -541,8 +558,8 @@ def _deal_stage_follows_quotation():
 	df = meta.get_field("sales_stage")
 	for prop, value, prop_type in (
 		("default", STAGE_DRAFT, "Data"),
-		("read_only_depends_on", "eval:doc.alt_quotation", "Code"),
-		("description", "Follows the quotation (approval, client, revision)", "Small Text"),
+		("read_only_depends_on", "", "Code"),
+		("description", "", "Small Text"),
 	):
 		if (df.get(prop) or "") != value:
 			make_property_setter("Opportunity", "sales_stage", prop, value, prop_type, validate_fields_for_doctype=False)
@@ -559,7 +576,14 @@ def _deal_stage_follows_quotation():
 			continue
 		stage = sales_stage_for(frappe.get_doc("Quotation", deal.alt_quotation))
 		if stage and stage != deal.sales_stage:
-			frappe.db.set_value("Opportunity", deal.name, "sales_stage", stage, update_modified=False)
+			from alantech_erp.sales.forecast import stage_status
+
+			frappe.db.set_value(
+				"Opportunity",
+				deal.name,
+				{"sales_stage": stage, "alt_deal_stage": stage, "status": stage_status(stage) or deal.status},
+				update_modified=False,
+			)
 
 
 # --------------------------------------------------------------------------- Prospect (not used)
@@ -629,7 +653,7 @@ CUSTOMER_PROPERTIES = [
 	("email_id", "read_only_depends_on", "eval:!doc.__islocal", "Code"),
 	("email_id", "mandatory_depends_on", _NEW, "Code"),
 	("email_id", "description", "Unique: one customer per email.", "Small Text"),
-	# Company / Partnership: Territory and Industry mandatory; Individual: no Industry
+	# Company: Territory and Industry mandatory; Individual: no Industry
 	("territory", "mandatory_depends_on", _NOT_INDIVIDUAL, "Code"),
 	("territory", "allow_in_quick_entry", "1", "Check"),
 	("industry", "mandatory_depends_on", _NOT_INDIVIDUAL, "Code"),

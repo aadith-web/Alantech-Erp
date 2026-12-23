@@ -1,6 +1,6 @@
 # Copyright (c) 2026, JincyTricta and contributors
 # For license information, please see license.txt
-"""CRM-F07 Quotation Approval by the Approval Flow bands: approve with remarks, owner edits until
+"""CRM-F07 Quotation Approval by the workflow's approval steps: approve with remarks, owner edits until
 Send to Client. Band 1 (up to 1,00,000): Sales Manager. Band 2 (up to 10,00,000): + Accounts User.
 Band 3 (above 10,00,000): + Managing Director Approver.
 
@@ -35,6 +35,8 @@ def _user(email, roles):
 				"roles": [{"role": r} for r in roles],
 			}
 		).insert(ignore_permissions=True)
+	elif set(roles) - set(frappe.get_all("Has Role", filters={"parenttype": "User", "parent": email}, pluck="role")):
+		frappe.get_doc("User", email).add_roles(*roles)  # a login left by an earlier run
 	return email
 
 
@@ -46,13 +48,17 @@ class TestQuotationApproval(TestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
+		cls.prepare_data(cls)
+
+	def prepare_data(cls):
+		"""Users, item and customer on the test class (also used by test_approval_delegation)."""
 		from alantech_erp.sales import workflow_is_active
 
 		if not workflow_is_active():
 			raise Exception("Run bench migrate first: workflow ALT Quotation Approval is not active")
 		frappe.set_user("Administrator")
-		cls.owner = _user("test-qa-owner@example.com", ["Sales User"])
-		cls.other = _user("test-qa-other@example.com", ["Sales User"])
+		cls.owner = _user("test-qa-owner@example.com", ["Sales Engineer", "Sales User"])
+		cls.other = _user("test-qa-other@example.com", ["Sales Engineer", "Sales User"])
 		cls.manager = _user("test-qa-manager@example.com", ["Sales User", "Sales Manager"])
 		cls.accounts = _user("test-qa-accounts@example.com", ["Accounts User"])
 		cls.acc_mgr = _user("test-qa-accmgr@example.com", ["Accounts Manager"])

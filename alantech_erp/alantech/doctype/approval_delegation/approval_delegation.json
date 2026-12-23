@@ -9,10 +9,11 @@
   "delegate",
   "document_type",
   "approver_role",
+  "column_break_dates",
   "from_date",
   "to_date",
-  "reason",
-  "enabled"
+  "enabled",
+  "reason"
  ],
  "fields": [
   {
@@ -20,17 +21,19 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Approver On Leave",
+   "label": "Approver",
    "options": "User",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Whose approvals are delegated"
   },
   {
    "fieldname": "delegate",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "Covered By",
+   "label": "Delegate To",
    "options": "User",
-   "reqd": 1
+   "reqd": 1,
+   "description": "Approves in their place on these dates. Must have the same approver role."
   },
   {
    "fieldname": "document_type",
@@ -38,7 +41,7 @@
    "label": "Document Type",
    "options": "DocType",
    "in_list_view": 1,
-   "description": "Blank = every approval flow"
+   "description": "Blank = Quotation and Purchase Order"
   },
   {
    "fieldname": "approver_role",
@@ -51,7 +54,7 @@
    "fieldname": "from_date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "From Date",
+   "label": "Effective From",
    "reqd": 1,
    "default": "Today"
   },
@@ -59,9 +62,9 @@
    "fieldname": "to_date",
    "fieldtype": "Date",
    "in_list_view": 1,
-   "label": "To Date",
+   "label": "Effective To",
    "reqd": 0,
-   "description": "Blank = until further notice"
+   "description": "Last day (included). Blank = until further notice"
   },
   {
    "fieldname": "reason",
@@ -73,10 +76,14 @@
    "fieldname": "enabled",
    "fieldtype": "Check",
    "label": "Enabled"
+  },
+  {
+   "fieldname": "column_break_dates",
+   "fieldtype": "Column Break"
   }
  ],
  "links": [],
- "modified": "2026-12-10 10:00:00.000000",
+ "modified": "2026-12-22 21:30:00.000000",
  "modified_by": "Administrator",
  "module": "AlanTech",
  "name": "Approval Delegation",
@@ -99,15 +106,7 @@
    "delete": 1,
    "read": 1,
    "report": 1,
-   "role": "Sales Manager",
-   "write": 1
-  },
-  {
-   "create": 1,
-   "delete": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Quotation Level 2 Approver",
+   "role": "Desk User",
    "write": 1
   }
  ],
