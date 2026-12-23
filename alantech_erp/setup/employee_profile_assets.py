@@ -19,12 +19,13 @@ HRMS itself is not changed.
 
 import frappe
 from frappe import _
-from frappe.utils import escape_html, get_link_to_form
+from frappe.utils import escape_html, get_link_to_form, nowdate
 
 from hrms.hr.doctype.asset_request.asset_request import AssetRequest
 
 from alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover import (
 	CLOSED_ASSET_STATUSES,
+	check_can_receive_asset,
 	held_qty,
 	is_grouped_asset,
 )
@@ -80,7 +81,13 @@ def add_grouped_assets(private: dict, employee: str) -> dict:
 
 # --- Asset Request: returning a grouped asset ----------------------------------------------
 class AlantechAssetRequest(AssetRequest):
-	"""override_doctype_class (hooks.py): a grouped asset can be returned by whoever holds it."""
+	"""override_doctype_class (hooks.py): a grouped asset can be returned by whoever holds it, and an
+	Issue is refused for a Left / relieved employee (ClickUp 14yr2e595dm)."""
+
+	def validate(self):
+		super().validate()
+		if self.request_type == "Issue" and self.employee:
+			check_can_receive_asset(self.employee, nowdate(), self.employee_name)
 
 	def validate_return(self):
 		if not (self.asset and is_grouped_asset(self.asset)):

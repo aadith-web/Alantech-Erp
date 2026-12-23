@@ -90,6 +90,25 @@ def total_assets(rows):
 	return sum(1 for r in rows or [] if r.get("asset"))
 
 
+def check_can_receive_asset(employee, date=None, employee_name=None):
+	"""Refuse an asset Issue to an employee who has left: status not Active, or a Relieving Date that has
+	come (or is before the Issue date). Used by the handover, the Asset Request (Issue) and every Asset
+	Movement of purpose Issue, so no path can hand out an asset to a Left employee (ClickUp 14yr2e595dm)."""
+	emp = frappe.db.get_value("Employee", employee, ["status", "relieving_date"], as_dict=True) or {}
+	who = frappe.bold(employee_name or employee)
+	# a Relieving Date that has come (or is before this Issue) counts as Left even while the status is
+	# still Active (the hourly exit job has not run yet)
+	on = max(getdate(nowdate()), getdate(date or nowdate()))
+	if emp.get("relieving_date") and getdate(emp.relieving_date) <= on:
+		frappe.throw(_("Cannot assign asset to Left / Relieved Employee: {0} was relieved on {1}.").format(
+			who, formatdate(emp.relieving_date)), title=_("Employee Relieved"))
+	if emp.get("status") == "Left":
+		frappe.throw(_("Cannot assign asset to a Left employee: {0} has left.").format(who), title=_("Employee Relieved"))
+	if emp.get("status") != "Active":
+		frappe.throw(_("Cannot assign asset to a {0} employee: {1} is {0}.").format(_(emp.get("status")), who),
+			title=_("Employee Not Active"))
+
+
 class EmployeeAssetHandover(Document):
 	def validate(self):
 		self.validate_employee()
@@ -129,16 +148,7 @@ class EmployeeAssetHandover(Document):
 	def validate_employee(self):
 		if self.transaction_type != ISSUE:
 			return
-		emp = frappe.db.get_value("Employee", self.employee, ["status", "relieving_date"], as_dict=True) or {}
-		who = frappe.bold(self.employee_name or self.employee)
-		# ClickUp 14yr2e595dm: a Relieving Date that has come (or is before this Issue) counts as
-		# Left even while the status is still Active (the hourly exit job has not run yet)
-		if emp.get("relieving_date") and getdate(emp.relieving_date) <= max(getdate(nowdate()), getdate(self.transaction_date or nowdate())):
-			frappe.throw(_("Cannot assign asset to a Left / Relieved employee: {0} was relieved on {1}.").format(
-				who, formatdate(emp.relieving_date)), title=_("Employee Relieved"))
-		if emp.get("status") != "Active":
-			frappe.throw(_("Cannot assign asset to a {0} employee: {1} is {0}.").format(_(emp.get("status")), who),
-				title=_("Employee Not Active"))
+		check_can_receive_asset(self.employee, self.transaction_date, self.employee_name)
 		# a damaged asset is deducted from salary, so payroll must be set up first (ClickUp 14yr2e595ga)
 		check_payroll_completed(self.employee, self.transaction_date)
 
@@ -355,10 +365,14 @@ class EmployeeAssetHandover(Document):
 			frappe.db.savepoint("alt_handover_deduction")
 			try:
 				doc = make_from_handover(self, row)
-			except frappe.ValidationError as e:
+			except Exception as e:
+				# any payroll failure, not only a ValidationError, must leave the return itself intact: the
+				# savepoint undoes only this deduction; the Asset Repair above stays
 				frappe.db.rollback(save_point="alt_handover_deduction")
 				frappe.clear_last_message()
-				skipped.append((row.asset_name or row.asset, frappe.utils.strip_html(str(e))))
+				if not isinstance(e, frappe.ValidationError):
+					frappe.log_error(title=_("Asset Salary Deduction not made"), message=frappe.get_traceback())
+				skipped.append((row.asset_name or row.asset, frappe.utils.strip_html(str(e)) or _("payroll error")))
 				continue
 			row.db_set("asset_salary_deduction", doc.name)
 			created.append(doc.name)

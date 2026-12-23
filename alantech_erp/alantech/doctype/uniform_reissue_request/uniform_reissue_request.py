@@ -527,3 +527,19 @@ def has_permission(doc, ptype=None, user=None, debug=False):
 	if not doc.get("employee"):
 		return ptype in ("create", "read", "select", "write")  # a new request before the employee is picked
 	return doc.employee in own_employees(user)
+
+
+@frappe.whitelist()
+def get_employee_requests(employee):
+	"""Employee profile, Uniform section: the reissue requests of this employee, newest first.
+
+	frappe.get_list applies the permission query, so an employee sees only their own requests (HR all)."""
+	frappe.has_permission("Employee", "read", doc=employee, throw=True)
+	return frappe.get_list(
+		DOCTYPE,
+		filters={"employee": employee},
+		fields=["name", "request_date", "status", "uniform_item", "item_name", "size", "qty", "reason",
+		        "issue_date", "employee_uniform_issue"],
+		order_by="request_date desc, creation desc",
+		limit_page_length=0,
+	)

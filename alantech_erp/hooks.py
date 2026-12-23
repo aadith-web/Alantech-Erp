@@ -80,6 +80,10 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
     # Open Tasks on the Activities tab: status pill and task details popup with Edit (crm_task_details.js)
     _versioned("/assets/alantech_erp/js/crm_task_details.js"),
+    # Loading indicator for pages and views (public/js/page_loading.js)
+    _versioned("/assets/alantech_erp/js/page_loading.js"),
+    # Notification bell beside the user name and role (public/js/notification_bell.js)
+    _versioned("/assets/alantech_erp/js/notification_bell.js"),
 ]
 
 # include js, css files in header of web template
@@ -168,6 +172,8 @@ doctype_list_js = {
     # "Create Category Chain": a Category with its Sub and Micro Categories in one save (setup/item_category_chain.py)
     "Item Category Master": "public/js/item_category_master_list.js",
     "Employee": "public/js/employee_list.js",
+    # Bulk Upload: many policy files at once, each one policy (alantech/doctype/company_policy)
+    "Company Policy": "public/js/company_policy_list.js",
     # Search records box also finds Mobile No / WhatsApp (sales lead list)
     "Lead": "public/js/lead_list.js",
     "Holiday List Assignment": "public/js/holiday_list_assignment_list.js",
@@ -265,6 +271,8 @@ jinja = {
 # own, managers their team's, the Sales Director everything
 _SALES_HIERARCHY = "alantech_erp.sales.hierarchy"
 permission_query_conditions = {
+    # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
+    "Employee": "alantech_erp.setup.employee_access.get_permission_query_conditions",
     # Salary Adjustment: HR and the employee's reporting manager only (ClickUp 14yr2e58rx8)
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.get_permission_query_conditions",
     "Document": "alantech_erp.alantech.doctype.document.document.get_permission_query_conditions",
@@ -299,6 +307,8 @@ permission_query_conditions = {
 	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.get_permission_query_conditions",
 }
 has_permission = {
+    # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
+    "Employee": "alantech_erp.setup.employee_access.has_permission",
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.has_permission",
 	"Document": "alantech_erp.alantech.doctype.document.document.has_permission",
 	"Session Log": "alantech_erp.alantech.doctype.session_log.session_log.has_permission",
@@ -331,6 +341,8 @@ has_permission = {
 override_doctype_class = {
     # Raw material items: code and name from the Micro Category (setup/item_classification.py)
     "Item": "alantech_erp.setup.item_classification.AlantechItem",
+    # Module-wise bell notifications and duplicate check (setup/notification_routing.py)
+    "Notification Log": "alantech_erp.setup.notification_routing.AlantechNotificationLog",
     # Employee import: unused rows of the Series-pre-filled template are skipped (setup/employee_import.py)
     "Data Import": "alantech_erp.setup.employee_import.AlantechDataImport",
     # a grouped asset can be returned by the employee who holds it (ClickUp 14yr2e58t39,
@@ -493,6 +505,10 @@ doc_events = {
         # Warranty as years / months; Warranty Expiry Date = Purchase Date + Warranty (14yr2e58k7e)
         "validate": "alantech_erp.setup.asset_warranty.validate",
         "before_update_after_submit": "alantech_erp.setup.asset_warranty.validate",
+    },
+    # no asset Issue to a Left / relieved employee, from any document (setup/asset_movement_exit.py)
+    "Asset Movement": {
+        "validate": "alantech_erp.setup.asset_movement_exit.validate",
     },
     # Return request: Asset Condition recorded by HR before approval (ClickUp 14yr2e58th7)
     # a Damaged return goes to Asset Repair on approval, and the asset is taken back on approval
@@ -731,6 +747,10 @@ doc_events = {
             "alantech_erp.sales.customer.validate",
             # names of a person: letters only (setup/person_names.py)
             "alantech_erp.setup.person_names.validate_person_names",
+
+            # Enquiry Description from the Lead (setup/enquiry_description.py)
+            "alantech_erp.setup.enquiry_description.sync",
+
         ],
         "onload": "alantech_erp.sales.customer.onload",
     },
@@ -765,6 +785,8 @@ doc_events = {
             "alantech_erp.sales.forecast.opportunity_validate",
             # Campaign from the Quotation / party (CRM C24)
             "alantech_erp.sales.campaign.opportunity_validate",
+            # Enquiry Description from the Lead (setup/enquiry_description.py)
+            "alantech_erp.setup.enquiry_description.sync",
         ],
         # a won Deal credits commission (basis Opportunity); re-opened / lost: reversed
         "on_update": "alantech_erp.sales.forecast.opportunity_on_update",
@@ -783,6 +805,8 @@ doc_events = {
             "alantech_erp.sales.quotation.validate",
             # Campaign from the Estimation / Deal / Customer (CRM C24)
             "alantech_erp.sales.campaign.quotation_validate",
+            # Enquiry Description from the Lead (setup/enquiry_description.py)
+            "alantech_erp.setup.enquiry_description.sync",
         ],
         "before_submit": "alantech_erp.sales.quotation.before_submit",
         "before_update_after_submit": "alantech_erp.sales.quotation.before_update_after_submit",
@@ -1059,6 +1083,10 @@ after_migrate = [
     "alantech_erp.setup.lead_numbering_and_search.execute",
     # "Opportunity" shown as "Deal" on forms, sections, reports (Translation records)
     "alantech_erp.setup.deal_labels.execute",
+    # Enquiry Description on the Lead, Customer, Deal and Quotation (setup/enquiry_description.py)
+    "alantech_erp.setup.enquiry_description.execute",
+    # Employee role may read Branch (setup/branch_permissions.py)
+    "alantech_erp.setup.branch_permissions.execute",
     # Address Postal Code optional (setup/address_pincode.py)
     "alantech_erp.setup.address_pincode.execute",
     "alantech_erp.org_structure.fill_missing_reports_to",

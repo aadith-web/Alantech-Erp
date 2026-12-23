@@ -1,10 +1,11 @@
+import os
 import re
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import make_autoname
-from frappe.utils import getdate, nowdate
+from frappe.utils import cint, getdate, nowdate
 
 # Roles allowed to publish, archive and edit published policies
 MANAGER_ROLES = {"HR Manager", "HR User", "System Manager"}
@@ -246,3 +247,35 @@ def notify_policy_published(policy):
                 "document_name": doc.name,
             }
         ).insert(ignore_permissions=True)
+
+
+@frappe.whitelist(methods=["POST"])
+def create_from_upload(file_url, category, effective_date, status="Draft", applies_to_all=1):
+	"""Bulk upload (Company Policy list, Bulk Upload): one policy from one uploaded private file.
+
+	The title is the file name without its extension. Category, Effective Date, Status and Applies to All
+	are the same for every file of the batch; Policy Code and Version are generated as for any policy.
+	"""
+	frappe.has_permission("Company Policy", "create", throw=True)
+	if status not in ("Draft", "Published"):
+		frappe.throw(_("Status must be Draft or Published."))
+	if status == "Published" and not (MANAGER_ROLES & set(frappe.get_roles())):
+		frappe.throw(_("Only HR users can publish policies."), frappe.PermissionError)
+
+	file = frappe.db.get_value("File", {"file_url": file_url}, ["file_name", "is_private"], as_dict=True)
+	if not file or not file.is_private:
+		frappe.throw(_("{0} is not an uploaded private file.").format(frappe.bold(file_url)))
+
+	title = os.path.splitext(file.file_name or "")[0].replace("_", " ").strip()[:140] or file.file_name
+	policy = frappe.get_doc({
+		"doctype": "Company Policy",
+		"policy_title": title,
+		"category": category,
+		"effective_date": effective_date,
+		"status": status,
+		"applies_to_all": cint(applies_to_all),
+		"policy_file": file_url,
+	})
+	policy.insert()
+	return policy.name
+

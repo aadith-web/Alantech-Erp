@@ -4,6 +4,7 @@
 // salutation change.
 frappe.provide("alantech");
 
+
 (() => {
 	const ORDER = ["Mr", "Mrs", "Ms", "Miss", "Dr", "Prof", "Mx", "Master", "Madam"];
 	let salutations = null;
@@ -21,6 +22,8 @@ frappe.provide("alantech");
 	}
 
 	alantech.salutation_in_first_name = function (frm) {
+		// class on the form: the standard field stays hidden even when Frappe redraws the form
+		frm.$wrapper?.addClass("alt-salutation-in-name");
 		frm.toggle_display("salutation", false);
 		const field = frm.fields_dict.first_name;
 		if (!field || !field.$input) return;
@@ -49,4 +52,13 @@ frappe.provide("alantech");
 
 		$select.prop("disabled", !frm.get_perm(0, "write") || !!field.df.read_only);
 	};
+
+	// Loaded when the desk starts, so the dropdown is ready when a form opens (a first form opened in
+	// a session used to show the standard Salutation field until the list had loaded)
+	alantech.preload_salutations = load;
+
+	// From the form's setup, before the first draw: the standard Salutation field never shows
+	alantech.mark_salutation_form = (frm) => frm.$wrapper?.addClass("alt-salutation-in-name");
 })();
+
+frappe.ready(() => alantech.preload_salutations());

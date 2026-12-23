@@ -55,3 +55,4 @@ alantech_erp.patches.v16.document_expiry_alert_wording
 alantech_erp.patches.v16.hide_customer_loyalty_points
 alantech_erp.patches.v16.zoho_crm_full_import
 alantech_erp.patches.v16.crm_access_team
+alantech_erp.patches.v16.hr_asset_read

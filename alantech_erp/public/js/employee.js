@@ -2,6 +2,9 @@
 // Loaded through doctype_js in hooks.py. ERPNext's own Employee script keeps working alongside it.
 
 frappe.ui.form.on("Employee", {
+	setup(frm) {
+		alantech.mark_salutation_form(frm); // Salutation sits in the First Name box, from the first draw
+	},
 	refresh(frm) {
 		window.alt_release_employee_open_loader?.(); // the form has drawn: end the Add Employee loader
 		alt_employee_docs.render(frm);
@@ -107,7 +110,31 @@ frappe.ui.form.on("Employee", {
 			.xcall("alantech_erp.setup.employee_validation.check_mobile_number", { mobile })
 			.then((error) => frm.doc.cell_number === mobile && show(error));
 	},
+	alt_nationality(frm) {
+		// the phone control is the field itself (fields_dict); its picker changes the shown code
+		// and, when a number is typed, the stored value too. Not rendered yet: set the value.
+		const phone = frm.fields_dict.cell_number;
+		const country = frm.doc.alt_nationality;
+		if (country && phone?.country_codes?.[country] && phone.country_code_picker) {
+			phone.country_code_picker.on_change(country, false);
+			return;
+		}
+		alt_mobile_code_for_nationality(frm);
+	},
 });
+
+// Mobile dial code follows the Nationality (Frappe country data: "+971"). The typed digits are kept
+// ("+91-9876543210" -> "+971-9876543210"). With no mobile number yet, nothing is stored.
+async function alt_mobile_code_for_nationality(frm) {
+	const country = frm.doc.alt_nationality;
+	const mobile = frm.doc.cell_number || "";
+	if (!country || !mobile.startsWith("+")) return;
+	const info = (await frappe.xcall("frappe.geo.country_info.get_country_timezone_info"))?.country_info;
+	const isd = info?.[country]?.isd;
+	const digits = mobile.replace(/^\+\d+-?/, "");
+	if (!isd || !digits || frm.doc.alt_nationality !== country) return;
+	frm.set_value("cell_number", `${isd}-${digits}`);
+}
 
 // For the HR department only. Others who can open an Employee (an employee viewing their own
 // record) do not see these sections and fields of the Personal tab, nor these tabs.

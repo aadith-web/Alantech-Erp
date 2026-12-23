@@ -9,7 +9,9 @@
 	window.__alt_uniform_profile = true;
 
 	const METHOD = "alantech_erp.alantech.doctype.employee_uniform_issue.employee_uniform_issue.get_employee_uniforms";
+	const REQUEST_METHOD = "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_employee_requests";
 	const ISSUE_DOCTYPE = "Employee Uniform Issue";
+	const REQUEST_DOCTYPE = "Uniform Reissue Request";
 	const LABEL = "Uniform";
 	const ACTIVE = "bg-surface-gray-2";
 	const IDLE = "bg-transparent";
@@ -18,7 +20,7 @@
 	let panel_open = false;
 	let open_column = null; // the content column the panel is in
 	let open_previous = []; // the sidebar buttons that were active before the panel opened
-	let cache = { employee: null, rows: null };
+	let cache = { employee: null, rows: null, requests: null }; // rows: issues, requests: reissue requests
 	let loading = false;
 	let loading_since = 0;
 
@@ -158,42 +160,87 @@
 
 	function render(panel, employee) {
 		panel.replaceChildren(text("p", "text-p-base text-ink-gray-5", __("Loading uniform issues…")));
-		const load = cache.employee === employee && cache.rows
-			? Promise.resolve(cache.rows)
-			: frappe.xcall(METHOD, { employee }).then((rows) => {
-				cache = { employee, rows };
-				return rows;
-			});
-		load.then((rows) => {
+		const cached = cache.employee === employee && cache.rows && cache.requests;
+		const load = cached
+			? Promise.resolve(cache)
+			: Promise.all([frappe.xcall(METHOD, { employee }), frappe.xcall(REQUEST_METHOD, { employee })]).then(
+				([rows, requests]) => {
+					cache = { employee, rows, requests };
+					return cache;
+				});
+		load.then(({ rows, requests }) => {
 			if (!panel.isConnected || !panel.parentElement?.classList.contains("alt-uf-on")) return;
-			const head = head_row(rows.length, employee);
-			if (!rows.length) {
-				panel.replaceChildren(head, text("p", "text-p-base text-ink-gray-5", __("No uniform has been issued to this employee.")));
-				return;
-			}
-			const list = document.createElement("div");
-			list.className = "flex flex-col gap-2";
-			for (const row of rows) list.appendChild(issue_row(row));
-			panel.replaceChildren(head, list);
+			const parts = [head_row(rows.length, employee)];
+
+			parts.push(section(__("Issued"), rows.length
+				? list_of(rows.map(issue_row))
+				: text("p", "text-p-base text-ink-gray-5", __("No uniform has been issued to this employee."))));
+
+			parts.push(section(`${__("Reissue Requests")} (${requests.length})`, requests.length
+				? list_of(requests.map(request_row))
+				: text("p", "text-p-base text-ink-gray-5", __("No reissue request."))));
+
+			panel.replaceChildren(...parts);
 		}).catch(() => {
 			panel.replaceChildren(text("p", "text-p-base text-ink-red-3", __("Could not load uniform issues.")));
 		});
 	}
 
-	// Heading with the count, and "Issue Uniform" for users who may create an Employee Uniform Issue.
-	// The button only opens a new issue for this employee; saving it is checked by the server.
+	function section(title, body) {
+		const wrap = text("div", "flex flex-col gap-2");
+		wrap.append(text("div", "text-p-sm font-medium text-ink-gray-5 uppercase", title), body);
+		return wrap;
+	}
+
+	function list_of(nodes) {
+		const list = document.createElement("div");
+		list.className = "flex flex-col gap-2";
+		for (const node of nodes) list.appendChild(node);
+		return list;
+	}
+
+	// Heading with the count, "Issue Uniform" for users who may create an Employee Uniform Issue, and
+	// "Request Reissue" for users who may create a Uniform Reissue Request (an employee asks for their
+	// own; HR issues). The buttons only open a new record for this employee; saving is checked by the server.
 	function head_row(count, employee) {
-		const row = text("div", "flex items-center justify-between gap-3");
+		const row = text("div", "flex items-center justify-between gap-3 flex-wrap");
 		row.append(text("div", "text-p-lg font-semibold text-ink-gray-8", `${LABEL} (${count})`));
-		if (frappe.model.can_create(ISSUE_DOCTYPE)) {
+		const actions = text("div", "flex items-center gap-4");
+		const link = (label, onclick) => {
 			// blue link with a plus, like "Assign asset" on the Assets panel
-			const button = text("button", "text-p-base font-medium hover:underline", `+ ${__("Issue Uniform")}`);
+			const button = text("button", "text-p-base font-medium hover:underline", `+ ${label}`);
 			button.type = "button";
 			button.style.color = "var(--ink-blue-3, #2490ef)";
-			button.addEventListener("click", () => frappe.new_doc(ISSUE_DOCTYPE, { employee }));
-			row.append(button);
+			button.addEventListener("click", onclick);
+			return button;
+		};
+		if (frappe.model.can_create(ISSUE_DOCTYPE)) {
+			actions.append(link(__("Issue Uniform"), () => frappe.new_doc(ISSUE_DOCTYPE, { employee })));
 		}
+		if (frappe.model.can_create(REQUEST_DOCTYPE)) {
+			actions.append(link(__("Request Reissue"), () => frappe.new_doc(REQUEST_DOCTYPE, { employee })));
+		}
+		row.append(actions);
 		return row;
+	}
+
+	function request_row(row) {
+		const item = document.createElement("button");
+		item.type = "button";
+		item.className = "w-full text-left flex items-center justify-between gap-3 rounded-6 border px-4 py-3 bg-surface-white hover:bg-surface-gray-2";
+		const info = document.createElement("div");
+		info.className = "min-w-0";
+		const name = [row.item_name || row.uniform_item, row.size].filter(Boolean).join(" ");
+		info.append(
+			text("div", "text-p-base font-medium text-ink-gray-8 truncate", `${name} × ${row.qty}`),
+			text("div", "text-p-sm text-ink-gray-5 truncate", [
+				frappe.datetime.str_to_user(row.request_date),
+				row.reason ? __(row.reason) : null,
+			].filter(Boolean).join(" · ")),
+		);
+		item.append(info, text("span", "text-p-sm text-ink-gray-5 shrink-0", __(row.status)));
+		item.addEventListener("click", () => frappe.set_route("Form", REQUEST_DOCTYPE, row.name));
+		return item;
 	}
 
 	function issue_row(row) {
@@ -285,7 +332,7 @@
 			loading_since = Date.now();
 			frappe.xcall(METHOD, { employee })
 				.then((rows) => {
-					cache = { employee, rows };
+					cache = { employee, rows, requests: cache.employee === employee ? cache.requests : null };
 					set_total(our_button, rows.length);
 				})
 				.catch(() => { })
