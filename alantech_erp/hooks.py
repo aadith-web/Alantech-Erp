@@ -226,6 +226,8 @@ jinja = {
         "alantech_erp.proposal.printing.get_cost_sheet_context",
         # Offer Letter / Appointment Letter
         "alantech_erp.setup.employee_address.employee_letter_address",
+        # Appointment Letter salary break-up
+        "alantech_erp.salary_print.get_salary_breakup",
     ],
 }
 

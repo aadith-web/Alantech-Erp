@@ -2,6 +2,27 @@
  {
   "docstatus": 0,
   "doctype": "Workflow Action Master",
+  "modified": "2026-10-12 10:12:48.019950",
+  "name": "Approve",
+  "workflow_action_name": "Approve"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-10-12 10:12:48.020712",
+  "name": "Reject",
+  "workflow_action_name": "Reject"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
+  "modified": "2026-10-12 10:12:48.021157",
+  "name": "Review",
+  "workflow_action_name": "Review"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Workflow Action Master",
   "modified": "2026-12-03 15:57:37.659541",
   "name": "Start Investigation",
   "workflow_action_name": "Start Investigation"
@@ -61,27 +82,6 @@
   "modified": "2026-12-03 15:57:37.666972",
   "name": "Reopen Hearing",
   "workflow_action_name": "Reopen Hearing"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-10-12 10:12:48.019950",
-  "name": "Approve",
-  "workflow_action_name": "Approve"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-10-12 10:12:48.020712",
-  "name": "Reject",
-  "workflow_action_name": "Reject"
- },
- {
-  "docstatus": 0,
-  "doctype": "Workflow Action Master",
-  "modified": "2026-10-12 10:12:48.021157",
-  "name": "Review",
-  "workflow_action_name": "Review"
  },
  {
   "docstatus": 0,
