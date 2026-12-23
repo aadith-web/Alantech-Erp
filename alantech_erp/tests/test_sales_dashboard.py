@@ -153,7 +153,7 @@ def seed():
 		opportunity_amount=150000, base_opportunity_amount=150000, lost_on=t, sales_stage="Lost", **base)
 	_child("Opportunity Lost Reason Detail", f"{P}-OPP-LOST", "Opportunity", "lost_reasons", lost_reason=REASON)
 	_raw("Opportunity", name=f"{P}-OPP-WON", title=f"{P} Won", customer_name=f"{P} Customer W", status="Converted",
-		opportunity_amount=400000, base_opportunity_amount=400000, alt_won_date=t, alt_won_amount=400000,
+		sales_stage="Qualified", opportunity_amount=400000, base_opportunity_amount=400000, alt_won_date=t, alt_won_amount=400000,
 		alt_forecast_category="Closed", **base)
 	# someone else's opportunity: not on the executive's dashboard unless shared
 	_raw("Opportunity", name=f"{P}-OPP-OTHER", title=f"{P} Other", customer_name=f"{P} Customer O", status="Open",
@@ -268,9 +268,11 @@ class TestSalesDashboard(IntegrationTestCase):
 		self.assertAlmostEqual(p["weighted"], 500000 * 0.6 + 300000 * 0.9 + 200000 * 0.1 + 100000 * 0.3)
 		# a funnel: each stage includes the Deals of every later one; a stage without Deals is still a step
 		self.assertEqual([(s["stage"], s["count"], s["in_stage"], s["value"]) for s in p["stages"]], [
-			("Quotation Draft", 4, 1, 1100000), ("Quotation Revision", 3, 0, 900000), ("Quotation Approval", 3, 1, 900000),
-			("Quotation Approved", 2, 0, 800000), ("Quotation Sent", 2, 1, 800000), ("Client Accepted", 1, 1, 300000)])
-		self.assertEqual(p["stages"][4]["route"][2]["sales_stage"], ["in", ["Quotation Sent", "Client Accepted"]])
+			("Quotation Draft", 5, 1, 1500000), ("Quotation Revision", 4, 0, 1300000), ("Quotation Approval", 4, 1, 1300000),
+			("Quotation Approved", 3, 0, 1200000), ("Quotation Sent", 3, 1, 1200000), ("Client Accepted", 2, 1, 700000),
+			("Qualified", 1, 1, 400000)])  # won: its Sales Order is made
+		self.assertEqual(p["total"], 1500000)
+		self.assertEqual(p["stages"][4]["route"][2]["sales_stage"], ["in", ["Quotation Sent", "Client Accepted", "Qualified"]])
 		self.assertEqual(p["stages"][4]["in_stage_route"][2]["sales_stage"], "Quotation Sent")
 		self.assertEqual(d["bookings"][-1]["booked"], 500000)
 		self.assertAlmostEqual(d["bookings"][-1]["target"], TARGET, delta=1)
@@ -320,8 +322,8 @@ class TestSalesDashboard(IntegrationTestCase):
 	def test_05_executive_sees_own_records_only(self):
 		d = self.executive()
 		self.assertEqual(d["kpis"]["pipeline"]["count"], 4)  # not the other user's opportunity
-		self.assertEqual([s["count"] for s in d["pipeline"]["stages"]], [4, 3, 3, 2, 2, 1])
-		self.assertEqual(len(d["pipeline"]["stages"][4]["route"][2]["name"][1]), 2)  # the Deals counted there
+		self.assertEqual([s["count"] for s in d["pipeline"]["stages"]], [5, 4, 4, 3, 3, 2, 1])
+		self.assertEqual(len(d["pipeline"]["stages"][4]["route"][2]["name"][1]), 3)  # the Deals counted there
 		self.assertEqual(d["kpis"]["confirmed"]["value"], 500000)
 		self.assertAlmostEqual(d["kpis"]["target"]["value"], TARGET, delta=1)
 		self.assertEqual(d["kpis"]["follow_ups"]["today"], 1)

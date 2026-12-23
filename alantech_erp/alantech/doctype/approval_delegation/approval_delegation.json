@@ -33,7 +33,7 @@
    "label": "Delegate To",
    "options": "User",
    "reqd": 1,
-   "description": "Approves in their place on these dates. Must have the same approver role."
+   "description": "Approves in their place on these dates. Only users with the same approver role are listed."
   },
   {
    "fieldname": "document_type",
@@ -48,7 +48,9 @@
    "fieldtype": "Link",
    "label": "Approver Role",
    "options": "Role",
-   "description": "Blank = every role of the approver"
+   "read_only": 1,
+   "depends_on": "eval:doc.approver_role",
+   "description": "Only on delegations made before this field was removed from the form"
   },
   {
    "fieldname": "from_date",
@@ -83,7 +85,7 @@
   }
  ],
  "links": [],
- "modified": "2026-12-22 21:30:00.000000",
+ "modified": "2026-12-23 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlanTech",
  "name": "Approval Delegation",

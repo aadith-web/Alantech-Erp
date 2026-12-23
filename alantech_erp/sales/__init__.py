@@ -59,6 +59,8 @@ LOCKED_STATES = (APPROVED, SENT_TO_CLIENT, CLIENT_APPROVED)
 REJECT_ACTION = "Reject"
 # Workflow action with optional approval remarks (Level 1 and Level 2)
 APPROVE_ACTION = "Approve"
+# Workflow > All Levels Approved By (Role): straight to Approved from any pending step
+APPROVE_ALL_ACTION = "Approve All Levels"
 # Quotation fields holding the approval remarks of each level
 APPROVAL_REMARKS_FIELDS = {
     LEVEL_1: "alt_level_1_remarks",
@@ -76,6 +78,7 @@ STAGE_APPROVAL = "Quotation Approval"
 STAGE_APPROVED = "Quotation Approved"
 STAGE_SENT = "Quotation Sent"
 STAGE_ACCEPTED = "Client Accepted"
+STAGE_QUALIFIED = "Qualified"  # final stage: the Sales Order is submitted
 STAGE_LOST = "Lost"
 
 # in pipeline order (Opportunity form offers only these)
@@ -86,6 +89,7 @@ SALES_STAGES = (
 	STAGE_APPROVED,
 	STAGE_SENT,
 	STAGE_ACCEPTED,
+	STAGE_QUALIFIED,
 	STAGE_LOST,
 )
 

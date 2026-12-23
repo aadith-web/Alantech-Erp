@@ -11,7 +11,7 @@ Uses test-qa-* users and a "TEST-QA" customer; everything is rolled back after e
 """
 
 import frappe
-from frappe.model.workflow import apply_workflow
+from frappe.model.workflow import apply_workflow, get_transitions
 from frappe.utils import add_days, nowdate
 
 try:  # v16
@@ -243,3 +243,69 @@ class TestQuotationApproval(TestCase):
 		frappe.set_user(self.manager)
 		with self.assertRaises(frappe.ValidationError):
 			set_picked_approver("Quotation", doc.name, "Approve", self.manager)  # holds Sales Manager, not Accounts User
+
+
+class TestAllLevelsApprover(TestQuotationApproval):
+	"""Workflow > All Levels Approved By (Role): one user approves the whole quotation."""
+
+	ROLE = "TEST-QA All Levels"
+
+	def setUp(self):
+		super().setUp()
+		frappe.set_user("Administrator")
+		if not frappe.db.exists("Role", self.ROLE):
+			frappe.get_doc({"doctype": "Role", "role_name": self.ROLE}).insert()
+		workflow = frappe.get_doc("Workflow", "ALT Quotation Approval")
+		workflow.alt_full_approver_role = self.ROLE
+		workflow.save()
+		self.boss = "test-qa-all@example.com"
+		if not frappe.db.exists("User", self.boss):
+			frappe.get_doc({"doctype": "User", "email": self.boss, "first_name": "All", "last_name": "Levels",
+				"send_welcome_email": 0, "user_type": "System User"}).insert(ignore_permissions=True)
+		frappe.get_doc("User", self.boss).add_roles(self.ROLE)
+
+	def _actions(self, doc, user):
+		frappe.set_user(user)
+		return [t.action for t in get_transitions(frappe.get_doc("Quotation", doc.name))]
+
+	def _approve_all(self, doc, user, remarks=None):
+		frappe.set_user(user)
+		set_approval_remarks(doc.name, remarks)
+		apply_workflow(frappe.get_doc("Quotation", doc.name), "Approve All Levels")
+		return frappe.get_doc("Quotation", doc.name)
+
+	def test_one_user_approves_every_level(self):
+		doc = self._quotation(rate=2000000)
+		self.assertEqual(self._actions(doc, self.boss), ["Approve All Levels", "Reject"])
+		doc = self._approve_all(doc, self.boss, "Fine")
+		self.assertEqual((doc.workflow_state, doc.docstatus), (APPROVED, 0))
+		self.assertEqual([doc.get(f"alt_level_{n}_approver") for n in (1, 2, 3)], [self.boss] * 3)
+		self.assertTrue(frappe.db.exists("Comment", {"reference_name": doc.name, "content": ["like", "%All Levels%Fine%"]}))
+		self.assertEqual(
+			frappe.db.get_value("Approval Request", {"document_name": doc.name}, ["status", "acted_by"]), ("Approved", self.boss)
+		)
+
+	def test_later_step_keeps_the_first_approver(self):
+		doc = self._quotation(rate=2000000)
+		self._pick(doc, self.acc_mgr)
+		doc = self._approve(doc, self.manager)
+		doc = self._approve_all(doc, self.boss)
+		self.assertEqual([doc.get(f"alt_level_{n}_approver") for n in (1, 2, 3)], [self.manager, self.boss, self.boss])
+
+	def test_rejects_with_a_reason(self):
+		doc = self._quotation()
+		frappe.set_user(self.boss)
+		set_rejection_remarks(doc.name, "Too low")
+		apply_workflow(frappe.get_doc("Quotation", doc.name), "Reject")
+		self.assertEqual(frappe.db.get_value("Quotation", doc.name, "workflow_state"), "Rejected")
+
+	def test_others_and_the_creator_cannot(self):
+		doc = self._quotation()
+		self.assertEqual(self._actions(doc, self.manager), ["Approve", "Reject"])
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.owner).add_roles(self.ROLE)
+		frappe.set_user(self.owner)  # Frappe leaves the button out for the creator and refuses the action
+		with self.assertRaises(frappe.ValidationError):
+			apply_workflow(frappe.get_doc("Quotation", doc.name), "Approve All Levels")
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.owner).remove_roles(self.ROLE)

@@ -18,6 +18,7 @@ const ALT_ACTING_FIELD = {
 };
 const ALT_REJECT_ACTION = "Reject";
 const ALT_APPROVE_ACTION = "Approve";
+const ALT_APPROVE_ALL_ACTION = "Approve All Levels"; // the workflow's All Levels Approved By (Role)
 const ALT_APPROVED = "Approved";
 const ALT_SENT_TO_CLIENT = "Sent to Client";
 const ALT_SEND_ACTION = "Send to Client";
@@ -106,6 +107,9 @@ frappe.ui.form.on("Quotation", {
 		// Approve: the next approver (if the band has one), then the remarks (approval_picker.js)
 		if (frm.selected_workflow_action === ALT_APPROVE_ACTION) {
 			return alantech.approval.pick_next(frm, ALT_APPROVE_ACTION).then(() => alt_ask_approval_remarks(frm));
+		}
+		if (frm.selected_workflow_action === ALT_APPROVE_ALL_ACTION) {
+			return alt_ask_approval_remarks(frm, true);
 		}
 		// Submit / Resubmit: popup to pick the Sales Manager
 		if (frm.selected_workflow_action !== ALT_REJECT_ACTION) {
@@ -248,12 +252,14 @@ function alt_emailed(frm) {
 }
 
 // Approve popup: remarks for the salesperson (the next approver is picked before this popup).
-function alt_ask_approval_remarks(frm) {
+function alt_ask_approval_remarks(frm, all_levels) {
 	frappe.dom.unfreeze(); // the workflow froze the page; the dialog has to be usable
 	return new Promise((resolve, reject) => {
 		let done = false;
 		const dialog = new frappe.ui.Dialog({
-			title: __("Approve Quotation {0}", [frm.doc.name]),
+			title: all_levels
+				? __("Approve All Levels of Quotation {0}", [frm.doc.name])
+				: __("Approve Quotation {0}", [frm.doc.name]),
 			fields: [
 				{
 					fieldname: "remarks",
@@ -264,7 +270,7 @@ function alt_ask_approval_remarks(frm) {
 					),
 				},
 			],
-			primary_action_label: __("Approve"),
+			primary_action_label: all_levels ? __("Approve All Levels") : __("Approve"),
 			primary_action({ remarks }) {
 				done = true;
 				dialog.hide();

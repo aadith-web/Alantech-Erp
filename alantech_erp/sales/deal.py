@@ -6,7 +6,7 @@ A revised quotation updates the amount (sales/quotation.py sync_deal). Closing i
 with the Sales Order; Lost is the standard "Declare Lost" (reasons and competitors).
 
 Sales Stage: set from the quotation (sales_stage_for) and moved along with it as the quotation goes
-through approval, the client and revisions. The user can also pick a stage on the Deal (click the stage path).
+through approval, the client and revisions; Qualified, the final one, when its Sales Order is submitted. The user can also pick a stage on the Deal (click the stage path).
 """
 
 import frappe
@@ -18,6 +18,7 @@ from alantech_erp.sales import (
 	SALES_STAGES,
 	STAGE_BY_STATE,
 	STAGE_DRAFT,
+	STAGE_QUALIFIED,
 	STAGE_REVISION,
 	STAGE_SENT,
 	workflow_is_active,
@@ -26,6 +27,8 @@ from alantech_erp.sales import (
 
 def sales_stage_for(quotation):
 	"""Deal Sales Stage for the quotation's current state (None: leave the Deal as it is)."""
+	if cint(quotation.docstatus) == 1 and quotation_has_order(quotation.name):
+		return STAGE_QUALIFIED
 	state = quotation.get("workflow_state") if workflow_is_active() else None
 	if state:
 		if state == DRAFT and quotation.get("amended_from"):
@@ -36,6 +39,28 @@ def sales_stage_for(quotation):
 		return STAGE_REVISION if quotation.get("amended_from") else STAGE_DRAFT
 	if cint(quotation.docstatus) == 1:
 		return STAGE_SENT
+	return None
+
+
+def quotation_has_order(quotation):
+	return bool(
+		frappe.db.exists("Sales Order Item", {"prevdoc_docname": quotation, "docstatus": 1, "parenttype": "Sales Order"})
+	)
+
+
+def order_of_deal(deal):
+	"""A submitted Sales Order of the Deal: made from one of its quotations, or linked to the Deal itself."""
+	quotations = frappe.get_all("Quotation", filters={"opportunity": deal, "docstatus": 1}, pluck="name")
+	if quotations:
+		order = frappe.db.get_value(
+			"Sales Order Item",
+			{"prevdoc_docname": ["in", quotations], "docstatus": 1, "parenttype": "Sales Order"},
+			"parent",
+		)
+		if order:
+			return order
+	if frappe.get_meta("Sales Order").has_field("opportunity"):
+		return frappe.db.get_value("Sales Order", {"opportunity": deal, "docstatus": 1}, "name")
 	return None
 
 
@@ -54,6 +79,11 @@ def validate_opportunity(doc, method=None):
 		# the Deal's status follows its stage (CRM Settings > Deal Stages)
 		from alantech_erp.sales.forecast import stage_status
 
+		if doc.sales_stage == STAGE_QUALIFIED and (doc.is_new() or not order_of_deal(doc.name)):
+			frappe.throw(
+				_("A Deal becomes Qualified by itself when its Sales Order is submitted."),
+				title=_("Sales Order Required"),
+			)
 		doc.status = stage_status(doc.sales_stage) or doc.status
 	if doc.get("opportunity_from") == "Prospect":
 		frappe.throw(

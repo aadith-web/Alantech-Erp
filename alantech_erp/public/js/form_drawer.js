@@ -22,7 +22,7 @@
 //   page, with its normal buttons.
 //   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
 // * Close: the Close button (after Save) or Esc, back to the page behind (or the DocType's list when
-//   the form was opened directly). A click on the dimmed area does not close it (half-filled forms
+//   the form was opened directly). The closed form does not stay in the browser history. A click on the dimmed area does not close it (half-filled forms
 //   were lost by a stray click).
 (() => {
 	const OPEN = "alt-drawer-open";
@@ -41,8 +41,104 @@
 		return doc ? !!doc.__islocal : String(name).startsWith("new-");
 	};
 
+	// ---- Browser history ----
+	// Each entry remembers the page it was opened from (alt_from) and its place in this tab's desk history
+	// (alt_idx, 0 = the page the tab was opened with), so Close and the back arrow know what is before it.
+	const push = history.pushState;
+	const replace = history.replaceState;
+	let at = history.state?.alt_idx || 0;
+	history.pushState = function (state, ...rest) {
+		at += 1;
+		return push.call(this, { ...state, alt_from: frappe.container?.page?._route || "", alt_idx: at }, ...rest);
+	};
+	history.replaceState = function (state, ...rest) {
+		const { alt_from, alt_idx } = history.state || {};
+		const kept = alt_idx === undefined ? {} : { alt_from, alt_idx };
+		return replace.call(this, state || alt_idx !== undefined ? { ...kept, ...state } : state, ...rest);
+	};
+	// for the back arrow of alantech_branding (PageActions.vue): is there a desk page before this one?
+	window.alt_can_go_back = () => at > 0;
+
+	// Back never opens an empty new form again: one that was closed, or left (sidebar, a link) without
+	// typing anything. It goes on to the page before it. A form with something typed is kept.
+	const touched = new Set();
+	const closed = new Set();
+	const new_name = () => {
+		const name = decodeURIComponent(location.pathname.split("/").pop() || "");
+		return /^new-.+-[a-z]{10}$/.test(name) ? name : null;
+	};
+	const touch = (e) => {
+		const panel = drawer();
+		const name = panel && new_name();
+		if (!name || !(e.target instanceof Element)) return;
+		if (e.type !== "click" ? panel.contains(e.target) : e.isTrusted && e.target.closest(PICKS)) touched.add(name);
+	};
+	// values given with a click: list options (their list can be outside the form), checks, stars, rows
+	const PICKS = ".awesomplete li, [role=option], input[type=checkbox], .rating, .grid-add-row, .ql-editor";
+	["input", "change", "click"].forEach((type) => document.addEventListener(type, touch, true));
+
+	const to_list = () => {
+		const [view, doctype] = frappe.get_route() || [];
+		if (view === "Form" && !frappe.get_meta(doctype)?.issingle) frappe.set_route("List", doctype);
+		else frappe.set_route("");
+	};
+	let skipping = null; // the page on screen while Back passes over a new form
+	// true: this step of the browser's back / forward is handled here, Frappe does not open the page
+	const pass_over = () => {
+		const was = at;
+		const now = history.state?.alt_idx || 0;
+		if (now === was) {
+			skipping = null; // opened with set_route, or only a tab of the form changed
+			return false;
+		}
+		at = now;
+		const router = frappe.router;
+		const name = new_name();
+		const kept = touched.has(name) && !closed.has(name);
+		if (name && !kept && frappe.re_route[router.get_sub_path()] === undefined) {
+			skipping = now < was ? router.current_sub_path : null;
+			if (now === 0) to_list(); // the tab was opened with this form
+			else history.back();
+			return true;
+		}
+		// Back came to the page already on screen (it was opened before and after the new form): one more
+		// (compared without the module in front: /desk/sales-and-crm/lead/... -> lead/...)
+		if (skipping !== null && router.get_sub_path(router.path_on_screen()) === skipping) {
+			if (now > 0) history.back();
+			else {
+				skipping = null;
+				to_list();
+			}
+			return true;
+		}
+		skipping = null;
+		return false;
+	};
+	// Frappe's own popstate handler calls route(), before any listener added here
+	const route = frappe.router.route;
+	frappe.router.route = async function (...args) {
+		if (frappe.app && pass_over()) return;
+		return route.apply(this, args);
+	};
+
+	// After a refresh the browser loads the earlier entries as new pages: a new form is gone by then, and
+	// Frappe would open an empty one in its place
+	if (performance.getEntriesByType("navigation")[0]?.type === "back_forward" && new_name()) {
+		if (at > 0) history.back();
+		else location.replace(location.pathname.replace(/\/[^/]*$/, ""));
+	}
+
+	// Close steps back in the browser history. Going to the page with set_route added it once more after
+	// the new form, so the back arrow on it opened the closed form again.
 	const close = () => {
 		if (!drawer()) return;
+		const name = new_name();
+		if (name) closed.add(name);
+		const from = history.state?.alt_from;
+		const from_new = /(^|\/)new-[^/]*$/.test(from || ""); // another unsaved form: not a page to go back to
+		if (from && !from_new && (!behind || behind._route === from)) return history.back();
+		// opened directly, or by back / forward: the page takes the closed form's place in the history
+		frappe.route_flags.replace_route = true;
 		if (behind?._route) frappe.set_route(behind._route);
 		else frappe.set_route("List", frappe.get_route()[1]);
 	};

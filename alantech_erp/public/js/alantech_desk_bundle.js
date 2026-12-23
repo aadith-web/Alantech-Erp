@@ -1520,6 +1520,286 @@ function alt_digits_only(control) {
 	}, 500);
 })();
 
+;/* ---- employee_profile_assets.js ---- */
+// Employee profile (HRMS employee_profile.vue, an island with an open shadow root) > Assets.
+// HRMS shows the assets held and the requests under way. Below them this adds:
+//   Request History   handed over (with a Return Request button), cancelled, withdrawn, rejected
+//   Returned History  the assets given back, from when to when
+// and a Return Request button on the assets held when HR looks at an employee's profile (the employee has
+// HRMS's own Return button). HRMS is not changed: the parts are added to the rendered section, which Vue
+// drops and draws again when another section is opened. Server: setup/employee_asset_history.py.
+(() => {
+	if (window.__alt_profile_assets) return;
+	window.__alt_profile_assets = true;
+
+	const API = "alantech_erp.setup.employee_asset_history";
+	const REQUEST = "Asset Request";
+	const CSS = `
+		.alt-pa { display: flex; flex-direction: column; gap: 48px; }
+		.alt-pa__list { border: 1px solid var(--outline-gray-1, #e5e7eb); border-radius: 12px; padding: 4px; }
+		.alt-pa__row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 10px 12px; }
+		.alt-pa__row + .alt-pa__row { border-top: 1px solid var(--outline-gray-1, #e5e7eb); }
+		.alt-pa__main { flex: 1 1 220px; min-width: 0; }
+		.alt-pa__line { margin-top: 2px; overflow-wrap: anywhere; }
+		.alt-pa__link { color: var(--atb-text, #2478a8); cursor: pointer; }
+		.alt-pa__link:hover { text-decoration: underline; }
+		.alt-pa__badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+		.alt-pa__badge--green { background: #e4f5e9; color: #16794c; }
+		.alt-pa__badge--red { background: #ffe7e7; color: #b52a2a; }
+		.alt-pa__badge--gray { background: #edf0f5; color: #525c6b; }
+		.alt-pa__badge--amber { background: #fff3dc; color: #945b09; }
+		.alt-pa__btn { flex: none; height: 28px; padding: 0 10px; border: 1px solid var(--atb-sec-line, #d5dbe3); border-radius: 8px;
+			background: var(--atb-sec-bg, transparent); color: var(--atb-sec-ink, inherit); font-size: 13px; font-weight: 500; white-space: nowrap; }
+		.alt-pa__btn:hover { border-color: var(--atb-sec-line-hover, #258db6); color: var(--atb-sec-ink-hover, #258db6); }
+		.alt-pa__btn:focus-visible { outline: 2px solid var(--atb-focus, #258db6); outline-offset: 2px; }`;
+
+	let asked = { key: null, at: 0 }; // the last call, so a failing one is not repeated every half second
+
+	function el(tag, cls, value) {
+		const node = document.createElement(tag);
+		if (cls) node.className = cls;
+		if (value !== undefined) node.textContent = value ?? "";
+		return node;
+	}
+
+	const day = (value) => (value ? frappe.datetime.str_to_user(String(value).split(" ")[0]) : "");
+
+	// The Assets section: a .space-y-12 whose first heading is "Assets" (renamed once found)
+	function find_section() {
+		for (const host of document.querySelectorAll(".frappe-island")) {
+			const root = host.shadowRoot;
+			if (!root) continue;
+			for (const box of root.querySelectorAll(".space-y-12")) {
+				const title = box.querySelector(":scope > section > .mb-2 > h2");
+				if (title && (title.hasAttribute("data-alt-pa") || title.textContent.trim() === __("Assets"))) {
+					return { root, box, title };
+				}
+			}
+		}
+		return null;
+	}
+
+	// The employee shown: the form's record, /employee-profile/<name>, or the signed-in user's own
+	function employee_shown() {
+		const route = frappe.get_route ? frappe.get_route() : [];
+		if (route[0] === "Form" && route[1] === "Employee" && route[2]) return route[2];
+		if (route[0] === "employee-profile") return route[1] || own_employee();
+		const path = window.location.pathname;
+		const at = path.match(/\/employee\/([^/]+)/);
+		return at ? decodeURIComponent(at[1]) : null;
+	}
+
+	let own = null;
+	function own_employee() {
+		if (own === null) {
+			own = "";
+			frappe.db
+				.get_value("Employee", { user_id: frappe.session.user, status: "Active" }, "name")
+				.then((r) => (own = r.message?.name || ""));
+		}
+		return own || null;
+	}
+
+	// HRMS's row of an asset, by the asset's ID beside the tag icon
+	function row_of(box, asset) {
+		const tag = [...box.querySelectorAll(":scope > section .lucide-tag")].find(
+			(icon) => icon.parentElement.textContent.trim() === asset,
+		);
+		return tag ? tag.closest(".col-span-full") : null;
+	}
+
+	function return_button(box, data, asset, asset_name) {
+		const button = el("button", "alt-pa__btn", __("Return Request"));
+		button.type = "button";
+		button.setAttribute("aria-label", __("Return Request for {0}", [asset_name || asset]));
+		button.addEventListener("click", () => {
+			if (data.is_self) {
+				// HRMS's own Return button opens its form and keeps its lists in step
+				const own_button = [...(row_of(box, asset)?.querySelectorAll("button") || [])].find(
+					(b) => b.textContent.trim() === __("Return"),
+				);
+				if (own_button) own_button.click();
+				return;
+			}
+			ask_return(data.employee, asset, asset_name);
+		});
+		return button;
+	}
+
+	function ask_return(employee, asset, asset_name) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Return {0}", [asset_name || asset]),
+			fields: [{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason") }],
+			primary_action_label: __("Create Return Request"),
+			primary_action({ reason }) {
+				dialog.disable_primary_action();
+				frappe
+					.xcall(`${API}.create_return_request`, { employee, asset, reason })
+					.then((name) => {
+						dialog.hide();
+						// opens on the inspection: HR records the condition there and approves
+						frappe.set_route("Form", REQUEST, name);
+					})
+					.catch(() => dialog.enable_primary_action());
+			},
+		});
+		dialog.show();
+	}
+
+	function link(doctype, name) {
+		if (!frappe.model.can_read(doctype)) return name; // an employee cannot open the handover
+		const node = el("span", "alt-pa__link", name);
+		node.setAttribute("role", "link");
+		node.tabIndex = 0;
+		const open = () => frappe.set_route("Form", doctype, name);
+		node.addEventListener("click", open);
+		node.addEventListener("keydown", (e) => e.key === "Enter" && open());
+		return node;
+	}
+
+	function row(title, lines, badge, theme, actions = []) {
+		const item = el("div", "alt-pa__row");
+		const main = el("div", "alt-pa__main");
+		main.append(el("div", "text-base text-ink-gray-8", title));
+		for (const parts of lines.filter(Boolean)) {
+			const line = el("div", "alt-pa__line text-sm text-ink-gray-5");
+			[].concat(parts).filter(Boolean).forEach((part, i) => line.append(...(i ? [" · "] : []), part));
+			main.append(line);
+		}
+		item.append(main, el("span", `alt-pa__badge alt-pa__badge--${theme}`, badge), ...actions);
+		return item;
+	}
+
+	function section(title, rows, empty) {
+		const part = el("section");
+		const head = el("div", "mb-2 flex min-h-8 items-center gap-2");
+		head.append(el("h2", "text-base-semibold text-ink-gray-9", title));
+		part.append(head);
+		if (!rows.length) {
+			part.append(el("p", "text-base text-ink-gray-6", empty));
+			return part;
+		}
+		head.append(el("span", "alt-pa__badge alt-pa__badge--gray", String(rows.length)));
+		const list = el("div", "alt-pa__list");
+		list.append(...rows);
+		part.append(list);
+		return part;
+	}
+
+	function request_rows(box, data) {
+		const held = new Map(data.held.map((a) => [a.asset, a]));
+		const rows = [];
+		for (const r of data.requests) {
+			const what = r.request_type === "Issue" ? r.asset_category : __("Return of {0}", [r.asset_name || r.asset]);
+			const asked_on = [__("Asked on {0}", [day(r.creation)]), link(REQUEST, r.name)];
+			if (r.state === "Handed Over") {
+				for (const a of r.assets.length ? r.assets : [null]) {
+					const now = a && held.get(a.asset);
+					const given = a && [`${a.asset_name || a.asset} (${a.asset})`, __("handed over on {0}", [day(a.transaction_date)])];
+					const actions = now && !now.open_return && data.can_return ? [return_button(box, data, a.asset, a.asset_name)] : [];
+					const [badge, theme] = now?.open_return
+						? [__("Return requested"), "amber"]
+						: a && !now
+						? [__("Approved, returned"), "gray"]
+						: [__("Approved, handed over"), "green"];
+					rows.push(row(what, [given, asked_on], badge, theme, actions));
+				}
+				continue;
+			}
+			const done = {
+				Cancelled: [__("Cancelled"), "red", __("Cancelled by {0} on {1}", [r.by, day(r.modified)])],
+				Withdrawn: [__("Withdrawn"), "gray", __("Withdrawn by {0} on {1}", [r.by, day(r.modified)])],
+				Rejected: [__("Rejected"), "red", __("Rejected by {0} on {1}", [r.by, day(r.modified)])],
+			}[r.state];
+			rows.push(row(what, [done[2], r.state === "Rejected" && r.rejection_reason, asked_on], done[0], done[1]));
+		}
+		return rows;
+	}
+
+	function returned_rows(data) {
+		return data.returned.map((r) =>
+			row(
+				r.qty > 1 ? __("{0} (Qty {1})", [r.asset_name, r.qty]) : r.asset_name,
+				[
+					[r.asset, r.issued_on ? `${day(r.issued_on)} – ${day(r.returned_on)}` : __("Returned on {0}", [day(r.returned_on)])],
+					[r.to_employee_name && __("Given to {0}", [r.to_employee_name]), link(r.document_type, r.document), r.request && link(REQUEST, r.request)],
+				],
+				r.condition === "Damaged" ? __("Returned damaged") : r.to_employee ? __("Transferred") : __("Returned"),
+				r.condition === "Damaged" ? "red" : "gray",
+			),
+		);
+	}
+
+	// HR on an employee's profile: Return Request on each asset held without an open or approved return
+	function hr_buttons(box, data) {
+		if (!data.can_return || data.is_self) return;
+		for (const { asset, open_return } of data.held) {
+			const line = row_of(box, asset);
+			if (!line || open_return || line.querySelector("button")) continue;
+			const name = line.querySelector(".truncate")?.textContent.trim();
+			(line.querySelector(":scope > .gap-1") || line).append(return_button(box, data, asset, name));
+		}
+	}
+
+	function draw(found, data) {
+		const { root, box } = found;
+		if (!root.querySelector("style[data-alt-pa]")) {
+			const style = el("style", null, CSS);
+			style.setAttribute("data-alt-pa", "");
+			root.append(style);
+		}
+		const panel = el("div", "alt-pa");
+		panel.append(
+			section(__("Request History"), request_rows(box, data), __("No past requests")),
+			section(__("Returned History"), returned_rows(data), __("No assets returned yet")),
+		);
+		box.querySelector(":scope > .alt-pa")?.remove();
+		box.append(panel);
+		hr_buttons(box, data);
+	}
+
+	function ensure() {
+		const found = find_section();
+		if (!found) return;
+		const employee = employee_shown();
+		if (!employee) return;
+		const { box, title } = found;
+		if (!title.hasAttribute("data-alt-pa")) {
+			title.setAttribute("data-alt-pa", "");
+			title.textContent = __("Assigned Assets");
+		}
+		for (const h2 of box.querySelectorAll(":scope > section > .mb-2 > h2:not([data-alt-pa])")) {
+			if (h2.textContent.trim() !== __("Requested")) continue;
+			h2.textContent = __("Requested Assets");
+		}
+		// HRMS's rows change after a request, a withdrawal or a review: the history is read again then
+		const shown = [...box.querySelectorAll(":scope > section")]
+			.map((s) => [...s.querySelectorAll(".col-span-full")].map((r) => r.querySelector(".min-w-0")?.textContent).join("|"))
+			.join("||");
+		const key = `${employee}::${shown}`;
+		if (box.__alt_pa_key === key && box.querySelector(":scope > .alt-pa")) return;
+		if (asked.key === key && Date.now() - asked.at < 10000 && asked.box === box) return;
+		asked = { key, at: Date.now(), box };
+		frappe
+			.xcall(`${API}.get_asset_history`, { employee }, "GET", { silent: true })
+			.then((data) => {
+				if (!box.isConnected || asked.key !== key) return;
+				box.__alt_pa_key = key;
+				draw(found, { ...data, employee });
+			})
+			.catch(() => {});
+	}
+
+	// The island mounts asynchronously and draws its sections again, so keep checking
+	setInterval(() => {
+		try {
+			ensure();
+		} catch (e) {
+			console.warn("Employee profile assets:", e);
+		}
+	}, 500);
+})();
+
 ;/* ---- asset_assign_override.js ---- */
 // "Assign asset" on the Employee profile (HRMS AssetsSection.vue) builds an unsaved Asset Movement
 // with purpose Issue and routes to it. Alantech issues assets through Employee Asset Handover
@@ -2447,7 +2727,7 @@ $(document).on("app_ready", () => {
 //   page, with its normal buttons.
 //   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
 // * Close: the Close button (after Save) or Esc, back to the page behind (or the DocType's list when
-//   the form was opened directly). A click on the dimmed area does not close it (half-filled forms
+//   the form was opened directly). The closed form does not stay in the browser history. A click on the dimmed area does not close it (half-filled forms
 //   were lost by a stray click).
 (() => {
 	const OPEN = "alt-drawer-open";
@@ -2466,8 +2746,104 @@ $(document).on("app_ready", () => {
 		return doc ? !!doc.__islocal : String(name).startsWith("new-");
 	};
 
+	// ---- Browser history ----
+	// Each entry remembers the page it was opened from (alt_from) and its place in this tab's desk history
+	// (alt_idx, 0 = the page the tab was opened with), so Close and the back arrow know what is before it.
+	const push = history.pushState;
+	const replace = history.replaceState;
+	let at = history.state?.alt_idx || 0;
+	history.pushState = function (state, ...rest) {
+		at += 1;
+		return push.call(this, { ...state, alt_from: frappe.container?.page?._route || "", alt_idx: at }, ...rest);
+	};
+	history.replaceState = function (state, ...rest) {
+		const { alt_from, alt_idx } = history.state || {};
+		const kept = alt_idx === undefined ? {} : { alt_from, alt_idx };
+		return replace.call(this, state || alt_idx !== undefined ? { ...kept, ...state } : state, ...rest);
+	};
+	// for the back arrow of alantech_branding (PageActions.vue): is there a desk page before this one?
+	window.alt_can_go_back = () => at > 0;
+
+	// Back never opens an empty new form again: one that was closed, or left (sidebar, a link) without
+	// typing anything. It goes on to the page before it. A form with something typed is kept.
+	const touched = new Set();
+	const closed = new Set();
+	const new_name = () => {
+		const name = decodeURIComponent(location.pathname.split("/").pop() || "");
+		return /^new-.+-[a-z]{10}$/.test(name) ? name : null;
+	};
+	const touch = (e) => {
+		const panel = drawer();
+		const name = panel && new_name();
+		if (!name || !(e.target instanceof Element)) return;
+		if (e.type !== "click" ? panel.contains(e.target) : e.isTrusted && e.target.closest(PICKS)) touched.add(name);
+	};
+	// values given with a click: list options (their list can be outside the form), checks, stars, rows
+	const PICKS = ".awesomplete li, [role=option], input[type=checkbox], .rating, .grid-add-row, .ql-editor";
+	["input", "change", "click"].forEach((type) => document.addEventListener(type, touch, true));
+
+	const to_list = () => {
+		const [view, doctype] = frappe.get_route() || [];
+		if (view === "Form" && !frappe.get_meta(doctype)?.issingle) frappe.set_route("List", doctype);
+		else frappe.set_route("");
+	};
+	let skipping = null; // the page on screen while Back passes over a new form
+	// true: this step of the browser's back / forward is handled here, Frappe does not open the page
+	const pass_over = () => {
+		const was = at;
+		const now = history.state?.alt_idx || 0;
+		if (now === was) {
+			skipping = null; // opened with set_route, or only a tab of the form changed
+			return false;
+		}
+		at = now;
+		const router = frappe.router;
+		const name = new_name();
+		const kept = touched.has(name) && !closed.has(name);
+		if (name && !kept && frappe.re_route[router.get_sub_path()] === undefined) {
+			skipping = now < was ? router.current_sub_path : null;
+			if (now === 0) to_list(); // the tab was opened with this form
+			else history.back();
+			return true;
+		}
+		// Back came to the page already on screen (it was opened before and after the new form): one more
+		// (compared without the module in front: /desk/sales-and-crm/lead/... -> lead/...)
+		if (skipping !== null && router.get_sub_path(router.path_on_screen()) === skipping) {
+			if (now > 0) history.back();
+			else {
+				skipping = null;
+				to_list();
+			}
+			return true;
+		}
+		skipping = null;
+		return false;
+	};
+	// Frappe's own popstate handler calls route(), before any listener added here
+	const route = frappe.router.route;
+	frappe.router.route = async function (...args) {
+		if (frappe.app && pass_over()) return;
+		return route.apply(this, args);
+	};
+
+	// After a refresh the browser loads the earlier entries as new pages: a new form is gone by then, and
+	// Frappe would open an empty one in its place
+	if (performance.getEntriesByType("navigation")[0]?.type === "back_forward" && new_name()) {
+		if (at > 0) history.back();
+		else location.replace(location.pathname.replace(/\/[^/]*$/, ""));
+	}
+
+	// Close steps back in the browser history. Going to the page with set_route added it once more after
+	// the new form, so the back arrow on it opened the closed form again.
 	const close = () => {
 		if (!drawer()) return;
+		const name = new_name();
+		if (name) closed.add(name);
+		const from = history.state?.alt_from;
+		const from_new = /(^|\/)new-[^/]*$/.test(from || ""); // another unsaved form: not a page to go back to
+		if (from && !from_new && (!behind || behind._route === from)) return history.back();
+		// opened directly, or by back / forward: the page takes the closed form's place in the history
+		frappe.route_flags.replace_route = true;
 		if (behind?._route) frappe.set_route(behind._route);
 		else frappe.set_route("List", frappe.get_route()[1]);
 	};
@@ -2820,6 +3196,85 @@ alantech.approval.pick_next = function (frm, action) {
 		});
 	});
 };
+
+;/* ---- change_log.js ---- */
+// Recent Changes in the form's side panel: who changed which value, from what to what, and when, under
+// "Last Edited By" / "Created By". "View all" opens the full list. Every form whose DocType tracks changes.
+// Server: setup/change_log.py get_changes (only fields the user may see).
+(() => {
+	const API = "alantech_erp.setup.change_log.get_changes";
+	const IN_PANEL = 4;
+	const LINES_IN_PANEL = 3;
+	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+
+	const value = (v) => (v ? `<b>${esc(v)}</b>` : `<i>${__("empty")}</i>`);
+	const line = (l) =>
+		l.text
+			? `<div class="alt-chg__line">${l.label ? `<span>${esc(l.label)}</span> ` : ""}${esc(l.text)}</div>`
+			: `<div class="alt-chg__line"><span>${esc(l.label)}</span> ${value(l.old)} <em>→</em> ${value(l.new)}</div>`;
+
+	function entry(change, max) {
+		const lines = max ? change.lines.slice(0, max) : change.lines;
+		const more = change.lines.length - lines.length;
+		return `<div class="alt-chg__item">
+			<div class="alt-chg__by">${esc(change.by)}</div>
+			<div class="alt-chg__when" title="${esc(frappe.datetime.str_to_user(change.when))}">${
+				max ? esc(comment_when_text(change.when)) : esc(frappe.datetime.str_to_user(change.when))
+			}${change.via ? ` · ${esc(change.via)}` : ""}</div>
+			${lines.map(line).join("")}
+			${more > 0 ? `<div class="alt-chg__line">${__("and {0} more", [more])}</div>` : ""}
+		</div>`;
+	}
+
+	const comment_when_text = (when) => frappe.datetime.prettyDate(when);
+
+	function view_all(frm) {
+		const { doctype, docname } = frm;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Changes of {0}", [frm.get_title ? frm.get_title() : docname]),
+			fields: [{ fieldtype: "HTML", fieldname: "list" }],
+		});
+		const $box = $('<div class="alt-chg alt-chg--all"></div>').appendTo(dialog.fields_dict.list.$wrapper);
+		const $more = $(`<button type="button" class="btn btn-default btn-sm">${__("Load More")}</button>`);
+		const load = (start) => {
+			$more.prop("disabled", true);
+			frappe.xcall(API, { doctype, name: docname, start, limit: 30 }).then((r) => {
+				$box.append(r.changes.map((c) => entry(c)).join(""));
+				if (!$box.children().length) $box.html(`<div class="text-muted">${__("No changes yet")}</div>`);
+				$more.detach().prop("disabled", false);
+				if (r.next) $more.off("click").on("click", () => load(r.next)).insertAfter($box);
+			});
+		};
+		load(0);
+		dialog.show();
+	}
+
+	function show(frm) {
+		const $side = frm.page?.sidebar;
+		if (!$side?.length) return;
+		$side.find(".alt-chg-section").remove();
+		// nothing recorded: no request, no section
+		if (frm.is_new() || !(frm.get_docinfo()?.versions || []).length) return;
+		const { doctype, docname } = frm;
+		frappe
+			.xcall(API, { doctype, name: docname, start: 0, limit: IN_PANEL })
+			.then((r) => {
+				if (frm.docname !== docname || !r.changes.length) return; // another record meanwhile
+				$side.find(".alt-chg-section").remove();
+				const $section = $(`<li class="alt-chg-section alt-chg">
+					<div class="alt-chg__head"><span>${__("Recent Changes")}</span>
+						<button type="button" class="alt-chg__all">${__("View all")}</button></div>
+					${r.changes.map((c) => entry(c, LINES_IN_PANEL)).join("")}</li>`);
+				$section.find(".alt-chg__all").on("click", () => view_all(frm));
+				const $after = $side.find(".created-by, .modified-by").last();
+				if ($after.length) $section.insertAfter($after);
+				else $section.appendTo($side.find(".form-sidebar").first().length ? $side.find(".form-sidebar").first() : $side);
+			})
+			.catch(() => {});
+	}
+
+	$(document).on("form-refresh", (e, frm) => frm && frm.doc && show(frm));
+})();
 
 ;/* ---- drawer_table_cards.js ---- */
 // Child tables in the new-record drawer (form_drawer.js) as stacked cards, no sideways scrolling.
@@ -4521,10 +4976,14 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 //   - an appraisal in "Self Appraisal": "Submit Self Appraisal" in the row menu (and on the form)
 //     opens a dialog with the self ratings (KPIs, Competence Objectives 1-5, criteria stars) and
 //     reflections; Submit saves them and moves the appraisal to Manager Review in one step.
+//     Save Draft keeps them for later.
+// The Appraisal form in HR & Payroll: the employee's own appraisal has the same button and dialog. A star in
+// the form's table only opens the row's read-only details, so the ratings are not given there.
 // Server: alantech_erp.employee_self_service.api.get_self_appraisal / submit_self_appraisal.
 (function () {
 	const DOCTYPE = "Appraisal";
 	const SELF = "Self Appraisal";
+	const SUBMIT = "Submit Self Appraisal"; // workflow action
 	const NO_CREATE = [DOCTYPE];
 	const API = "alantech_erp.employee_self_service.api.";
 
@@ -4558,7 +5017,10 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 
 	frappe.ui.form.on(DOCTYPE, {
 		refresh(frm) {
-			if (!inPortal()) return restoreForm(frm);
+			if (!inPortal()) {
+				restoreForm(frm);
+				return ownFormButton(frm);
+			}
 			if (frm.is_new()) return;
 			frm.disable_form();
 			frm.disable_save();
@@ -4574,7 +5036,37 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 				}
 			}, 0);
 		},
+
+		// Actions > Submit Self Appraisal on the form: the dialog, not a submit with empty ratings
+		before_workflow_action(frm) {
+			if (frm.selected_workflow_action !== SUBMIT || !isOwn(frm)) return;
+			frappe.dom.unfreeze();
+			rateOnForm(frm);
+			return Promise.reject();
+		},
 	});
+
+	function isOwn(frm) {
+		return (
+			!frm.is_new() &&
+			frm.doc.docstatus === 0 &&
+			(frm.doc.workflow_state || SELF) === SELF &&
+			!!frappe.boot.alantech_employee &&
+			frm.doc.employee === frappe.boot.alantech_employee
+		);
+	}
+
+	function rateOnForm(frm) {
+		const open = () => openSelfAppraisal(frm.doc.name, () => frm.reload_doc());
+		return frm.is_dirty() ? frm.save().then(open) : open();
+	}
+
+	function ownFormButton(frm) {
+		if (!isOwn(frm)) return;
+		frm.add_custom_button(__(SUBMIT), () => rateOnForm(frm)).addClass("btn-primary");
+		frm.set_intro("");
+		frm.set_intro(__("Use {0} to give your ratings and reflections.", [__(SUBMIT).bold()]), "blue");
+	}
 
 	// disable_form makes every field read-only, and Frappe hides empty read-only fields: the Self
 	// Appraisal tab (ratings, reflections, still empty before the self appraisal) came up blank.
@@ -4658,21 +5150,45 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 			fields.push({ fieldtype: "Section Break", label: __("Reflections") });
 			fields.push({ fieldname: "reflections", fieldtype: "Text Editor", default: data.reflections || "" });
 
+			// { table: { row: rating } } and how many are still empty
+			const collect = (values) => {
+				const ratings = { alt_kpis: {}, alt_competences: {}, self_ratings: {} };
+				let missing = 0;
+				Object.entries(keys).forEach(([table, pairs]) =>
+					pairs.forEach(([fieldname, row]) => {
+						const value = table === "self_ratings" ? flt(values[fieldname]) : cint(values[fieldname]);
+						if (!value) missing += 1;
+						ratings[table][row] = value;
+					})
+				);
+				return { ratings, missing };
+			};
+			const send = (values, ratings, draft) =>
+				frappe
+					.xcall(API + "submit_self_appraisal", {
+						appraisal: name,
+						ratings,
+						reflections: values.reflections || "",
+						draft: draft ? 1 : 0,
+					})
+					.then((state) => {
+						dialog.hide();
+						frappe.show_alert({
+							message: draft
+								? __("Draft saved. Submit it when all ratings are given.")
+								: __("Self appraisal submitted: now in {0}", [__(state)]),
+							indicator: "green",
+						});
+						done && done();
+					});
+
 			const dialog = new frappe.ui.Dialog({
 				title: __("Submit Self Appraisal") + (data.cycle ? ` · ${data.cycle}` : ""),
 				size: "large",
 				fields,
 				primary_action_label: __("Submit Self Appraisal"),
 				primary_action(values) {
-					const ratings = { alt_kpis: {}, alt_competences: {}, self_ratings: {} };
-					let missing = 0;
-					Object.entries(keys).forEach(([table, pairs]) =>
-						pairs.forEach(([fieldname, row]) => {
-							const value = table === "self_ratings" ? flt(values[fieldname]) : cint(values[fieldname]);
-							if (!value) missing += 1;
-							ratings[table][row] = value;
-						})
-					);
+					const { ratings, missing } = collect(values);
 					if (missing) {
 						frappe.msgprint({
 							title: __("Self Ratings Missing"),
@@ -4681,17 +5197,12 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 						});
 						return;
 					}
-					frappe
-						.xcall(API + "submit_self_appraisal", {
-							appraisal: name,
-							ratings,
-							reflections: values.reflections || "",
-						})
-						.then((state) => {
-							dialog.hide();
-							frappe.show_alert({ message: __("Self appraisal submitted: now in {0}", [__(state)]), indicator: "green" });
-							done && done();
-						});
+					send(values, ratings, false);
+				},
+				secondary_action_label: __("Save Draft"),
+				secondary_action() {
+					const values = dialog.get_values(true) || {};
+					send(values, collect(values).ratings, true);
 				},
 			});
 			dialog.show();

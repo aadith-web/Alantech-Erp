@@ -19,6 +19,7 @@ try:  # v16
 except ImportError:  # v15
 	from frappe.tests.utils import FrappeTestCase as TestCase
 
+from alantech_erp.sales.deal import validate_opportunity
 from alantech_erp.sales import commission, forecast
 
 MANAGER, ENG_A, ENG_B = "TEST-SPF Manager", "TEST-SPF Eng A", "TEST-SPF Eng B"
@@ -461,6 +462,8 @@ class TestDealWon(SalesPerformanceCase):
 			filters={"voucher_no": deal.name},
 			fields=["basis", "sales_person", "base_amount"],
 		)
+		stage = lambda: frappe.db.get_value("Opportunity", deal.name, ["sales_stage", "alt_deal_stage", "status"])
+		self.assertEqual(stage(), ("Qualified", "Qualified", "Converted"))  # the final stage
 		self.assertEqual(
 			[(e.basis, e.sales_person, e.base_amount) for e in entries], [("Opportunity", ENG_A, 50000)]
 		)
@@ -472,6 +475,8 @@ class TestDealWon(SalesPerformanceCase):
 		self.assertEqual(len(frappe.get_all(commission.LEDGER, filters={"voucher_no": deal.name})), 1)
 
 		forecast.reopen_deals(so)  # order cancelled
+		self.assertNotIn("Qualified", stage())
+		self.assertEqual(stage()[2], "Open")
 		row = frappe.db.get_value(
 			"Opportunity", deal.name, [forecast.CATEGORY_FIELD, forecast.WON_DATE_FIELD], as_dict=True
 		)
@@ -479,6 +484,11 @@ class TestDealWon(SalesPerformanceCase):
 		self.assertIsNone(row[forecast.WON_DATE_FIELD])
 		total = sum(frappe.get_all(commission.LEDGER, filters={"voucher_no": deal.name}, pluck="base_amount"))
 		self.assertEqual(total, 0)
+
+	def test_qualified_needs_a_sales_order(self):
+		deal = frappe.get_doc("Opportunity", self.deal(ENG_A, 1000, forecast.COMMIT, 90).name)
+		deal.sales_stage = "Qualified"
+		self.assertRaisesRegex(frappe.ValidationError, "Sales Order is submitted", validate_opportunity, deal)
 
 	def test_closed_by_hand(self):
 		opp = frappe.new_doc("Opportunity")

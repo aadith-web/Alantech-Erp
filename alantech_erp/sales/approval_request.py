@@ -7,8 +7,9 @@ a new one for the new approver, so the log shows who acted and who covered for w
 """
 
 import frappe
-from frappe.utils import flt, now_datetime
+from frappe.utils import now_datetime
 
+from alantech_erp.setup.approval_steps import amount_of
 from alantech_erp.sales.approval_routing import active_delegation, flows, step_for
 
 DOCTYPE = "Approval Request"
@@ -49,7 +50,7 @@ def open_request(doc):
 			"doctype": DOCTYPE,
 			"document_type": doc.doctype,
 			"document_name": doc.name,
-			"amount": flt(doc.get("base_grand_total")),
+			"amount": amount_of(doc),
 			"workflow_state": doc.workflow_state,
 			"step_no": int(level) if level.isdigit() else 1,
 			"approver_role": step["role"],

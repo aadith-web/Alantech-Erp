@@ -142,3 +142,22 @@ class TestApprovalDelegation(base.TestCase):
 		self.assertIn(self.acc_2, users)
 		self.assertNotIn(self.acc_mgr, users)
 		self.assertNotIn(self.manager_2, users)
+
+	def test_one_shared_role_is_enough_and_the_rest_stays(self):
+		frappe.set_user("Administrator")
+		frappe.get_doc("User", self.manager).add_roles("Accounts Manager")  # approves at two levels
+		users = [r[0] for r in user_query("User", "test-qa", "name", 0, 50, {"manager": self.manager})]
+		self.assertIn(self.manager_2, users)
+		self.assertIn(self.acc_2, users)
+		self.assertNotIn(self.md_2, users)
+		self._delegate(self.manager, self.manager_2)
+		self._delegate(self.manager, self.acc_2)  # the other role: another person on the same dates
+		self.assertEqual(routing.active_delegate(self.manager, "Quotation", "Sales Manager"), self.manager_2)
+		self.assertEqual(routing.active_delegate(self.manager, "Quotation", "Accounts Manager"), self.acc_2)
+
+	def test_approver_is_filled_except_for_administrator(self):
+		row = {"doctype": "Approval Delegation", "delegate": self.manager_2, "from_date": nowdate()}
+		frappe.set_user(self.manager)
+		self.assertEqual(frappe.get_doc(row).insert().manager, self.manager)
+		frappe.set_user("Administrator")
+		self.assertRaises(frappe.MandatoryError, frappe.get_doc(row).insert)

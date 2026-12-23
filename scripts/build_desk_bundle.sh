@@ -17,6 +17,7 @@ FILES=(
   notification_read.js
   employee_company_policy_list.js
   employee_uniform_profile.js
+  employee_profile_assets.js
   asset_assign_override.js
   sales_activity.js
   loan_applicant_name.js
@@ -30,6 +31,7 @@ FILES=(
   form_drawer.js
   bulk_menus.js
   approval_picker.js
+  change_log.js
   drawer_table_cards.js
   grid_row_views.js
   name_field_edit.js

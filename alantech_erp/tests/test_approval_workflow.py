@@ -69,3 +69,17 @@ class TestGeneratedWorkflow(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class TestAllLevelsRole(unittest.TestCase):
+	def test_empty_role_changes_nothing(self):
+		self.assertEqual(build(PO_ROWS, "Purchase User"), build(PO_ROWS, "Purchase User", full_role=None))
+
+	def test_approves_from_every_pending_state(self):
+		_states, transitions = build(PO_ROWS, "Purchase User", full_role="General Manager")
+		mine = [t for t in transitions if t["allowed"] == "General Manager"]
+		pending = {r["workflow_state"] for r in PO_ROWS}
+		self.assertEqual({t["state"] for t in mine if t["action"] == "Approve All Levels"}, pending)
+		self.assertEqual({t["next_state"] for t in mine if t["action"] == "Approve All Levels"}, {"Approved"})
+		self.assertEqual({t["state"] for t in mine if t["action"] == "Reject"}, pending)
+		self.assertFalse(any(t["self_approval"] for t in mine))

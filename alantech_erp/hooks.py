@@ -59,7 +59,7 @@ app_include_css = [
 # Order inside the bundle matches the original list:
 #   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, customer_quick_entry,
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
-#   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
+#   employee_profile_assets (request and returned history), asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
 #   save_confirm (Save on a Draft document asks "Do you want to save the changes?"),
@@ -121,6 +121,10 @@ web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # Approval Steps fill the States and Transitions (setup/approval_workflow.py)
+    "Workflow": "public/js/workflow.js",
+    # Income Tax Slab filled as soon as the From Date is set (setup/income_tax_slab.py)
+    "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
     # Lead Inactivity: how many leads the chosen days would move (sales/lead_inactivity.py)
     "CRM Settings": "public/js/crm_settings.js",
     # Role Profile roles editor for user managers, not only System Manager (setup/user_management.py)
@@ -182,6 +186,10 @@ extend_doctype_class = {
     "Employee": "alantech_erp.setup.employee_user.AlantechEmployee",
     # Order Type list: Export / Project / International / Trading / Service Sales Order (sales/order_type.py)
     "Sales Order": "alantech_erp.sales.order_type.AlantechSalesOrder",
+    # who changed the status, also when the system did (setup/change_log.py; Lead: sales/lead.py)
+    "Opportunity": "alantech_erp.setup.change_log.StatusTrail",
+    "Quotation": "alantech_erp.setup.change_log.StatusTrail",
+    "Customer": "alantech_erp.setup.change_log.CustomerTrail",
 }
 # Employee import summary (setup/employee_user.py): Employee.on_update clears the whole cache
 persistent_cache_keys = ["alt_employee_import_notes|*"]
@@ -454,7 +462,7 @@ fixtures = [
     ]},
     # not the approval workflows: a fixture replaces the site's record on every migrate, which would
     # reset their Approval Steps (created and rebuilt by setup/approval_workflow.py)
-    {"dt": "Workflow", "filters": [["name", "not in", ["ALT Quotation Approval", "ALT Purchase Order Approval"]]]},
+    {"dt": "Workflow", "filters": [["name", "not in", ["ALT Quotation Approval", "ALT Purchase Order Approval"]], ["alt_built_from_steps", "=", 0]]},
     {"dt": "Workflow State"},
     {"dt": "Workflow Action Master"},
     {"dt": "Role", "filters": [["name", "in", ["Proposal Engineer", "Design Engineer", "Quotation Level 2 Approver"]]]},
@@ -487,6 +495,10 @@ doc_events = {
     # Approval Request: one log of every approval step (sales/approval_request.py)
     "*": {
         "on_update": "alantech_erp.sales.approval_request.on_update",
+        # documents with a workflow built from Approval Steps (setup/approval_steps.py)
+        "validate": "alantech_erp.setup.approval_steps.validate",
+        "before_submit": "alantech_erp.setup.approval_steps.only_through_workflow",
+        "before_cancel": "alantech_erp.setup.approval_steps.only_through_workflow",
     },
     # Employee list Uniform Status & Kit (setup/employee_uniform_status.py)
     "Employee Uniform Issue": {
@@ -574,7 +586,14 @@ doc_events = {
     # Dashboard "Show in Sidebar": the sidebar row follows the field (setup/sales_crm_dashboard.py)
     "Dashboard": {"on_update": "alantech_erp.setup.sales_crm_dashboard.on_update"},
     # Approval Steps on the Workflow: states and transitions built from them
-    "Workflow": {"before_validate": "alantech_erp.setup.approval_workflow.generate"},
+    "Workflow": {
+        "before_validate": "alantech_erp.setup.approval_workflow.generate",
+        # the roles picked in an approval workflow get the rights its steps need (setup/role_needs.py)
+        "on_update": [
+            "alantech_erp.setup.approval_steps.workflow_saved",
+            "alantech_erp.setup.role_needs.workflow_saved",
+        ],
+    },
     # Loan Management flow (HR-F05-x): an HR Manager is also a Loan Manager
     # + only a System Manager gives / removes admin roles (setup/user_management.py, ClickUp 14yr2e5942j)
     "User": {"validate": [
@@ -704,7 +723,11 @@ doc_events = {
     "Salary Structure Assignment": {
         # Income Tax Slab in force on the From Date, when empty (ClickUp 14yr2e589ev). before_validate:
         # HRMS's validate refuses an empty slab when the structure has a tax component.
-        "before_validate": "alantech_erp.setup.income_tax_slab.set_income_tax_slab",
+        "before_validate": [
+            "alantech_erp.setup.income_tax_slab.set_income_tax_slab",
+            # Kerala when empty (setup/employment_state.py)
+            "alantech_erp.setup.employment_state.set_employment_state",
+        ],
         "before_submit": "alantech_erp.setup.employee_payroll_fields.salary_structure_assignment_before_submit",
         # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5;
         # drafts too, ClickUp 14yr2e59bna)
@@ -1096,6 +1119,10 @@ after_migrate = [
     "alantech_erp.setup.default_list_sort.apply_default_list_sort",
     # Item code fields on Item (setup/item_classification.py)
     "alantech_erp.setup.item_classification.ensure_item_fields",
+    # Track Changes on Lead, Deal, Quotation, Task... : who changed what (setup/change_log.py)
+    "alantech_erp.setup.change_log.execute",
+    # Employment State of a salary assignment opens as Kerala (setup/employment_state.py)
+    "alantech_erp.setup.employment_state.execute",
     # Address: County is not used (setup/address.py)
     "alantech_erp.setup.address.hide_county",
     # Customer: the Portal Users tab is not used (setup/customer_portal.py)
@@ -1184,6 +1211,8 @@ after_migrate = [
     "alantech_erp.setup.sales_performance.execute",
     # Campaigns (CRM C24, C36): Campaign owner / budget / costs / results, Customer campaign
     "alantech_erp.setup.campaigns.execute",
+    # Sales Order: LPO number, date and attachment on the Details tab, after Delivery Date
+    "alantech_erp.setup.sales_order_form.execute",
     # Employee Loan Rules: Lending Settings > Require Loan Rule (LR-02)
     "alantech_erp.setup.loan_rule_settings.execute",
     # Employee Loan Rules: Loan Eligibility section on Loan Application (LR-03)
@@ -1259,6 +1288,7 @@ standard_queries = {
 
 # Employee Self Service: the signed-in user's Employee for the ESS cards and My Profile page
 extend_bootinfo = [
+    "alantech_erp.setup.approval_steps.extend_bootinfo",
     "alantech_erp.employee_self_service.boot.extend_bootinfo",
     # Employee Self Service > My Team (Department Manager Dashboard) only for Reports To managers
     "alantech_erp.employee_self_service.team_dashboard.extend_bootinfo",
