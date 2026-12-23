@@ -1,6 +1,6 @@
 # Copyright (c) 2026, JincyTricta and contributors
 # For license information, please see license.txt
-"""Band and transition generation for Approval Flow workflows (setup/approval_workflow.py).
+"""Band and transition generation from the workflow's approval steps (setup/approval_workflow.py).
 
 Pure logic, no database. Run:
     bench --site <site> run-tests --module alantech_erp.tests.test_approval_workflow

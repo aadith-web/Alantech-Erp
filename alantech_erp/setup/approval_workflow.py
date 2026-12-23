@@ -1,26 +1,70 @@
-"""Build a Frappe Workflow from an Approval Flow doctype (bands by amount, steps by band).
+"""Build a Frappe Workflow from its own Approval Steps table (bands by amount, steps by band).
 
-Bands come from the band limits of the Approval Flow Step rows (Above / Up To, 0 = no limit).
+The steps live on the Workflow itself: custom fields `alt_approval_steps` (Approval Flow Step rows)
+and `alt_submitter_role`. Saving an "ALT <DocType> Approval" workflow rebuilds its states and
+transitions from the steps (generate, Workflow before_validate in hooks.py), so a changed step or
+limit takes effect on save. sync_workflow does the same on every migrate.
+
+Bands come from the band limits of the step rows (Above / Up To, 0 = no limit).
 Band k is the k-th amount range, lowest first: (0, 10000], (10000, 150000], (150000, no limit).
 Each band runs the steps whose range covers it, in step order. The document stores its band in
 the field `alt_approval_band` (set on save while it is a draft or rejected, sales/purchase code),
-and each Approve transition checks that field, so the workflow does not need regenerating when
-a band amount changes: sync_workflow runs on every migrate.
+and each Approve transition checks that field.
 
 Limits: every band must start at the same pending state, and the Draft/Rejected states belong
-to the submitter role. The workflow form is overwritten on each migrate, so edit the Approval
-Flow doctype instead of the workflow.
+to the submitter role. Edit the Approval Steps, not the States / Transitions tables: those are
+overwritten (email template and other settings of a state that stays are kept).
+
+These workflows are not in fixtures/workflow.json (hooks.py): a fixture is deleted and imported
+again on every migrate, which would reset the steps changed on the site.
 """
 
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import cint, flt
 
 DRAFT = "Draft"
 REJECTED = "Rejected"
 APPROVED = "Approved"
 CLOSED_EDIT_ROLE = "System Manager"  # who may edit an approved (submitted) document
 BAND_FIELD = "alt_approval_band"
+STEPS_FIELD = "alt_approval_steps"
+SUBMITTER_FIELD = "alt_submitter_role"
+STEP_DOCTYPE = "Approval Flow Step"
+
+_SHOW_STEPS = (
+	"eval:(doc.alt_approval_steps && doc.alt_approval_steps.length)"
+	" || ['Quotation', 'Purchase Order'].includes(doc.document_type)"
+)
+
+WORKFLOW_FIELDS = {
+	"Workflow": [
+		{
+			"fieldname": "alt_approval_steps_section",
+			"label": "Approval Steps",
+			"fieldtype": "Section Break",
+			"insert_after": "enable_action_confirmation",
+			"depends_on": _SHOW_STEPS,
+			"description": "The States and Transitions below are built from these steps on every save, so change the steps here and not the tables below.",
+		},
+		{
+			"fieldname": SUBMITTER_FIELD,
+			"label": "Submitted By (Role)",
+			"fieldtype": "Link",
+			"options": "Role",
+			"insert_after": "alt_approval_steps_section",
+			"description": "Role that submits the document for approval and resubmits it after a rejection",
+		},
+		{
+			"fieldname": STEPS_FIELD,
+			"label": "Approval Steps",
+			"fieldtype": "Table",
+			"options": STEP_DOCTYPE,
+			"insert_after": SUBMITTER_FIELD,
+			"description": "Amounts are in company currency (base grand total). Up To 0 means no upper limit.",
+		},
+	],
+}
 
 
 def workflow_name(doctype):
@@ -55,7 +99,7 @@ def band_steps(rows):
 		steps = [r for r in ordered if _covers(r, low, high)]
 		if not steps:
 			frappe.throw(
-				_("No approval step covers amounts above {0}. Check the Approval Flow bands.").format(low),
+				_("No approval step covers amounts above {0}. Check the approval steps.").format(low),
 				title=_("Approval Bands"),
 			)
 		out.append((number, steps))
@@ -140,13 +184,23 @@ def build(rows, submitter_role, approved=None):
 	return states, transitions
 
 
-# --------------------------------------------------------------------------- from the Approval Flow doctype
+# --------------------------------------------------------------------------- steps on the Workflow
+def ensure_workflow_fields():
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields(WORKFLOW_FIELDS, update=True)
+
+
 def flow_rows(doctype):
+	"""Approval steps of the active workflow of `doctype`, in step order."""
+	workflow = frappe.db.get_value("Workflow", {"document_type": doctype, "is_active": 1})
+	if not workflow:
+		return []
 	return frappe.get_all(
-		"Approval Flow Step",
-		filters={"parent": doctype, "parenttype": "Approval Flow"},
+		STEP_DOCTYPE,
+		filters={"parent": workflow, "parenttype": "Workflow"},
 		fields=["step_no", "band_from", "band_to", "workflow_state", "approver_role", "picked_field", "acting_field"],
-		order_by="step_no asc",
+		order_by="step_no asc, idx asc",
 	)
 
 
@@ -157,7 +211,7 @@ def first_state(doctype):
 
 def set_band(doc):
 	"""Store the document's band (alt_approval_band) and its top level (alt_approval_level) from the
-	Approval Flow bands, so the workflow's Approve conditions and the approver popups follow them."""
+	approval steps, so the workflow's Approve conditions and the approver popups follow them."""
 	rows = flow_rows(doc.doctype)
 	if not rows or not doc.meta.has_field(BAND_FIELD):
 		return
@@ -168,18 +222,85 @@ def set_band(doc):
 		doc.alt_approval_level = f"Level {top}"
 
 
-def sync_workflow(doctype, approved=None, extra_states=(), extra_transitions=()):
-	"""Create or update the workflow of `doctype` from its enabled Approval Flow. Safe to re-run.
+def validate_steps(rows):
+	seen = set()
+	for row in rows:
+		if flt(row.band_to) and flt(row.band_to) <= flt(row.band_from):
+			frappe.throw(
+				_("Row {0}: Up To must be above Above, or 0 for no limit.").format(row.idx),
+				title=_("Invalid Band"),
+			)
+		key = (cint(row.step_no), flt(row.band_from), flt(row.band_to))
+		if key in seen:
+			frappe.throw(_("Row {0} repeats a step of the same band.").format(row.idx), title=_("Duplicate Step"))
+		seen.add(key)
 
-	approved: (doc_status, allow_edit) for the Approved state; extra_states / extra_transitions
-	add states after approval (e.g. a client decision), transitions as dicts like build() returns."""
-	flow = frappe.db.get_value("Approval Flow", doctype, ["enabled", "submitter_role"], as_dict=True)
-	if not flow or not flow.enabled:
+
+def generate(workflow, method=None):
+	"""Workflow before_validate: rebuild the states and transitions from the approval steps.
+
+	Only the generated workflows (workflow_name) are rebuilt. Steps on any other workflow are used
+	for the approver routing alone, and its states and transitions stay as they are."""
+	rows = workflow.get(STEPS_FIELD) or []
+	generated = workflow.workflow_name == workflow_name(workflow.document_type)
+	if not rows:
+		if generated and cint(workflow.is_active) and not frappe.flags.in_import:
+			frappe.throw(_("Add at least one approval step."), title=_("Approval Steps"))
 		return
-	states, transitions = build(flow_rows(doctype), flow.submitter_role, approved)
-	states = states + list(extra_states)
-	transitions = transitions + list(extra_transitions)
+	validate_steps(rows)
+	if not generated:
+		return
+	if not workflow.get(SUBMITTER_FIELD):
+		frappe.throw(_("Pick the role in Submitted By (Role)."), title=_("Approval Steps"))
 
+	extras = _after_approval(workflow.document_type)
+	plain = [row.as_dict() for row in rows]
+	states, transitions = build(plain, workflow.get(SUBMITTER_FIELD), extras.get("approved"))
+	states += extras.get("states", [])
+	transitions += extras.get("transitions", [])
+	_create_masters(states, transitions)
+
+	# rows that stay are reused, so their email template, message and builder position are kept
+	old_states = {row.state: row for row in workflow.get("states") or []}
+	template = next((r.next_action_email_template for r in old_states.values() if r.next_action_email_template), None)
+	old_transitions = {(r.state, r.action, r.next_state): r for r in workflow.get("transitions") or []}
+
+	workflow.set("states", [])
+	for state, doc_status, allow_edit in states:
+		values = {"state": state, "doc_status": doc_status, "allow_edit": allow_edit or None}
+		_put(workflow, "states", old_states.get(state), values, {"next_action_email_template": template})
+	workflow.set("transitions", [])
+	for t in transitions:
+		values = {
+			"state": t["state"],
+			"action": t["action"],
+			"next_state": t["next_state"],
+			"allowed": t["allowed"],
+			"allow_self_approval": t["self_approval"],
+			"condition": t["condition"] or "",
+		}
+		_put(workflow, "transitions", old_transitions.get((t["state"], t["action"], t["next_state"])), values)
+
+
+def _put(workflow, table, old, values, new_values=None):
+	if not old:
+		workflow.append(table, {**values, **(new_values or {})})
+		return
+	old.update(values)
+	old.idx = len(workflow.get(table)) + 1
+	workflow.append(table, old)
+
+
+def _after_approval(doctype):
+	"""States and transitions after the approval steps, and the Approved state, per document."""
+	if doctype == "Quotation":
+		from alantech_erp.setup.sales_flow import client_decision
+
+		return client_decision()
+	return {}
+
+
+def _create_masters(states, transitions):
 	for state, doc_status, _role in states:
 		if not frappe.db.exists("Workflow State", state):
 			style = {REJECTED: "Danger", APPROVED: "Success"}.get(state, "Warning" if doc_status == "0" and state != DRAFT else "")
@@ -192,40 +313,39 @@ def sync_workflow(doctype, approved=None, extra_states=(), extra_transitions=())
 				ignore_permissions=True
 			)
 
+
+def new_workflow(doctype):
+	workflow = frappe.new_doc("Workflow")
+	workflow.update(
+		{
+			"workflow_name": workflow_name(doctype),
+			"document_type": doctype,
+			"workflow_state_field": "workflow_state",
+			"send_email_alert": 1,
+			"is_active": 1,
+		}
+	)
+	return workflow
+
+
+def sync_workflow(doctype):
+	"""Create the workflow of `doctype` with its default steps, or rebuild it from the steps it has.
+	Safe to re-run: steps changed on the site are kept, and a workflow switched off stays off."""
+	from alantech_erp.sales.approval_routing import default_steps
+
+	ensure_workflow_fields()
 	name = workflow_name(doctype)
 	if frappe.db.exists("Workflow", {"document_type": doctype, "is_active": 1, "name": ["!=", name]}):
 		print(f"Skipped {name}: another active workflow exists for {doctype}.")
 		return
 	if frappe.db.exists("Workflow", name):
 		workflow = frappe.get_doc("Workflow", name)
+		if not workflow.is_active:
+			return
 	else:
-		workflow = frappe.new_doc("Workflow")
-		workflow.update(
-			{
-				"workflow_name": name,
-				"document_type": doctype,
-				"workflow_state_field": "workflow_state",
-				"send_email_alert": 1,
-			}
-		)
-	workflow.is_active = 1
-	workflow.set("states", [])
-	workflow.set("transitions", [])
-	for state, doc_status, allow_edit in states:
-		workflow.append("states", {"state": state, "doc_status": doc_status, "allow_edit": allow_edit or None})
-	for t in transitions:
-		workflow.append(
-			"transitions",
-			{
-				"state": t["state"],
-				"action": t["action"],
-				"next_state": t["next_state"],
-				"allowed": t["allowed"],
-				"allow_self_approval": t["self_approval"],
-				"condition": t["condition"] or "",
-			},
-		)
-	if workflow.is_new():
-		workflow.insert(ignore_permissions=True)
-	else:
-		workflow.save(ignore_permissions=True)
+		workflow = new_workflow(doctype)
+	if not workflow.get(STEPS_FIELD):
+		submitter, rows = default_steps(doctype)
+		workflow.set(SUBMITTER_FIELD, submitter)
+		workflow.set(STEPS_FIELD, rows)
+	workflow.save(ignore_permissions=True)  # generate() builds the states and transitions

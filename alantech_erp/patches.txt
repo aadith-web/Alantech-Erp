@@ -58,3 +58,5 @@ alantech_erp.patches.v16.crm_access_team
 alantech_erp.patches.v16.hr_asset_read
 alantech_erp.patches.v16.lead_address_pairs
 alantech_erp.patches.v16.remove_lead_qualification_notes
+alantech_erp.patches.v16.approval_steps_on_workflow
+alantech_erp.patches.v16.picked_approver_fields

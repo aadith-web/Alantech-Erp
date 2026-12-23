@@ -3,8 +3,8 @@
 // Tax Type (alantech_erp/sales/customer.py): Local -> GSTIN mandatory (optional for an Individual,
 // and for a customer whose GST Category is Unregistered)
 // and an address with that GSTIN; Overseas -> GST Category Overseas, no GSTIN, Default Currency.
-// CRM-F04: Mobile No and Email ID mandatory and unique (sales/customer_unique.py); Company /
-// Partnership: Territory and Industry mandatory; Customer Type / Tax Type / GSTIN locked after
+// CRM-F04: Mobile No and Email ID mandatory and unique (sales/customer_unique.py); Company:
+// Territory and Industry mandatory; Customer Type / Tax Type / GSTIN locked after
 // the first submitted transaction (except for a Sales Manager).
 
 const ALT_LOCAL = "Local";
@@ -88,7 +88,7 @@ frappe.ui.form.on("Customer", {
 		alt_apply_tax_type(frm);
 	},
 
-	// Mobile No / Email ID already held by another customer: Yes moves it to this customer, No cancels the save
+	// Mobile No / Email ID already held by another customer: not saved, with a link to that customer (new tab)
 	async before_save(frm) {
 		if (!frm.doc.mobile_no && !frm.doc.email_id) return;
 		const { message: conflicts } = await frappe.call({
@@ -100,22 +100,19 @@ frappe.ui.form.on("Customer", {
 		const lines = conflicts
 			.map((c) => {
 				const label = c.field === "mobile_no" ? __("Mobile No") : __("Email ID");
-				return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with customer")} <b>${frappe.utils.escape_html(c.customer_name || c.customer)}</b></li>`;
+				const title = frappe.utils.escape_html(c.customer_name || c.customer);
+				// no link to a customer of another team (the server leaves its ID out)
+				const customer = c.customer
+					? `<a href="${frappe.utils.get_form_link("Customer", c.customer)}" target="_blank" rel="noopener"><b>${title}</b></a>`
+					: `<b>${title}</b>`;
+				return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with customer")} ${customer}</li>`;
 			})
 			.join("");
-		const message = `<ul>${lines}</ul>${__("Move it to this customer? Yes removes it from the customer above and gives that customer another value from its contact (if it has none, saving stops); No cancels saving.")}`;
-
-		const yes = await new Promise((resolve) =>
-			frappe.confirm(message, () => resolve(true), () => resolve(false))
-		);
-		if (!yes) {
-			frappe.validated = false;
-			return;
-		}
-		await frappe.call({
-			method: "alantech_erp.sales.customer_unique.release_contact_values",
-			args: { customer: frm.is_new() ? "" : frm.doc.name, mobile_no: frm.doc.mobile_no, email_id: frm.doc.email_id },
-			freeze: true,
+		frappe.validated = false;
+		frappe.msgprint({
+			title: __("Customer Already Exists"),
+			indicator: "orange",
+			message: `<ul>${lines}</ul>${__("Open the existing customer, or change the value here to save.")}`,
 		});
 	},
 

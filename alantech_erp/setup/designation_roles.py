@@ -21,6 +21,8 @@ Source: designation_permissions.json, generated from alantech_designation_permis
       write with write).
     - System Manager / Administrator / All / Guest / portal roles: unchanged.
     - approval rows the workflows need (Leave Approver on Leave Application ...): unchanged.
+    - rights the matrix does not have but the work it gives needs (setup/role_needs.py): what a
+      workflow step needs of its role, and the records picked in a form the designation may fill in.
     - every other role: select only, so link fields that point here keep working.
   DocTypes not in the matrix keep their permissions.
 * Reports listed for a designation (and General Ledger / Trial Balance, which the matrix lists
@@ -41,6 +43,8 @@ import json
 import os
 
 import frappe
+
+from alantech_erp.setup import role_needs
 
 SPEC_FILE = os.path.join(os.path.dirname(__file__), "designation_permissions.json")
 
@@ -63,6 +67,9 @@ SELF_SERVICE_ROLES = {"Employee"}
 PROCESS_ROLES = {
 	"Employee", "Leave Approver", "Expense Approver", "HR User", "HR Manager", "Sales User", "Sales Manager",
 	"Quotation Level 2 Approver", "Loan Manager", "System Manager",
+	# the approval steps of Quotation and Purchase Order (sales/approval_routing.py): without them no
+	# designation could approve Level 2 / 3 or a Purchase Order
+	"Accounts Manager", "Operations Manager Approver", "Finance Manager Approver", "Managing Director Approver",
 }
 ALWAYS = ["Employee"]  # every designation: self-service and the workflows' Employee steps
 
@@ -237,8 +244,9 @@ def _current_rows(doctype):
 	return frappe.get_all(table, filters={"parent": doctype}, fields=["role", "permlevel", *PERM_FIELDS])
 
 
-def desired_rows(doctype, grants):
-	"""All permission rows `doctype` should have. `grants`: {designation role: [rights words]}."""
+def desired_rows(doctype, grants, needs=None):
+	"""All permission rows `doctype` should have. `grants`: {designation role: [rights words]};
+	`needs`: {role: {rights}} on top of them (setup/role_needs.py)."""
 	meta = frappe.get_meta(doctype)
 	levels = sorted({0} | {df.permlevel or 0 for df in meta.fields})
 	current = _current_rows(doctype)
@@ -272,10 +280,13 @@ def desired_rows(doctype, grants):
 		for level in levels[1:]:
 			put(role, level, {"read": rights.get("read", 0), "write": rights.get("write", 0)})
 
+	for role, rights in (needs or {}).items():
+		put(role, 0, {r: 1 for r in rights})
+
 	return {k: v for k, v in rows.items() if any(v[f] for f in RIGHTS + FLAGS)}
 
 
-def apply_doctype_permissions(spec, designations):
+def apply_doctype_permissions(spec, designations, needs=None):
 	"""Rebuild the Custom DocPerm rows of every matrix DocType whose rows differ from the spec."""
 	grants = {}
 	for d in designations:
@@ -288,7 +299,7 @@ def apply_doctype_permissions(spec, designations):
 			continue
 		if frappe.get_meta(doctype).istable:
 			continue
-		want = desired_rows(doctype, by_role)
+		want = desired_rows(doctype, by_role, (needs or {}).get(doctype))
 		have = {
 			(r.role, r.permlevel or 0): {f: r.get(f) or 0 for f in PERM_FIELDS}
 			for r in frappe.get_all("Custom DocPerm", filters={"parent": doctype}, fields=["role", "permlevel", *PERM_FIELDS])
@@ -496,7 +507,10 @@ def execute():
 	spec = load_spec()
 	designations = _designations(spec)
 	ensure_roles(designations)
-	changed = apply_doctype_permissions(spec, designations)
+	needs = role_needs.collect(spec, designations)
+	changed = apply_doctype_permissions(spec, designations, needs)
+	matrix = {dt for d in designations for dt in spec[d]["doctypes"]}
+	changed += role_needs.grant({dt: roles for dt, roles in needs.items() if dt not in matrix})
 	apply_report_roles(spec, designations)
 	apply_workspace_roles(spec, designations)
 	ensure_profiles(designations)
@@ -504,6 +518,9 @@ def execute():
 	removed, kept = remove_old_profiles()
 	disable_unused_roles()
 	frappe.clear_cache()
+	unheld = role_needs.approver_roles_without_designation(designations)
+	if unheld:
+		print("Designation roles: approver roles no designation has:", ", ".join(unheld))
 	left_out = users_left_out(designations)
 	if left_out:
 		print("Designation roles: not moved (roles given by hand):", ", ".join(left_out))

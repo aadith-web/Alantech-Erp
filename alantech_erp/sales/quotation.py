@@ -6,7 +6,8 @@ when it is (re)submitted for approval; the workflow transitions only show for th
 
 Approve asks for optional remarks (set_approval_remarks, before the workflow action). Approved is
 still a draft: only the owner can edit it, to apply those remarks, and the items, prices,
-discounts and taxes stay as approved (check_approved_changes). Send to Client submits it.
+discounts and taxes stay as approved (check_approved_changes). Send to Client emails and submits it
+(sales/quotation_email.py).
 """
 
 import frappe
@@ -49,7 +50,7 @@ def validate(doc, method=None):
 # --------------------------------------------------------------------------- approvers (hierarchy)
 def assign_approvers(doc):
 	"""Level 1: the Sales Manager picked on the quotation (or their delegate while on leave).
-	Levels 2 and 3 are picked in the approval popups (Approval Flow roles).
+	Levels 2 and 3 are picked in the approval popups (roles of the workflow's Approval Steps).
 
 	The picker is pre-filled with the creator's tree manager when it is empty (sales/approval_routing.py).
 	"""
@@ -90,10 +91,10 @@ def check_approver(doc, field, level):
 def track_approval(doc):
 	"""Keep the approval band current and record who approved / rejected at each level.
 
-	The band (Approval Flow bands by grand total) decides the steps; the workflow's Approve
+	The band (the workflow's Approval Steps by grand total) decides the steps; the workflow's Approve
 	transitions check it. Runs in validate, so it covers the workflow buttons as well as API / import saves.
 	"""
-	from alantech_erp.sales.approval_routing import note_routing, step_for, validate_picked
+	from alantech_erp.sales.approval_routing import note_routing, route_picked, step_for, validate_picked
 	from alantech_erp.setup.approval_workflow import set_band
 
 	if not workflow_is_active():
@@ -162,9 +163,16 @@ def track_approval(doc):
 		set_band(doc)
 		doc.alt_rejection_remarks = None
 		doc.alt_rejected_by = None
+	elif new in PENDING_STATES:
+		# next level: the approver picked in the popup, or the person they delegated to
+		step = step_for("Quotation", new)
+		if step and step.get("picked"):
+			validate_picked(doc, step)
+			doc.set(step["acting"], route_picked(doc, step))
+			note_routing(doc, step)
 
 
-MAX_LEVELS = 3  # Approval Flow levels with an approver field on the quotation (alt_level_N_user)
+MAX_LEVELS = 3  # approval levels with an approver field on the quotation (alt_level_N_user)
 
 
 def _record_approval(doc, level, user):
@@ -286,7 +294,7 @@ def set_rejection_remarks(name, remarks):
 
 
 def _level_of(state):
-	""""Level n" of a pending state from the Approval Flow ("" when the state is not an approval step)."""
+	""""Level n" of a pending state from the workflow's Approval Steps ("" when the state is not an approval step)."""
 	from alantech_erp.sales.approval_routing import step_for
 
 	step = step_for("Quotation", state) if state in PENDING_STATES else None
@@ -360,9 +368,9 @@ def on_change(doc, method=None):
 			doc,
 			_("Quotation {0} approved by {1}").format(doc.name, actor),
 			(
-				_("Approver remarks:<br>{0}<br><br>Make these changes (items and prices are fixed), then use <b>Send to Client</b> once it has gone out.").format(remarks)
+				_("Approver remarks:<br>{0}<br><br>Make these changes (items and prices are fixed), then use <b>Send to Client</b> to email it.").format(remarks)
 				if remarks
-				else _("It is ready to send to the client. Use <b>Send to Client</b> once it has gone out.")
+				else _("It is ready to send to the client. Use <b>Send to Client</b> to email it.")
 			),
 		)
 
@@ -467,6 +475,10 @@ def sync_deal(doc):
 	elif deal.status == "Lost" and stage != STAGE_LOST:
 		values.pop("sales_stage", None)
 	if values.get("sales_stage"):
+		values["alt_deal_stage"] = values["sales_stage"]  # the Kanban copy (sales/deal.py)
+		from alantech_erp.sales.forecast import stage_status
+
+		values["status"] = stage_status(values["sales_stage"]) or deal.status
 		# db.set_value skips the Opportunity validate: move the forecast category / probability too
 		from alantech_erp.sales.forecast import stage_values
 

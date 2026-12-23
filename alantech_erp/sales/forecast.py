@@ -136,6 +136,25 @@ def stage_settings():
 	return {r.sales_stage: (r.forecast_category or None, flt(r.probability)) for r in rows if r.sales_stage}
 
 
+STATUS_FIELD = "status"
+STATUS_OPEN = "Open"
+STATUS_LOST = "Lost"
+
+
+def stage_status(stage):
+	"""Deal Status for a Sales Stage: from CRM Settings > Deal Stages; Lost for the Lost stage, else Open."""
+	if not stage:
+		return None
+	row = frappe.db.get_value(
+		"Deal Stage Setting",
+		{"parent": CRM_SETTINGS, "parentfield": CRM_STAGES_FIELD, "sales_stage": stage},
+		"deal_status",
+	)
+	if row:
+		return row
+	return STATUS_LOST if stage == "Lost" else STATUS_OPEN
+
+
 def stage_defaults(stage):
 	"""(category, probability) for a Sales Stage: from CRM Settings, else from the Sales Stage itself."""
 	if not stage:
@@ -155,7 +174,7 @@ def stage_defaults(stage):
 def stage_defaults_for_form(stage):
 	"""Deal form: the probability (and category) a Sales Stage sets."""
 	category, probability = stage_defaults(stage)
-	return {"forecast_category": category, "probability": probability}
+	return {"forecast_category": category, "probability": probability, "status": stage_status(stage)}
 
 
 def category_for_status(status):
@@ -375,7 +394,7 @@ def _fiscal_year_of(d, company=None):
 	from erpnext.accounts.utils import get_fiscal_year
 
 	try:
-		return get_fiscal_year(d, company=company, as_dict=True).name
+		return get_fiscal_year(d, company=company, as_dict=True, verbose=0).name
 	except Exception:
 		return None
 
