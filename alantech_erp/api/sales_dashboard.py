@@ -59,6 +59,7 @@ from alantech_erp.sales import forecast
 
 MANAGER_ROLES = {"Sales Manager", "System Manager"}
 OPEN_OPPORTUNITY = ["Open", "Replied", "Quotation"]
+WON_OPPORTUNITY = "Converted"
 OPEN_LEAD_EXCLUDED = ["Converted", "Do Not Contact", "Opportunity", "Quotation", "Lost Quotation", "Inactive"]
 CONVERTED_LEAD = ["Opportunity", "Quotation", "Converted", "Lost Quotation"]
 OPEN_QUOTATION = ["Open", "Replied"]
@@ -370,8 +371,16 @@ def _stage_order():
 	return {stage: i for i, stage in enumerate(ordered)}, [s for s in ordered if s in table and s != STAGE_LOST]
 
 
+def _pipeline(ctx, opportunities):
+	"""Total value and funnel of the open Deals and the won ones (Qualified: their Sales Order is made)."""
+	won = rows(ctx, "Opportunity", ["sales_stage", "status", "base_opportunity_amount"],
+		[["status", "=", WON_OPPORTUNITY], ["sales_stage", "is", "set"]])
+	deals = [*opportunities, *won]
+	return {"total": sum(flt(o.base_opportunity_amount) for o in deals), "stages": _funnel(ctx, deals)}
+
+
 def _funnel(ctx, opportunities):
-	"""Open Deals as a funnel: a stage's count and value are the Deals that reached it, so those now in
+	"""Open and won Deals as a funnel: a stage's count and value are the Deals that reached it, so those now in
 	it and in every later stage. in_stage / in_stage_value: only the Deals now in it."""
 	if not opportunities:
 		return []
@@ -382,7 +391,7 @@ def _funnel(ctx, opportunities):
 	for o in opportunities:
 		groups.setdefault(o.sales_stage or no_stage, []).append(o)
 
-	open_deals = {"status": ["in", OPEN_OPPORTUNITY]}
+	open_deals = {"status": ["in", [*OPEN_OPPORTUNITY, WON_OPPORTUNITY]]}
 	out, reached, later = [], [], []
 	for stage in sorted(groups, key=lambda s: (order.get(s, -1), s), reverse=True):  # last stage first
 		here = groups[stage]
@@ -683,13 +692,12 @@ def _manager(ctx):
 				"pct": round(booked * 100 / target, 1) if target else None, "route": so_route},
 		},
 		"pipeline": {
-			"total": pipeline,
+			**_pipeline(ctx, opps),
 			"weighted": weighted,
 			"closing_count": len(closing),
 			"closing_value": sum(flt(o.base_opportunity_amount) for o in closing),
 			"closing_route": route(ctx, "Opportunity", {"status": ["in", OPEN_OPPORTUNITY],
 				"expected_closing": ["between", [str(ctx.start), str(ctx.end)]]}, [o.name for o in closing]),
-			"stages": _funnel(ctx, opps),
 		},
 		"bookings": _cumulative(ctx, orders),
 		"leads": _lead_monitoring(ctx),
@@ -969,7 +977,7 @@ def _executive(ctx):
 			"new": {"count": len(new_leads), "route": route(ctx, "Lead", {}, [l.name for l in new_leads])},
 			"awaiting": {"count": len(awaiting), "route": route(ctx, "Lead", {}, [l.name for l in awaiting])},
 		},
-		"pipeline": {"total": pipeline, "stages": _funnel(ctx, opps)},
+		"pipeline": _pipeline(ctx, opps),
 		"opportunities": {"rows": _opportunity_rows(ctx, opps),
 			"route": route(ctx, "Opportunity", {"status": ["in", OPEN_OPPORTUNITY]}, [o.name for o in opps])},
 		"quotations": _my_quotations(ctx, period_quotes, expiring),

@@ -9,6 +9,7 @@ designation, but not everything those documents take:
                    the step submits / cancels. (Quotation: Sales User sends to the client; Leave
                    Application: HR Manager cancels an approved leave.)
   approvers        read on the party, items and taxes that are read when an approval is saved
+  approval steps   `select` on what the document points to, for the roles of a workflow built from steps
   link fields      `select` (pick it in a field; not open it, not its list) on the master records the
                    forms a designation may fill in point to, e.g. Account in a Journal Entry
   items            read on Item with a form that has item rows, read on Payment Terms Template with a
@@ -36,6 +37,12 @@ APPROVER_READS = {
 		"Approval Request"),
 }
 
+PARTY_READS = {
+	"Customer", "Supplier", "Address", "Contact", "Price List", "Sales Taxes and Charges Template",
+	"Purchase Taxes and Charges Template",
+}
+ITEM_READS = {"Item", "Item Group", "Item Price"}
+
 # Link targets that are not master data to pick from, or say more than a name
 NOT_PICKED = {
 	"User", "Role", "DocType", "Workflow State", "Email Account", "Auto Repeat", "Lead", "Issue", "Asset", "POS Profile",
@@ -55,12 +62,13 @@ def collect(spec, designations):
 
 	_workflow_steps(add)
 	_approvers(add)
+	_step_forms(add)
 	_forms(spec, designations, add)
 	return needs
 
 
-def _workflow_steps(add):
-	for name in frappe.get_all("Workflow", filters={"is_active": 1}, pluck="name"):
+def _workflow_steps(add, only=None):
+	for name in [only] if only else frappe.get_all("Workflow", filters={"is_active": 1}, pluck="name"):
 		workflow = frappe.get_doc("Workflow", name)
 		doctype = workflow.document_type
 		if not frappe.db.exists("DocType", doctype):
@@ -80,15 +88,51 @@ def approver_roles():
 	"""{doctype: {role}} of the approval steps set in the workflows."""
 	from alantech_erp.sales.approval_routing import flows
 
-	return {dt: {s["role"] for s in states.values() if s.get("role")} for dt, states in flows().items()}
+	from alantech_erp.setup.approval_workflow import full_approver_role
+
+	return {
+		dt: {s["role"] for s in states.values() if s.get("role")} | ({full_approver_role(dt)} - {None})
+		for dt, states in flows().items()
+	}
 
 
-def _approvers(add):
+def _read_on_save(doctype):
+	"""What approving another transaction reads: its party, items and tax template, where it has them."""
+	if not frappe.db.exists("DocType", doctype):
+		return ()
+	meta = frappe.get_meta(doctype)
+	links = {f.options for f in meta.get_link_fields()}
+	items = any(
+		f.options == "Item" for t in meta.get_table_fields() for f in frappe.get_meta(t.options).get_link_fields()
+	)
+	wanted = {"Approval Request"} | (links & PARTY_READS)
+	return sorted(wanted | (ITEM_READS if items or "Item" in links else set()))
+
+
+def _approvers(add, only=None):
 	for doctype, roles in approver_roles().items():
-		for target in APPROVER_READS.get(doctype, ()):
+		if only and doctype != only:
+			continue
+		for target in APPROVER_READS.get(doctype) or _read_on_save(doctype):
 			if frappe.db.exists("DocType", target):
 				for role in roles:
 					add(target, role, LOOK)
+
+
+def _step_forms(add, only=None):
+	"""Every role of a workflow built from Approval Steps on another transaction (setup/approval_steps.py):
+	pick the accounts, warehouses and so on that ERPNext checks when the document is saved."""
+	filters = {"is_active": 1, "alt_built_from_steps": 1, "document_type": ["not in", list(APPROVER_READS)]}
+	if only:
+		filters["name"] = only
+	if not frappe.db.has_column("Workflow", "alt_built_from_steps"):
+		return
+	for name in frappe.get_all("Workflow", filters=filters, pluck="name"):
+		workflow = frappe.get_doc("Workflow", name)
+		roles = {t.allowed for t in workflow.transitions}
+		for target in _link_targets(workflow.document_type)[0]:
+			for role in roles:
+				add(target, role, {"select"})
 
 
 def _link_targets(doctype):
@@ -167,6 +211,22 @@ def grant(needs):
 		frappe.clear_cache(doctype=doctype)
 		changed.append(doctype)
 	return changed
+
+
+def workflow_saved(workflow, method=None):
+	"""Workflow on_update: a role picked in an approval workflow gets its rights now, not at the next migrate."""
+	if frappe.flags.in_install or not workflow.is_active or not workflow.get("alt_approval_steps"):
+		return
+	needs = {}
+
+	def add(doctype, role, rights):
+		if role not in SELF_SERVICE and frappe.db.exists("Role", role):
+			needs.setdefault(doctype, {}).setdefault(role, set()).update(rights)
+
+	_workflow_steps(add, workflow.name)
+	_approvers(add, workflow.document_type)
+	_step_forms(add, workflow.name)
+	grant(needs)
 
 
 def approver_roles_without_designation(designations):

@@ -60,3 +60,6 @@ alantech_erp.patches.v16.lead_address_pairs
 alantech_erp.patches.v16.remove_lead_qualification_notes
 alantech_erp.patches.v16.approval_steps_on_workflow
 alantech_erp.patches.v16.picked_approver_fields
+alantech_erp.patches.v16.qualified_deal_stage
+alantech_erp.patches.v16.qualified_final_stage
+alantech_erp.patches.v16.remove_order_for

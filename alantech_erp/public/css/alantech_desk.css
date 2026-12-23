@@ -1685,3 +1685,89 @@ body .dock .dock-item.sidebar-notification {
 .alt-bell-time {
 	font-size: 12px;
 }
+
+/* Recent Changes in the form's side panel and its popup (public/js/change_log.js) */
+.alt-chg-section {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--border-color, #e5e7eb);
+}
+.alt-chg__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 8px;
+	font-weight: 600;
+	color: var(--text-color);
+}
+.alt-chg__all {
+	padding: 0;
+	border: 0;
+	background: none;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--al-green-700, var(--primary));
+	cursor: pointer;
+}
+.alt-chg__all:hover {
+	text-decoration: underline;
+}
+.alt-chg__item {
+	padding: 8px 0;
+	font-size: 12.5px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+.alt-chg__item + .alt-chg__item {
+	border-top: 1px dashed var(--border-color, #e5e7eb);
+}
+.alt-chg__by {
+	font-weight: 600;
+	color: var(--text-color);
+}
+.alt-chg__when {
+	margin-bottom: 3px;
+	font-size: 11.5px;
+	color: var(--text-muted);
+}
+.alt-chg__line {
+	color: var(--text-color);
+}
+.alt-chg__line span,
+.alt-chg__line i,
+.alt-chg__line em {
+	color: var(--text-muted);
+	font-style: normal;
+}
+.alt-chg__line b {
+	font-weight: 600;
+}
+.alt-chg--all {
+	max-height: 60vh;
+	overflow-y: auto;
+}
+.alt-chg--all .alt-chg__item {
+	font-size: 13px;
+}
+/* the side panel styles every text in it alike (alantech_branding): keep name, time and values apart */
+.form-sidebar .alt-chg-section .alt-chg__by {
+	font-size: 12.5px !important;
+	font-weight: 600 !important;
+	color: var(--text-color) !important;
+}
+.form-sidebar .alt-chg-section .alt-chg__when {
+	font-size: 11.5px !important;
+	font-weight: 400 !important;
+	color: var(--text-muted) !important;
+}
+.form-sidebar .alt-chg-section .alt-chg__line,
+.form-sidebar .alt-chg-section .alt-chg__line :is(span, i, em) {
+	font-size: 12.5px !important;
+	font-weight: 400 !important;
+	color: var(--text-muted) !important;
+}
+.form-sidebar .alt-chg-section .alt-chg__line b {
+	font-size: 12.5px !important;
+	font-weight: 600 !important;
+	color: var(--text-color) !important;
+}

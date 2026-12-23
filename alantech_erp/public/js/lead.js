@@ -103,3 +103,18 @@ frappe.ui.form.on("Lead", {
     });
   },
 });
+
+// Deal, Quotation, Lost Quotation and Converted are set by their document (sales/lead.py check_status_by_hand):
+// they are not in the list, except the one the Lead has now.
+const ALT_LEAD_SET_BY_DOCUMENT = ["Opportunity", "Quotation", "Lost Quotation", "Converted"];
+frappe.ui.form.on("Lead", {
+	refresh(frm) {
+		const df = frappe.meta.get_docfield("Lead", "status"); // the field itself, with every option
+		const options = String(df?.options || "").split("\n");
+		frm.set_df_property(
+			"status",
+			"options",
+			options.filter((o) => o === frm.doc.status || !ALT_LEAD_SET_BY_DOCUMENT.includes(o))
+		);
+	},
+});

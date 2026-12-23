@@ -10,6 +10,7 @@ const ALT_SALES_STAGES = [
 	"Quotation Approved",
 	"Quotation Sent",
 	"Client Accepted",
+	"Qualified",
 	"Lost",
 ];
 
@@ -63,6 +64,14 @@ function show_stage_bar(frm) {
 	frm.$wrapper.find(".alt-stage-bar .alt-stage").on("click", function () {
 		const stage = $(this).data("stage");
 		if (!stage || stage === frm.doc.sales_stage) return;
+		if (stage === "Qualified") {
+			frappe.msgprint({
+				title: __("Sales Order Required"),
+				message: __("A Deal becomes Qualified by itself when its Sales Order is submitted."),
+				indicator: "orange",
+			});
+			return;
+		}
 		stage_defaults(stage).then((d) => {
 			const values = { sales_stage: stage };
 			if (d.probability !== null && d.probability !== undefined) values.probability = flt(d.probability);
@@ -162,7 +171,7 @@ $(document).on("click", ".alt-stage-link", function (e) {
 frappe.ui.form.on("Opportunity", {
 	setup(frm) {
 		frm.set_query("opportunity_from", () => ({ filters: { name: ["in", ["Customer", "Lead"]] } }));
-		frm.set_query("sales_stage", () => ({ filters: { name: ["in", ALT_SALES_STAGES] } }));
+		frm.set_query("sales_stage", () => ({ filters: { name: ["in", ALT_SALES_STAGES.filter((s) => s !== "Qualified")] } }));
 	},
 
 	// Like Zoho: picking a Sales Stage sets the Probability to that stage's default at once (the server does the

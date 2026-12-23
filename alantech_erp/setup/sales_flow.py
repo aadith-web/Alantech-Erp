@@ -272,14 +272,6 @@ CUSTOM_FIELDS = {
 			"allow_on_submit": 0,
 			"description": "The client's LPO; LPO number, date and attachment are needed to confirm the order",
 		},
-		{
-			"fieldname": "alt_order_category",
-			"label": "Order For",
-			"fieldtype": "Select",
-			"options": "\nProject\nIndividual Item Order",
-			"insert_after": "alt_lpo_attachment",
-			"in_standard_filter": 1,
-		},
 	],
 	"Selling Settings": [
 		{

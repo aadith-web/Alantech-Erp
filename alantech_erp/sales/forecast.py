@@ -288,7 +288,10 @@ def close_deals_won(doc, method=None):
 		row = frappe.db.get_value(
 			"Opportunity", deal, ["status", WON_DATE_FIELD, "base_opportunity_amount"], as_dict=True
 		)
-		if row.get(WON_DATE_FIELD) or row.status == "Lost":
+		if row.status == "Lost":
+			continue
+		_qualify(deal, doc.name)
+		if row.get(WON_DATE_FIELD):
 			continue
 		frappe.db.set_value(
 			"Opportunity",
@@ -304,11 +307,49 @@ def close_deals_won(doc, method=None):
 		sync_deal_commission(deal)
 
 
+def _qualify(deal, order):
+	"""The Deal's Sales Order is submitted: Qualified, the final stage."""
+	from alantech_erp.sales import STAGE_QUALIFIED
+	from alantech_erp.sales.deal import STAGE_SELECT_FIELD, stage_exists
+	from alantech_erp.setup.change_log import set_value
+
+	if not stage_exists(STAGE_QUALIFIED) or frappe.db.get_value("Opportunity", deal, "sales_stage") == STAGE_QUALIFIED:
+		return
+	values = {"sales_stage": STAGE_QUALIFIED, "status": stage_status(STAGE_QUALIFIED)}
+	if frappe.get_meta("Opportunity").has_field(STAGE_SELECT_FIELD):
+		values[STAGE_SELECT_FIELD] = STAGE_QUALIFIED
+	set_value("Opportunity", deal, values, via=("Sales Order", order))
+
+
+def _unqualify(order):
+	"""The Sales Order is cancelled: its Deals without another one go back to their quotation's stage."""
+	from alantech_erp.sales import STAGE_ACCEPTED, STAGE_QUALIFIED
+	from alantech_erp.sales.deal import STAGE_SELECT_FIELD, order_of_deal, sales_stage_for
+	from alantech_erp.setup.change_log import set_value
+
+	for deal in deals_of_order(order):
+		row = frappe.db.get_value("Opportunity", deal, ["sales_stage", "status", "alt_quotation"], as_dict=True)
+		if row.sales_stage != STAGE_QUALIFIED or order_of_deal(deal):
+			continue
+		stage = None
+		if row.alt_quotation and frappe.db.exists("Quotation", row.alt_quotation):
+			stage = sales_stage_for(frappe.get_doc("Quotation", row.alt_quotation))
+		stage = stage or STAGE_ACCEPTED
+		values = {"sales_stage": stage}
+		if row.status == "Converted":
+			values["status"] = stage_status(stage)
+		if frappe.get_meta("Opportunity").has_field(STAGE_SELECT_FIELD):
+			values[STAGE_SELECT_FIELD] = stage
+		set_value("Opportunity", deal, values, via=("Sales Order", order.name))
+
+
 def reopen_deals(doc, method=None):
-	"""Sales Order on_cancel: Deals it won go back to their stage's category."""
+	"""Sales Order on_cancel: Deals it won go back to their stage and its category."""
+	_unqualify(doc)
 	if not frappe.get_meta("Opportunity").has_field(WON_BY_FIELD):
 		return
 	from alantech_erp.sales.commission import sync_deal_commission
+	from alantech_erp.setup.change_log import set_value
 
 	for deal in frappe.get_all(
 		"Opportunity", filters={WON_BY_FIELD: doc.name}, fields=["name", "sales_stage", "status"]
@@ -316,7 +357,7 @@ def reopen_deals(doc, method=None):
 		values = {WON_DATE_FIELD: None, WON_AMOUNT_FIELD: 0, WON_BY_FIELD: None}
 		values.update(stage_values(deal.sales_stage))
 		values.setdefault(CATEGORY_FIELD, COMMIT)
-		frappe.db.set_value("Opportunity", deal.name, values)
+		set_value("Opportunity", deal.name, values, via=("Sales Order", doc.name))
 		sync_deal_commission(deal.name)
 
 

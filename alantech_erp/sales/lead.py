@@ -20,9 +20,18 @@ from erpnext.crm.doctype.lead.lead import Lead
 from frappe import _
 from frappe.utils import cstr, comma_and, escape_html, now_datetime
 
+from alantech_erp.setup.change_log import StatusTrail
+
 # Phone fields checked as mobile numbers, with the label named in the message
 MOBILE_FIELDS = {"mobile_no": "Mobile No", "whatsapp_no": "WhatsApp"}
 NOT_QUALIFIED = "Not Qualified"
+# status -> (ERPNext's check that the document exists, what to do instead)
+SET_BY_DOCUMENT = {
+	"Opportunity": ("has_opportunity", "It is set when a Deal is created for this Lead."),
+	"Quotation": ("has_quotation", "It is set when a Quotation is created for this Lead."),
+	"Lost Quotation": ("has_lost_quotation", "It is set when a Quotation of this Lead is lost."),
+	"Converted": ("has_customer", "It is set when a Customer is created from this Lead: use Create > Customer."),
+}
 
 
 def validate(doc, method=None):
@@ -71,15 +80,31 @@ def mobile_search_text(*numbers):
 	return " ".join(dict.fromkeys(p for p in parts if p))
 
 
-class AlantechLead(Lead):
+class AlantechLead(StatusTrail, Lead):
 	"""ERPNext makes a Contact for a new Lead. A Lead with neither Mobile No nor Email ID gets none,
 	so no empty Contact is left behind. The Contact is made later by on_update, once a save adds
 	a Mobile No or Email ID to a Lead that has no Contact."""
 
 	def validate(self):
+		self.check_status_by_hand()  # first: ERPNext would quietly turn the first three into Open
 		super().validate()
 		self.check_mobile_no_is_unique()
 		self.check_not_qualified()
+
+	def check_status_by_hand(self):
+		"""Deal, Quotation, Lost Quotation and Converted follow the document they are named after: ERPNext sets
+		them when it is made. Nobody picks them. A Lead that has one already can still be saved, and old
+		records may be imported with it."""
+		if self.status not in SET_BY_DOCUMENT or frappe.flags.in_import:
+			return
+		if not self.is_new() and not self.has_value_changed("status"):
+			return
+		check, message = SET_BY_DOCUMENT[self.status]
+		if self.is_new() or not getattr(self, check)():
+			frappe.throw(
+				_("Status {0} cannot be selected. {1}").format(frappe.bold(_(self.status, context="Lead")), _(message)),
+				title=_("Status Set Automatically"),
+			)
 
 	def check_not_qualified(self):
 		"""Not Qualified needs a new row in the Notes table. Setting it records who and when (alt_qualified_by / alt_qualified_on)."""

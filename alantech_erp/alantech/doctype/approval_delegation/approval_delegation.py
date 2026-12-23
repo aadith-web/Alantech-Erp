@@ -28,9 +28,14 @@ def scope_roles(document_type=None, approver_role=None):
 	return roles & {approver_role} if approver_role else roles
 
 
+def shared_roles(manager, delegate, document_type=None, approver_role=None):
+	"""Approver roles both hold: these approvals go to the delegate, the others stay with the approver."""
+	return scope_roles(document_type, approver_role) & set(frappe.get_roles(manager)) & set(frappe.get_roles(delegate))
+
+
 class ApprovalDelegation(Document):
 	def before_validate(self):
-		if not self.manager:
+		if not self.manager and frappe.session.user != "Administrator":
 			self.manager = frappe.session.user
 
 	def validate(self):
@@ -46,7 +51,7 @@ class ApprovalDelegation(Document):
 		self.check_overlap()
 
 	def check_roles(self):
-		"""The delegate must hold the approver role(s) in scope: the workflow needs them to approve."""
+		"""The delegate must hold an approver role of the approver: the workflow needs it to approve."""
 		manager_roles = set(frappe.get_roles(self.manager)) & scope_roles(self.document_type, self.approver_role)
 		if not manager_roles:
 			frappe.throw(
@@ -55,26 +60,40 @@ class ApprovalDelegation(Document):
 			)
 		if not frappe.db.get_value("User", self.delegate, "enabled"):
 			frappe.throw(_("{0} is disabled and cannot approve.").format(frappe.bold(self.delegate)), title=_("Not Active"))
-		missing = manager_roles - set(frappe.get_roles(self.delegate))
-		if missing:
+		shared = shared_roles(self.manager, self.delegate, self.document_type, self.approver_role)
+		if not shared:
 			frappe.throw(
 				_("{0} needs the role {1} to take these approvals.").format(
-					frappe.bold(self.delegate), frappe.bold(_(sorted(missing)[0]))
+					frappe.bold(self.delegate), frappe.bold(" / ".join(_(r) for r in sorted(manager_roles)))
 				),
 				title=_("Delegate Needs Same Role"),
 			)
+		if manager_roles - shared:
+			frappe.msgprint(
+				_("{0} takes the {1} approvals. The {2} approvals stay with {3}, because {0} does not have that role.").format(
+					frappe.bold(self.delegate),
+					frappe.bold(", ".join(_(r) for r in sorted(shared))),
+					frappe.bold(", ".join(_(r) for r in sorted(manager_roles - shared))),
+					frappe.bold(self.manager),
+				),
+				title=_("Part of the Approvals"),
+				indicator="blue",
+			)
 
 	def check_overlap(self):
-		"""One delegate at a time for the same approver and scope."""
+		"""One delegate at a time for the same approver, document type and role."""
 		if not self.enabled:
 			return
+		mine = shared_roles(self.manager, self.delegate, self.document_type, self.approver_role)
 		for row in frappe.get_all(
 			DOCTYPE,
 			filters={"manager": self.manager, "enabled": 1, "name": ["!=", self.name or ""]},
 			fields=["delegate", "document_type", "approver_role", "from_date", "to_date"],
 		):
-			same_scope = (row.document_type or "") == (self.document_type or "") and (row.approver_role or "") == (
-				self.approver_role or ""
+			same_scope = (
+				(row.document_type or "") == (self.document_type or "")
+				and (row.approver_role or "") == (self.approver_role or "")
+				and mine & shared_roles(self.manager, row.delegate, row.document_type, row.approver_role)
 			)
 			starts_before_other_ends = not row.to_date or getdate(self.from_date) <= getdate(row.to_date)
 			ends_after_other_starts = not self.to_date or getdate(self.to_date) >= getdate(row.from_date)
@@ -125,14 +144,12 @@ def has_permission(doc, ptype=None, user=None):
 # --------------------------------------------------------------------------- link queries
 @frappe.whitelist()
 def user_query(doctype, txt, searchfield, start, page_len, filters=None):
-	"""Without `manager`: users who approve something. With `manager`: users who hold every approver
-	role the manager has in this scope, so the delegate picker offers only people who can approve."""
+	"""Without `manager`: users who approve something. With `manager`: users who hold the same
+	approver role as the manager in this scope, so the delegate picker offers only people who can approve."""
 	filters = frappe._dict(filters or {})
 	roles = scope_roles(filters.document_type, filters.approver_role)
-	needed = 1
 	if filters.manager:
 		roles &= set(frappe.get_roles(filters.manager))
-		needed = len(roles)
 	if not roles:
 		return []
 	return frappe.db.sql(
@@ -142,8 +159,8 @@ def user_query(doctype, txt, searchfield, start, page_len, filters=None):
 		where u.enabled = 1
 			and u.user_type = 'System User'
 			and u.name not in ('Administrator', 'Guest', %(manager)s)
-			and (select count(distinct hr.role) from `tabHas Role` hr
-				where hr.parent = u.name and hr.parenttype = 'User' and hr.role in %(roles)s) >= %(needed)s
+			and exists (select 1 from `tabHas Role` hr
+				where hr.parent = u.name and hr.parenttype = 'User' and hr.role in %(roles)s)
 			and (u.name like %(txt)s or concat_ws(' ', u.first_name, u.last_name) like %(txt)s)
 		order by u.first_name, u.last_name
 		limit %(start)s, %(page_len)s
@@ -151,12 +168,19 @@ def user_query(doctype, txt, searchfield, start, page_len, filters=None):
 		{
 			"manager": cstr(filters.manager),
 			"roles": tuple(roles),
-			"needed": needed,
 			"txt": f"%{cstr(txt)}%",
 			"start": cint(start),
 			"page_len": cint(page_len) or 20,
 		},
 	)
+
+
+@frappe.whitelist()
+def approver_roles_of(user, document_type=None):
+	"""For the form: the approver roles of `user` in this scope (own roles; anyone's for System Manager)."""
+	if user != frappe.session.user and not _is_admin():
+		frappe.throw(_("Not permitted."), frappe.PermissionError)
+	return sorted(scope_roles(document_type) & set(frappe.get_roles(user)))
 
 
 @frappe.whitelist()
