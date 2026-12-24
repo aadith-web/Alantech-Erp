@@ -1213,6 +1213,8 @@ after_migrate = [
     "alantech_erp.setup.campaigns.execute",
     # Sales Order: LPO number, date and attachment on the Details tab, after Delivery Date
     "alantech_erp.setup.sales_order_form.execute",
+    # Employee Checkin: From Mobile App, Face Verified by App, Check-in Photo (api/mobile.py)
+    "alantech_erp.setup.mobile_app.execute",
     # Employee Loan Rules: Lending Settings > Require Loan Rule (LR-02)
     "alantech_erp.setup.loan_rule_settings.execute",
     # Employee Loan Rules: Loan Eligibility section on Loan Application (LR-03)
