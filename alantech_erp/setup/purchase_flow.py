@@ -30,6 +30,7 @@ CUSTOM_FIELDS = {
 			"fieldname": "alt_require_rfq_before_po",
 			"label": "Require RFQ before Purchase Order",
 			"fieldtype": "Check",
+			"default": "1",
 			"insert_after": "country",
 		},
 	],

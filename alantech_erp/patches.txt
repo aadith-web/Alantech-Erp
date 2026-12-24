@@ -64,3 +64,4 @@ alantech_erp.patches.v16.qualified_deal_stage
 alantech_erp.patches.v16.qualified_final_stage
 alantech_erp.patches.v16.remove_order_for
 alantech_erp.patches.v16.zoho_deal_stages
+alantech_erp.patches.v16.enable_rfq_before_po
