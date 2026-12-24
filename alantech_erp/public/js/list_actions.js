@@ -178,16 +178,8 @@ $(document).on("app_ready", () => {
       window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
           { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
           ...(frappe.model.can_write(lv.doctype)
-            ? [{
-              label: __("Edit"),
-              action: () => {
-                if (frappe.get_meta(lv.doctype)?.allow_rename) {
-                  frappe.model.rename_doc(lv.doctype, name, () => lv.refresh());
-                } else {
-                  frappe.set_route("Form", lv.doctype, name);
-                }
-              },
-            }]
+            // the form, also where the record can be renamed (rename is on the form's sidebar)
+            ? [{ label: __("Edit"), action: () => frappe.set_route("Form", lv.doctype, name) }]
             : []),
           ...window.alt_row_delete_items(lv, name),
       ]));

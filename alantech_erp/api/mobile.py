@@ -10,6 +10,8 @@
     Profile    get_profile
     Bell       get_notifications, mark_notifications_read
 
+Every answer is sent as {data, message, status_code, success}: api/mobile_response.py.
+
 Every method works for the signed-in user's own Active Employee; the employee is never taken
 from the request. The rules are those of the desk: IN / OUT order and missed check-outs
 (setup/checkin_validation.py), shift location (HRMS), leave balance, and the Leave Approval workflow.
@@ -98,7 +100,7 @@ def _is_approver(employee, user=None):
 # -------------------------------------------------------------------------------------------- login
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def login(usr: str | None = None, pwd: str | None = None, otp: str | None = None, tmp_id: str | None = None) -> dict:
-	"""Email and password -> access token and the employee's details. The arguments are read by Frappe's
+	"""Email and password -> access token, user type, Employee ID and name. The arguments are read by Frappe's
 	own login checks (mobile_auth.authenticate). With two-factor login on, the first answer has
 	otp_required and tmp_id; send otp and tmp_id to finish."""
 	user, two_factor = mobile_auth.authenticate()
@@ -110,28 +112,48 @@ def login(usr: str | None = None, pwd: str | None = None, otp: str | None = None
 	token, expires = mobile_auth.issue_token(user)
 	return {
 		"access_token": token,
-		"token_type": "Bearer",
+		"token_type": "bearer",
 		"expires_in": mobile_auth.TOKEN_DAYS * 24 * 60 * 60,
 		"expires_at": _iso(expires),
-		"user": _user_details(user, employee),
+		"Email": frappe.db.get_value("User", user, "email"),
+		"UserType": _user_type(employee, user),
+		"IsActive": True,  # nobody else gets a token
+		"EmployeeId": employee.name,
+		"EmployeeNumber": employee.employee_number,
+		"FullName": employee.employee_name,
 	}
 
 
+def _user_type(employee, user):
+	return "APPROVER" if _is_approver(employee, user) else "USER"
+
+
 def _user_details(user, employee):
-	more = frappe.db.get_value("Employee", employee.name, ["company", "cell_number"], as_dict=True)
+	more = frappe.db.get_value(
+		"Employee",
+		employee.name,
+		["company", "cell_number", "date_of_joining", "employment_type", "reports_to", "default_shift"],
+		as_dict=True,
+	)
 	return {
 		"user_id": user,
 		"email": frappe.db.get_value("User", user, "email"),
+		"full_name": employee.employee_name,
+		"user_type": _user_type(employee, user),
+		"is_active": employee.status == "Active",
 		"employee_id": employee.name,
 		"employee_number": employee.employee_number,
-		"full_name": employee.employee_name,
 		"designation": employee.designation,
 		"department": employee.department,
 		"branch": employee.branch,
 		"company": more.company,
+		"employment_type": more.employment_type,
+		"date_of_joining": str(more.date_of_joining) if more.date_of_joining else None,
+		"shift": more.default_shift,
+		"reports_to": more.reports_to,
+		"reports_to_name": frappe.db.get_value("Employee", more.reports_to, "employee_name") if more.reports_to else None,
 		"mobile_no": more.cell_number,
 		"image": employee.image,
-		"is_approver": _is_approver(employee, user),
 	}
 
 
@@ -149,6 +171,7 @@ def get_home() -> dict:
 	today = getdate()
 	recent = _attendance_days(me.name, add_months(today, -1), today)
 	return {
+		"user": _user_details(frappe.session.user, me),
 		"employee": _card(me),
 		"is_approver": _is_approver(me),
 		"today": _today(me.name),

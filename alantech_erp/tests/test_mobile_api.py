@@ -6,14 +6,16 @@ Run:
     bench --site <site> run-tests --module alantech_erp.tests.test_mobile_api
 """
 
+import json
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_datetime, today
 from frappe.utils.password import update_password
+from werkzeug.wrappers import Response
 
-from alantech_erp.api import mobile, mobile_auth
+from alantech_erp.api import mobile, mobile_auth, mobile_response
 
 P = "_T-MOB"
 EMP, BOSS = f"{P}-EMP", f"{P}-BOSS"
@@ -170,8 +172,8 @@ class TestMobileLogin(IntegrationTestCase):
 	def test_login_answer(self):
 		answer = self.login()
 		self.assertEqual(
-			{k: answer["user"][k] for k in ("user_id", "employee_id", "employee_number", "full_name", "is_approver")},
-			{"user_id": USER, "employee_id": EMP, "employee_number": "MOB-77", "full_name": "Emp", "is_approver": False},
+			{k: answer[k] for k in ("Email", "UserType", "IsActive", "EmployeeId", "EmployeeNumber", "FullName")},
+			{"Email": USER, "UserType": "USER", "IsActive": True, "EmployeeId": EMP, "EmployeeNumber": "MOB-77", "FullName": "Emp"},
 		)
 		row = frappe.db.get_value("OAuth Bearer Token", answer["access_token"], ["user", "status"])
 		self.assertEqual(row, (USER, "Active"))
@@ -200,3 +202,35 @@ class TestMobileLogin(IntegrationTestCase):
 			mobile.logout()
 		status = [frappe.db.get_value("OAuth Bearer Token", t, "status") for t in (here, other)]
 		self.assertEqual(status, ["Revoked", "Active"])
+
+
+class TestMobileAnswers(IntegrationTestCase):
+	"""api/mobile_response.py: the same four keys for every answer."""
+
+	def wrap(self, method, body, status=200, path="/api/method/alantech_erp.api.mobile."):
+		response = Response(json.dumps(body) if not isinstance(body, str) else body, status=status, mimetype="application/json")
+		mobile_response.wrap(response=response, request=frappe._dict(path=path + method, method="POST"))
+		return response.get_data(as_text=True)
+
+	def check(self, method, body, status, data, message):
+		self.assertEqual(
+			json.loads(self.wrap(method, body, status)),
+			{"data": data, "message": message, "status_code": status, "success": status < 400},
+		)
+
+	def test_success(self):
+		self.check("login", {"message": {"access_token": "x"}}, 200, {"access_token": "x"}, "Login successful")
+		self.check("login", {"message": {"otp_required": True}}, 200, {"otp_required": True}, "Enter the verification code")
+		self.check("get_home", {"message": {"a": 1}}, 200, {"a": 1}, "Success")
+
+	def test_refused(self):
+		messages = json.dumps([json.dumps({"message": "First"}), json.dumps({"message": "Use <b>IN</b><br>first"})])
+		self.check("check_in", {"_server_messages": messages, "exc": "trace"}, 417, None, "Use IN first")
+		self.check("login", {"message": "Invalid login credentials"}, 401, None, "Invalid login credentials")
+		self.check("get_home", {"exc_type": "AuthenticationError"}, 401, None, "Your session has ended. Please sign in again.")
+		self.check("get_home", {"_server_messages": messages}, 500, None, "Something went wrong. Please try again.")
+		self.check("get_home", "<html>", 404, None, "Not found.")
+
+	def test_other_calls_are_not_touched(self):
+		body = {"message": "pong"}
+		self.assertEqual(json.loads(self.wrap("ping", body, path="/api/method/")), body)

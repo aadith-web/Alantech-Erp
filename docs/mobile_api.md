@@ -5,7 +5,12 @@ Server code: `alantech_erp/api/mobile.py`
 Base URL: `https://<site>/api/method/alantech_erp.api.mobile.<method>`
 
 - GET parameters go in the query string. POST parameters go in a JSON body with `Content-Type: application/json`.
-- The answer is always inside `message`: `{"message": {...}}`.
+- Every answer, refused calls too, has these four keys. The result is in `data`; the answers below show `data` only.
+
+```json
+{"data": {...}, "message": "Login successful", "status_code": 200, "success": true}
+```
+
 - Dates are `YYYY-MM-DD`; times are `YYYY-MM-DD HH:MM:SS` in the server's time zone (`time_zone` in `get_home`).
 - The employee is always the signed-in user. It is never sent as a parameter.
 
@@ -18,14 +23,15 @@ curl -X POST https://<site>/api/method/alantech_erp.api.mobile.login \
 ```
 
 ```json
-{"message": {
-  "access_token": "alt-...", "token_type": "Bearer", "expires_in": 2592000, "expires_at": "2027-01-23 09:36:55",
-  "user": {"user_id": "name@company.com", "email": "name@company.com", "employee_id": "HR-EMP-00114",
-           "employee_number": "E141", "full_name": "...", "designation": "...", "department": "...", "branch": "...",
-           "company": "...", "mobile_no": "...", "image": null, "is_approver": false}
-}}
+{
+  "data": {"access_token": "alt-...", "token_type": "bearer", "expires_in": 2592000, "expires_at": "2027-01-23 09:36:55",
+           "Email": "name@company.com", "UserType": "USER", "IsActive": true,
+           "EmployeeId": "HR-EMP-00114", "EmployeeNumber": "E141", "FullName": "..."},
+  "message": "Login successful", "status_code": 200, "success": true
+}
 ```
 
+- `UserType`: `APPROVER` for someone who approves leave (a manager or HR Manager), else `USER`.
 - `usr` is the user's email. ERPNext also accepts the User Name or the mobile number when **System Settings > Allow Login using User Name / Mobile Number** is on.
 - Keep `access_token` in the phone's secure storage, never the password, and send it with every other call:
 
@@ -36,7 +42,7 @@ Authorization: Bearer <access_token>
 - The token works for 30 days. It also ends at once on logout, on a password change, or when the employee is suspended, inactive or relieved. The next call then answers 401: open the Login screen.
 - Each login makes its own token, so a user can be signed in on two phones. (With System Settings > Allow only one session per user, a new login ends the older ones.)
 - To log out: `POST .../alantech_erp.api.mobile.logout` with the token, then delete it from the phone.
-- Two-factor login: the answer is `{"otp_required": true, "tmp_id": "...", "verification": {...}}`, with no token. Ask for the code, then call `login` again with only `otp` (as text) and `tmp_id`.
+- Two-factor login: `data` is `{"otp_required": true, "tmp_id": "...", "verification": {...}}`, with no token. Ask for the code, then call `login` again with only `otp` (as text) and `tmp_id`.
 - Refused logins: 401 wrong email or password, or a suspended / inactive employee; 403 no active employee is linked to the user; 429 locked after too many wrong passwords.
 
 The standard `/api/method/login` (a `sid` cookie) still works, for tests.
@@ -69,6 +75,11 @@ The standard `/api/method/login` (a `sid` cookie) still works, for tests.
 
 ```json
 {
+  "user": {"user_id": "name@company.com", "email": "name@company.com", "full_name": "...", "user_type": "USER",
+           "is_active": true, "employee_id": "HR-EMP-00114", "employee_number": "E141", "designation": "...",
+           "department": "...", "branch": "...", "company": "...", "employment_type": "...",
+           "date_of_joining": "2024-06-03", "shift": "...", "reports_to": "HR-EMP-00086", "reports_to_name": "...",
+           "mobile_no": "...", "image": null},
   "employee": {"employee": "HR-EMP-00114", "employee_name": "...", "employee_number": "E141",
                "designation": "...", "department": "...", "branch": "...", "image": null, "status": "Active"},
   "is_approver": false, "unread_notifications": 2,
@@ -163,9 +174,8 @@ Answer: `{"name": "...", "log_type": "IN", "time": "...", "today": {...}}`, with
 | 403 | Not signed in, or no active employee on this account | Login screen, show the message |
 | 417 | Refused by a rule: check-in order, distance, leave balance ... | Show the message |
 
-For a refused login the text is in `message` ("Invalid login credentials"). For all other calls it is in `_server_messages`: a JSON list of JSON strings, each with a `message`. The text can contain HTML, so remove the tags. Use the last one.
+`success` is false, `data` is null and `message` is the text to show, without HTML:
 
-```js
-const list = JSON.parse(body._server_messages || "[]").map((m) => JSON.parse(m).message);
-const text = (list.at(-1) || "Something went wrong").replace(/<[^>]*>/g, " ").trim();
+```json
+{"data": null, "message": "Please enter a reason.", "status_code": 417, "success": false}
 ```
