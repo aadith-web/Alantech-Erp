@@ -1,8 +1,8 @@
 """Purchase Order approval by band (approval matrix, Purchase Module).
 
-The steps and band limits live in the Approval Flow doctype ("Purchase Order"). The seed below
-creates it once; the workflow ALT Purchase Order Approval is generated from it on every migrate
-(setup/approval_workflow.py), so changing a band limit or a step there takes effect on migrate.
+The steps and band limits are in the Approval Steps table of the workflow ALT Purchase Order Approval,
+created once with the default bands. Its states and transitions are built from the steps on every save
+(setup/approval_workflow.py), so changing a band limit or a step there takes effect at once.
 
 Default bands, base grand total (company currency):
   up to 10,000                  Operations Manager (picked on the PO)
@@ -16,7 +16,8 @@ Runs on every `bench migrate` (after_migrate in hooks.py).
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-from alantech_erp.sales.approval_routing import DEFAULT_FLOWS, seed_default_flows
+from alantech_erp.sales.approval_routing import DEFAULT_FLOWS
+from alantech_erp.setup.approval_permissions import execute as approver_permissions
 from alantech_erp.setup.approval_workflow import BAND_FIELD, sync_workflow
 
 DOCTYPE = "Purchase Order"
@@ -48,7 +49,7 @@ CUSTOM_FIELDS = {
 			"label": "Approval Band",
 			"fieldtype": "Int",
 			"insert_after": "alt_level_1_user",
-			"description": "Set from the base grand total when the PO is saved as a draft (Approval Flow bands)",
+			"description": "Set from the base grand total when the PO is saved as a draft (approval steps of the workflow)",
 			"read_only": 1,
 			"no_copy": 1,
 		},
@@ -62,8 +63,8 @@ def execute():
 
 	create_custom_fields(CUSTOM_FIELDS, update=True)
 	_create_roles()
-	seed_default_flows()  # Approval Flow for each default flow, created once
-	sync_workflow(DOCTYPE)  # workflow generated from the Approval Flow doctype
+	sync_workflow(DOCTYPE)  # workflow with its approval steps
+	approver_permissions()  # approvers can open the purchase orders they approve
 	frappe.db.commit()
 
 

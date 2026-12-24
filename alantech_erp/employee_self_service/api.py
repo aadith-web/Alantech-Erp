@@ -89,8 +89,7 @@ def get_my_policies():
 
 
 # ---------------------------------------------------------------------------------------------
-# Appraisal: the portal's "Submit Self Appraisal" row action. The appraisal itself is not edited
-# in the portal; the employee rates in a dialog (get_self_appraisal) and submits it in one step
+# Appraisal: "Submit Self Appraisal" in the portal and on the HR & Payroll form. The employee rates in a dialog (get_self_appraisal) and submits it in one step
 # (submit_self_appraisal): ratings saved, then the workflow action, rolled back together if the
 # year-end appraisal rules refuse it (setup/year_end_appraisal.py: every self rating filled).
 # ---------------------------------------------------------------------------------------------
@@ -115,7 +114,14 @@ def _own_self_appraisal(appraisal):
 			),
 			title=frappe._("Not in Self Appraisal"),
 		)
+	# goals approved since the appraisal was last saved: saving adds their KPI rows, so they are rated too
+	doc.sync_kpis()
 	return doc
+
+
+def _row_key(table, row):
+	"""KPI rows go by their goal: a row added just now has no name yet."""
+	return row.goal if table == "alt_kpis" else row.name
 
 
 @frappe.whitelist()
@@ -125,7 +131,7 @@ def get_self_appraisal(appraisal):
 		"name": doc.name,
 		"cycle": doc.appraisal_cycle,
 		"kpis": [
-			{"row": r.name, "label": r.goal_name or r.goal, "target": r.get("target"), "weight": r.get("weight"),
+			{"row": _row_key("alt_kpis", r), "label": r.goal_name or r.goal, "target": r.get("target"), "weight": r.get("weight"),
 			 "rating": r.get("self_rating") or 0}
 			for r in doc.get("alt_kpis") or []
 		],
@@ -143,8 +149,9 @@ def get_self_appraisal(appraisal):
 
 
 @frappe.whitelist(methods=["POST"])
-def submit_self_appraisal(appraisal, ratings, reflections=None):
-	"""ratings: {"alt_kpis": {row: 1..5}, "alt_competences": {row: 1..5}, "self_ratings": {row: 0..1}}"""
+def submit_self_appraisal(appraisal, ratings, reflections=None, draft=False):
+	"""ratings: {"alt_kpis": {goal: 1..5}, "alt_competences": {row: 1..5}, "self_ratings": {row: 0..1}}
+	draft: only save them, the appraisal stays with the employee."""
 	from frappe.model.workflow import apply_workflow
 
 	doc = _own_self_appraisal(appraisal)
@@ -153,9 +160,11 @@ def submit_self_appraisal(appraisal, ratings, reflections=None):
 		given = ratings.get(table) or {}
 		field = "rating" if table == "self_ratings" else "self_rating"
 		for row in doc.get(table) or []:
-			if row.name in given:
-				row.set(field, given[row.name])
+			if _row_key(table, row) in given:
+				row.set(field, given[_row_key(table, row)])
 	if reflections is not None:
 		doc.reflections = reflections
 	doc.save()
+	if frappe.utils.cint(draft):
+		return doc.workflow_state
 	return apply_workflow(doc, SUBMIT_SELF).get("workflow_state")

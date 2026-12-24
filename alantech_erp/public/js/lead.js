@@ -74,7 +74,7 @@ frappe.ui.form.on("Lead", {
   mobile_no: (frm) => alt_lead_check_mobile(frm, "mobile_no"),
   whatsapp_no: (frm) => alt_lead_check_mobile(frm, "whatsapp_no"),
 
-  // Mobile No / Email ID already used by another lead: Yes moves it to this lead, No cancels the save
+  // Mobile No / Email ID already used by another lead: not saved, with a link to that lead (new tab)
   async before_save(frm) {
     if (!frm.doc.mobile_no && !frm.doc.email_id) return;
     const args = { lead: frm.is_new() ? "" : frm.doc.name, mobile_no: frm.doc.mobile_no, email_id: frm.doc.email_id };
@@ -87,20 +87,34 @@ frappe.ui.form.on("Lead", {
     const lines = conflicts
       .map((c) => {
         const label = c.field === "mobile_no" ? __("Mobile No") : __("Email ID");
-        return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with lead")} <b>${frappe.utils.escape_html(c.lead_title)}</b></li>`;
+        const title = frappe.utils.escape_html(c.lead_title);
+        // no link to a lead of another team (the server leaves its ID out)
+        const lead = c.lead
+          ? `<a href="${frappe.utils.get_form_link("Lead", c.lead)}" target="_blank" rel="noopener"><b>${title}</b></a>`
+          : `<b>${title}</b>`;
+        return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with lead")} ${lead}</li>`;
       })
       .join("");
-    const message = `<ul>${lines}</ul>${__("Move it to this lead? Yes removes it from the lead above and gives that lead another value from its contact (if it has none, saving stops); No cancels saving.")}`;
-
-    const yes = await new Promise((resolve) => frappe.confirm(message, () => resolve(true), () => resolve(false)));
-    if (!yes) {
-      frappe.validated = false;
-      return;
-    }
-    await frappe.call({
-      method: "alantech_erp.sales.lead.release_lead_values",
-      args,
-      freeze: true,
+    frappe.validated = false;
+    frappe.msgprint({
+      title: __("Lead Already Exists"),
+      indicator: "orange",
+      message: `<ul>${lines}</ul>${__("Open the existing lead, or change the value here to save.")}`,
     });
   },
+});
+
+// Deal, Quotation, Lost Quotation and Converted are set by their document (sales/lead.py check_status_by_hand):
+// they are not in the list, except the one the Lead has now.
+const ALT_LEAD_SET_BY_DOCUMENT = ["Opportunity", "Quotation", "Lost Quotation", "Converted"];
+frappe.ui.form.on("Lead", {
+	refresh(frm) {
+		const df = frappe.meta.get_docfield("Lead", "status"); // the field itself, with every option
+		const options = String(df?.options || "").split("\n");
+		frm.set_df_property(
+			"status",
+			"options",
+			options.filter((o) => o === frm.doc.status || !ALT_LEAD_SET_BY_DOCUMENT.includes(o))
+		);
+	},
 });

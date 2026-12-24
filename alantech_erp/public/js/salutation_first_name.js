@@ -64,3 +64,6 @@ frappe.provide("alantech");
 // once the desk page is ready (frappe.ready exists only on website pages: calling it here threw and
 // stopped every script after this one in alantech_desk_bundle.js)
 $(() => alantech.preload_salutations());
+// frappe.ready exists on website pages only: called here it threw, and none of the scripts after this one
+// in alantech_desk_bundle.js ran (session timeout, Employee Self Service, sidebar)
+$(document).on("app_ready", () => alantech.preload_salutations());

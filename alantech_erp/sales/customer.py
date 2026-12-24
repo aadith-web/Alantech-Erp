@@ -2,7 +2,7 @@
 checks for Quotation / Sales Order). Mobile / email / GSTIN / name duplicates: sales/customer_unique.py.
 
 Customer Type
-Company / Partnership  Territory and Industry mandatory; Mobile No and Email ID (the Primary
+Company  Territory and Industry mandatory; Mobile No and Email ID (the Primary
           Contact's) mandatory, as for every customer.
 Individual  Industry hidden; GSTIN optional when Local (GST Category Unregistered without one).
 
@@ -154,7 +154,7 @@ def _skip_rules():
 
 
 def validate_customer_type(doc):
-	"""Company / Partnership: Territory and Industry mandatory."""
+	"""Company: Territory and Industry mandatory."""
 	if is_individual(doc):
 		return
 	meta = doc.meta
@@ -357,8 +357,16 @@ def address_problem(customer, gstin, html=True):
 
 def check_tax_details(customer, address=None, before=None):
 	"""Raise when the customer's tax details are not complete (Quotation approval, Sales Order)."""
+	problem = tax_problem(customer, address, before)
+	if problem:
+		frappe.throw(problem[0], title=problem[1])
+
+
+def tax_problem(customer, address=None, before=None):
+	"""(message, title) of what is missing in the customer's tax details, or None. Also shown on the form
+	as soon as the customer is picked (sales/party_check.py)."""
 	if not customer or not frappe.get_meta("Customer").has_field(TAX_TYPE_FIELD):
-		return
+		return None
 	values = frappe.db.get_value(
 		"Customer",
 		customer,
@@ -366,38 +374,39 @@ def check_tax_details(customer, address=None, before=None):
 		as_dict=True,
 	)
 	if not values:
-		return
+		return None
 	before = before or _("continuing")
 	link = get_link_to_form("Customer", customer)
 	tax_type = values.get(TAX_TYPE_FIELD)
 
 	if not tax_type:
-		frappe.throw(
+		return (
 			_("Set the Tax Type ({0} or {1}) of Customer {2} before {3}.").format(
 				_(TAX_LOCAL), _(TAX_OVERSEAS), link, before
 			),
-			title=_("Tax Type Required"),
+			_("Tax Type Required"),
 		)
 	if tax_type != TAX_LOCAL:
-		return
+		return None
 
 	# a customer under GST Category Unregistered has no GSTIN to check, even if an old one is still saved
 	gstin = None if values.get("gst_category") == UNREGISTERED_CATEGORY else values.get("gstin")
 	if _has_gst() and not gstin and gstin_required(values.get("customer_type"), values.get("gst_category")):
-		frappe.throw(
+		return (
 			_("Customer {0} is {1}: enter its GSTIN before {2}.").format(link, frappe.bold(_(TAX_LOCAL)), before),
-			title=_("GSTIN Required"),
+			_("GSTIN Required"),
 		)
 	problem = address_problem(customer, gstin)
 	if problem:
-		frappe.throw(_("Customer {0}: {1}").format(link, problem), title=_("Address Required"))
+		return _("Customer {0}: {1}").format(link, problem), _("Address Required")
 	if gstin and address and _address_has_gstin() and not frappe.db.get_value("Address", address, "gstin"):
-		frappe.throw(
+		return (
 			_("Address {0} has no GSTIN. Select the customer's GST address (GSTIN {1}) before {2}.").format(
 				get_link_to_form("Address", address), frappe.bold(gstin), before
 			),
-			title=_("GST Address Required"),
+			_("GST Address Required"),
 		)
+	return None
 
 
 def tax_type_from_gst(gst_category, gstin):

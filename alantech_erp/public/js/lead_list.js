@@ -78,7 +78,8 @@
 		}).get().filter(Boolean);
 		if (!names.length) return;
 
-		frappe.xcall(SUMMARY, { doctype: "Lead", names }).then((summary) => {
+		// the inactivity colours below wait for these cells
+		lv.__alt_lead_cells = frappe.xcall(SUMMARY, { doctype: "Lead", names }).then((summary) => {
 			rows.each(function () {
 				const $row = $(this);
 				const name = $row.find(".list-row-checkbox").data("name");
@@ -111,6 +112,83 @@
 					console.error("Lead activity columns:", e);
 				}
 			}
+			return result;
+		};
+	}
+
+	if (window.frappe && frappe.views && frappe.views.ListView) install();
+	else $(document).on("app_ready", install);
+})();
+
+// Leads without recent tasks or activities (CRM Settings > Lead Inactivity, sales/lead_inactivity.py):
+// an Inactive lead's row is red, one that is close to it is amber with the days that are left.
+(() => {
+	const STATE = "alantech_erp.sales.lead_inactivity.list_state";
+	const CLASSES = { inactive: "alt-lead-inactive", warning: "alt-lead-warning" };
+	const settings = (frappe.listview_settings["Lead"] = frappe.listview_settings["Lead"] || {});
+
+	const indicator = settings.get_indicator;
+	settings.get_indicator = function (doc) {
+		// guess_colour has no colour for it
+		if (doc.status === "Inactive") return [__("Inactive", null, "Lead"), "red", "status,=,Inactive"];
+		return indicator
+			? indicator.apply(this, arguments)
+			: [__(doc.status, null, "Lead"), frappe.utils.guess_colour(doc.status), "status,=," + doc.status];
+	};
+
+	if (!document.getElementById("alt-lead-inactivity-css")) {
+		const row = (cls) => `html body .page-container .frappe-list .result .list-row-container.${cls}`;
+		const paint = (cls, rgb) =>
+			`${row(cls)}{background-color:rgba(${rgb},.10)!important;box-shadow:inset 4px 0 0 rgb(${rgb})}`
+			+ `${row(cls)}:hover{background-color:rgba(${rgb},.18)!important}`
+			+ `${row(cls)}>.list-row{background-color:transparent!important}`
+			// the checkbox cell that stays in place while the table scrolls (alantech_branding alantech_table.css)
+			+ `${row(cls)}{--at-sticky-bg:rgba(${rgb},.10)!important}${row(cls)}:hover{--at-sticky-bg:rgba(${rgb},.18)!important}`;
+		const style = document.createElement("style");
+		style.id = "alt-lead-inactivity-css";
+		style.textContent = paint(CLASSES.inactive, "220,38,38") + paint(CLASSES.warning, "245,158,11")
+			// under the open activities, not beside them, so it is never cut off
+			+ `html body .list-row .alt-lead-open-warning{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px}`
+			+ `.alt-lead-days{flex:none;align-self:flex-start!important;margin:0!important;display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;white-space:nowrap;background:#f59e0b;color:#451a03}`;
+		document.head.appendChild(style);
+	}
+
+	function paint_rows(lv) {
+		const rows = {};
+		lv.$result.find(".list-row-container").each(function () {
+			const name = $(this).find(".list-row-checkbox").data("name");
+			if (name) rows[name] = $(this);
+		});
+		const names = Object.keys(rows);
+		if (!names.length) return;
+		Promise.all([frappe.xcall(STATE, { names }), lv.__alt_lead_cells]).then(([states]) => {
+			names.forEach((name) => {
+				const $row = rows[name];
+				const entry = states[name];
+				$row.removeClass(Object.values(CLASSES).join(" ")).find(".alt-lead-days").remove();
+				if (!entry) return;
+				$row.addClass(CLASSES[entry.state]);
+				if (entry.state !== "warning") return;
+				const left = entry.days_left;
+				const text = left < 1 ? __("Inactive at next check") : left === 1 ? __("1 day left") : __("{0} days left", [left]);
+				const $cell = $row.find(".alt-lead-open").first().addClass("alt-lead-open-warning");
+				$cell.children(".text-ink-gray-5").hide(); // "None"
+				$(`<span class="alt-lead-days"></span>`)
+					.text(text)
+					.attr("title", __("No task or activity since {0}. The lead moves to Inactive when the days are over.", [frappe.datetime.str_to_user(entry.last)]))
+					.appendTo($cell);
+			});
+		}).catch(() => {}); // the list works without the colours
+	}
+
+	function install() {
+		const proto = frappe.views.ListView.prototype;
+		if (proto.__alt_lead_inactivity) return;
+		proto.__alt_lead_inactivity = true;
+		const original = proto.render;
+		proto.render = function () {
+			const result = original.apply(this, arguments);
+			if (this.doctype === "Lead" && this.view === "List") paint_rows(this);
 			return result;
 		};
 	}

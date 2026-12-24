@@ -43,7 +43,7 @@ PENDING_MANAGER = "Pending Manager Approval"
 PENDING_LEVEL_2 = "Pending Level 2 Approval"
 PENDING_FINANCE = "Pending Finance Approval"  # Accounts Manager (above 10,00,000 and Purchase Order)
 PENDING_MD = "Pending Managing Director Approval"
-# every state that waits for an approver (the Approval Flow steps; sales/approval_routing.py)
+# every state that waits for an approver (the workflow's Approval Steps; sales/approval_routing.py)
 PENDING_STATES = (PENDING_MANAGER, PENDING_LEVEL_2, PENDING_FINANCE, PENDING_MD)
 REJECTED = "Rejected"
 APPROVED = "Approved"
@@ -59,6 +59,8 @@ LOCKED_STATES = (APPROVED, SENT_TO_CLIENT, CLIENT_APPROVED)
 REJECT_ACTION = "Reject"
 # Workflow action with optional approval remarks (Level 1 and Level 2)
 APPROVE_ACTION = "Approve"
+# Workflow > All Levels Approved By (Role): straight to Approved from any pending step
+APPROVE_ALL_ACTION = "Approve All Levels"
 # Quotation fields holding the approval remarks of each level
 APPROVAL_REMARKS_FIELDS = {
     LEVEL_1: "alt_level_1_remarks",
@@ -76,6 +78,7 @@ STAGE_APPROVAL = "Quotation Approval"
 STAGE_APPROVED = "Quotation Approved"
 STAGE_SENT = "Quotation Sent"
 STAGE_ACCEPTED = "Client Accepted"
+STAGE_QUALIFIED = "Qualified"  # final stage: the Sales Order is submitted
 STAGE_LOST = "Lost"
 
 # in pipeline order (Opportunity form offers only these)
@@ -86,6 +89,7 @@ SALES_STAGES = (
 	STAGE_APPROVED,
 	STAGE_SENT,
 	STAGE_ACCEPTED,
+	STAGE_QUALIFIED,
 	STAGE_LOST,
 )
 
@@ -117,7 +121,7 @@ def workflow_is_active():
 	return get_workflow_name("Quotation") == WORKFLOW_NAME
 
 # --------------------------------------------------------------------------- Customer rules (CRM-F04)
-# Customer Type: Company / Partnership (Zoho Account) or Individual (Zoho Contact).
+# Customer Type: Company (Zoho Account) or Individual (Zoho Contact).
 INDIVIDUAL = "Individual"
 # Mobile No and Email ID mandatory and unique across customers; GSTIN unique (sales/customer_unique.py).
 # Cleaned-up copies of the customer's mobile and email, unique in the database.

@@ -1,6 +1,6 @@
 """Common approver picker and leave cover for every approval workflow.
 
-Each approval flow is an Approval Flow doctype: for every pending workflow state it names the
+Each approval flow is the Approval Steps table of a Workflow: for every pending state it names the
 approver role and the fields that hold the picked approver and the user who acts now. Any role can
 be used (Sales Manager, Accounts Head, Operations Manager, Store In-Charge, ...), so the same code
 serves the sales documents and the purchase documents of the approval matrix.
@@ -10,14 +10,15 @@ enabled user holding the level's role in the company (not only the creator's lin
 
 Leave cover: an Approval Delegation (approver, covered by, from/to dates) sends that approver's
 approvals to the cover person for those dates:
-  - on submit, a picked approver who is away is replaced by the cover person (timeline note)
+  - on every step with a picked approver, one who is away is replaced by the cover person (timeline
+    note), except when the cover person made the document or approved an earlier level of it
   - daily, pending documents whose approver starts leave move to the cover person
   - the approver can move one pending document to another user of the same role (change_approver)
 
 The "acting" field always holds the user who acts now, so the workflow conditions, permissions and
 notifications keep working unchanged.
 
-To add a document: create its Approval Flow (steps, roles, picked/acting fields as custom fields).
+To add a document: add Approval Steps to its Workflow (roles, picked/acting fields as custom fields).
 """
 
 import frappe
@@ -28,7 +29,7 @@ DELEGATION_DOCTYPE = "Approval Delegation"
 
 # doctype -> {pending workflow state: {"role", "acting", "picked" (optional), "level"}}
 # acting: field with the user who acts now. picked: field with the user picked for this level.
-DEFAULT_FLOWS = {  # seed for the Approval Flow doctype (seed_default_flows); routing reads that doctype
+DEFAULT_FLOWS = {  # seed for the workflow's Approval Steps (default_steps); routing reads the workflow
 	"Quotation": {
 		"Pending Manager Approval": {
 			"level": "Level 1",
@@ -39,20 +40,20 @@ DEFAULT_FLOWS = {  # seed for the Approval Flow doctype (seed_default_flows); ro
 		"Pending Level 2 Approval": {
 			"level": "Level 2",
 			"role": "Accounts Manager",
-			"picked": "alt_level_2_user",
+			"picked": "alt_level_2_picked",
 			"acting": "alt_level_2_user",
 		},
 		# above 10,00,000 the Accounts Manager (picked; same field as the Level 2 step, bands never overlap)
 		"Pending Finance Approval": {
 			"level": "Level 2",
 			"role": "Accounts Manager",
-			"picked": "alt_level_2_user",
+			"picked": "alt_level_2_picked",
 			"acting": "alt_level_2_user",
 		},
 		"Pending Managing Director Approval": {
 			"level": "Level 3",
 			"role": "Managing Director Approver",
-			"picked": "alt_level_3_user",
+			"picked": "alt_level_3_picked",
 			"acting": "alt_level_3_user",
 		},
 	},
@@ -92,22 +93,22 @@ DEFAULT_BANDS = {
 
 
 def flows():
-	"""{doctype: {workflow state: step}} from the Approval Flow doctype (enabled flows only)."""
+	"""{doctype: {workflow state: step}} from the Approval Steps of the active workflows."""
 	result = {}
-	if not frappe.db.table_exists("Approval Flow"):  # migrate: the doctype is not created yet
+	if not frappe.db.table_exists("Approval Flow Step"):  # migrate: the table is not created yet
 		return result
 	rows = frappe.db.sql(
 		"""
-		select p.name, s.workflow_state, s.step_no, s.approver_role, s.picked_field, s.acting_field
+		select w.document_type, s.workflow_state, s.step_no, s.approver_role, s.picked_field, s.acting_field
 		from `tabApproval Flow Step` s
-		join `tabApproval Flow` p on p.name = s.parent
-		where p.enabled = 1
-		order by s.step_no
+		join `tabWorkflow` w on w.name = s.parent
+		where s.parenttype = 'Workflow' and w.is_active = 1
+		order by s.step_no, s.idx
 		""",
 		as_dict=True,
 	)
 	for r in rows:
-		result.setdefault(r.name, {}).setdefault(
+		result.setdefault(r.document_type, {}).setdefault(
 			r.workflow_state,
 			{
 				"level": f"Level {r.step_no}",
@@ -128,41 +129,35 @@ def approval_roles():
 	return {step["role"] for states in flows().values() for step in states.values()}
 
 
-def seed_default_flows():
-	"""Create the Approval Flow for each default flow that does not exist yet (safe to re-run)."""
-	for doctype, states in DEFAULT_FLOWS.items():
-		if frappe.db.exists("Approval Flow", doctype) or not frappe.db.exists("DocType", doctype):
-			continue
-		bands = DEFAULT_BANDS.get(doctype, {})
-		rows = []
-		for state, step in states.items():
-			for band_from, band_to in bands.get(state, [(0, 0)]):
-				rows.append(
-					{
-						"step_no": int(step["level"].split()[-1]),
-						"band_from": band_from,
-						"band_to": band_to,
-						"workflow_state": state,
-						"approver_role": step["role"],
-						"picked_field": step.get("picked"),
-						"acting_field": step.get("acting"),
-					}
-				)
-		frappe.get_doc(
-			{
-				"doctype": "Approval Flow",
-				"document_type": doctype,
-				"submitter_role": DEFAULT_SUBMITTER.get(doctype, "Employee"),
-				"steps": rows,
-			}
-		).insert(
-			ignore_permissions=True
-		)
+def default_steps(doctype):
+	"""(submitter role, approval step rows) a new workflow of `doctype` starts with."""
+	bands = DEFAULT_BANDS.get(doctype, {})
+	rows = []
+	for state, step in DEFAULT_FLOWS[doctype].items():
+		for band_from, band_to in bands.get(state, [(0, 0)]):
+			rows.append(
+				{
+					"step_no": int(step["level"].split()[-1]),
+					"band_from": band_from,
+					"band_to": band_to,
+					"workflow_state": state,
+					"approver_role": step["role"],
+					"picked_field": step.get("picked"),
+					"acting_field": step.get("acting"),
+				}
+			)
+	return DEFAULT_SUBMITTER[doctype], rows
 
 
 # --------------------------------------------------------------------------- who acts today
 def active_delegate(user, doctype=None, role=None, on=None):
-	"""The cover person for `user` on `on` (default today), for this document type and role, or None.
+	"""The cover person for `user` on `on` (default today), for this document type and role, or None."""
+	row = active_delegation(user, doctype, role, on)
+	return row.delegate if row else None
+
+
+def active_delegation(user, doctype=None, role=None, on=None):
+	"""The Approval Delegation (name, delegate) behind active_delegate, or None.
 
 	A delegation with a document type covers only that type; with a role, only that role. Blank
 	means all. The most specific delegation wins. To date blank = until further notice.
@@ -173,7 +168,7 @@ def active_delegate(user, doctype=None, role=None, on=None):
 	rows = frappe.get_all(
 		DELEGATION_DOCTYPE,
 		filters={"manager": user, "enabled": 1, "from_date": ["<=", on]},
-		fields=["delegate", "document_type", "approver_role", "to_date"],
+		fields=["name", "delegate", "document_type", "approver_role", "to_date"],
 		order_by="modified desc",
 	)
 	rows.sort(key=lambda r: (not r.document_type, not r.approver_role))  # most specific first
@@ -184,13 +179,27 @@ def active_delegate(user, doctype=None, role=None, on=None):
 			continue
 		if row.approver_role and role and row.approver_role != role:
 			continue
-		return row.delegate
+		if not frappe.db.get_value("User", row.delegate, "enabled"):
+			continue
+		if role and role not in frappe.get_roles(row.delegate):  # lost the role after the delegation
+			continue
+		return row
 	return None
 
 
 def effective_approver(user, doctype=None, role=None):
 	"""The user who acts for `user` now: their cover person while covered, else `user`."""
 	return active_delegate(user, doctype, role) or user
+
+
+def cover_for(doc, approver, role):
+	"""The user who acts for `approver` on this document: their cover person while covered, unless that
+	person cannot approve it (made the document, or approved an earlier level of it)."""
+	delegate = active_delegate(approver, doc.doctype, role)
+	if not delegate:
+		return approver
+	barred = {doc.owner} | {doc.get(f"alt_level_{level}_approver") for level in (1, 2, 3)}
+	return approver if delegate in barred else delegate
 
 
 def check_candidate(user, role, owner=None, current=None):
@@ -233,7 +242,7 @@ def route_picked(doc, step):
 	picked = step.get("picked")
 	if not picked or not doc.get(picked):
 		return None
-	return effective_approver(doc.get(picked), doc.doctype, step.get("role"))
+	return cover_for(doc, doc.get(picked), step.get("role"))
 
 
 def note_routing(doc, step):
@@ -243,8 +252,15 @@ def note_routing(doc, step):
 	if picked and acting and picked != acting:
 		doc.add_comment(
 			"Comment",
-			_("{0} is on leave. Approval routed to {1}.").format(
+			_("{0} delegated their approvals. Approval routed to {1}.").format(
 				frappe.utils.get_fullname(picked), frappe.utils.get_fullname(acting)
+			),
+		)
+	elif picked and (delegate := active_delegate(picked, doc.doctype, step.get("role"))):
+		doc.add_comment(
+			"Comment",
+			_("{0} delegated their approvals to {1}, who made this document or approved it before. Approval stays with {0}.").format(
+				frappe.utils.get_fullname(picked), frappe.utils.get_fullname(delegate)
 			),
 		)
 
@@ -334,7 +350,7 @@ def change_approver(doctype, name, new_user, reason):
 		)
 
 	check_candidate(new_user, step["role"], owner=doc.owner, current=current)
-	acting = effective_approver(new_user, doctype, step.get("role"))
+	acting = cover_for(doc, new_user, step.get("role"))
 
 	if step.get("picked"):
 		doc.db_set(step["picked"], new_user, update_modified=False)
@@ -370,6 +386,7 @@ def sync_covers():
 	straight away on pending documents.
 	"""
 	from alantech_erp.sales.approval_request import record_reassignment
+	from alantech_erp.sales.quotation import _notify
 
 	for doctype, states in flows().items():
 		for state, step in states.items():
@@ -383,18 +400,22 @@ def sync_covers():
 			)
 			for row in rows:
 				approver = row.get(picked)
-				desired = effective_approver(approver, doctype, step.get("role"))
+				if row.get(acting) == approver and not active_delegate(approver, doctype, step.get("role")):
+					continue
+				doc = frappe.get_doc(doctype, row.name)
+				desired = cover_for(doc, approver, step.get("role"))
 				if row.get(acting) == desired:
 					continue
 				frappe.db.set_value(doctype, row.name, acting, desired, update_modified=False)
 				if desired != approver:
-					reason = _("{0} is on leave").format(frappe.utils.get_fullname(approver))
+					reason = _("{0} delegated their approvals").format(frappe.utils.get_fullname(approver))
 					note = _("{0}. Approval moved to {1}.").format(reason, frappe.utils.get_fullname(desired))
 				else:
-					reason = _("Cover ended")
-					note = _("Cover ended. Approval back to {0}.").format(frappe.utils.get_fullname(desired))
-				frappe.get_doc(doctype, row.name).add_comment("Comment", note)
+					reason = _("Delegation ended")
+					note = _("Delegation ended. Approval back to {0}.").format(frappe.utils.get_fullname(desired))
+				doc.add_comment("Comment", note)
 				record_reassignment(doctype, row.name, reason)
+				_notify(desired, doc, _("{0} {1} is waiting for your approval").format(_(doctype), row.name), note)
 
 
 def sweep_leave_reassignments():
