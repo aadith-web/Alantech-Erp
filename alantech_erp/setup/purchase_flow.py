@@ -24,6 +24,23 @@ DOCTYPE = "Purchase Order"
 _LOCKED_WHILE_WAITING = "[" + ", ".join(f"'{s}'" for s in DEFAULT_FLOWS[DOCTYPE]) + "].includes(doc.workflow_state)"
 
 CUSTOM_FIELDS = {
+		# RFQ mandatory before PO (purchase/rfq_rule.py)
+	"Company": [
+		{
+			"fieldname": "alt_require_rfq_before_po",
+			"label": "Require RFQ before Purchase Order",
+			"fieldtype": "Check",
+			"insert_after": "country",
+		},
+	],
+	"Item": [
+		{
+			"fieldname": "alt_rfq_exempt",
+			"label": "Exempt from RFQ Rule",
+			"fieldtype": "Check",
+			"insert_after": "is_stock_item",
+		},
+	],
 	DOCTYPE: [
 		{
 			"fieldname": "alt_ops_manager",

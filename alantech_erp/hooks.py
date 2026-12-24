@@ -869,8 +869,11 @@ doc_events = {
     # Sales flow: Lead -> Customer -> Estimation -> Quotation (manager + client approval) -> Sales Order
     # Purchase Order: picked operations approver (cover aware), see purchase/purchase_order.py
     "Purchase Order": {
-        "validate": "alantech_erp.purchase.purchase_order.validate",
-        # submitted only through its approval (sales/workflow_guard.py)
+        "validate": [
+            "alantech_erp.purchase.purchase_order.validate",
+            "alantech_erp.purchase.rfq_rule.validate",
+        ],
+        "before_update_after_submit": "alantech_erp.purchase.rfq_rule.validate", 
         "before_submit": "alantech_erp.sales.workflow_guard.check",
         "before_cancel": "alantech_erp.sales.workflow_guard.check",
     },
