@@ -15,6 +15,7 @@ Runs on every `bench migrate` (after_migrate in hooks.py).
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.permissions import add_permission, update_permission_property
 
 from alantech_erp.sales.approval_routing import DEFAULT_FLOWS
 from alantech_erp.setup.approval_permissions import execute as approver_permissions
@@ -24,7 +25,7 @@ DOCTYPE = "Purchase Order"
 _LOCKED_WHILE_WAITING = "[" + ", ".join(f"'{s}'" for s in DEFAULT_FLOWS[DOCTYPE]) + "].includes(doc.workflow_state)"
 
 CUSTOM_FIELDS = {
-		# RFQ mandatory before PO (purchase/rfq_rule.py)
+	# RFQ mandatory before PO (purchase/rfq_rule.py)
 	"Company": [
 		{
 			"fieldname": "alt_require_rfq_before_po",
@@ -83,7 +84,14 @@ def execute():
 	_create_roles()
 	sync_workflow(DOCTYPE)  # workflow with its approval steps
 	approver_permissions()  # approvers can open the purchase orders they approve
+	_allow_rfq_setting()
 	frappe.db.commit()
+
+
+def _allow_rfq_setting():
+	"""Purchase Manager turns "Require RFQ before Purchase Order" on or off on the Company."""
+	add_permission("Company", "Purchase Manager", 0)  # keeps the other roles' rights
+	update_permission_property("Company", "Purchase Manager", 0, "write", 1)
 
 
 def _create_roles():
