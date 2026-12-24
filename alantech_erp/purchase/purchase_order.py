@@ -1,6 +1,6 @@
 """Purchase Order approval: picked Operations Manager (with cover), then the role steps by band.
 
-The steps and band limits come from the Approval Flow doctype; the workflow is generated from it
+The steps and band limits are the Approval Steps of the workflow, whose transitions are built from them
 (setup/approval_workflow.py). The band is stored on the PO while it is a draft (or rejected).
 """
 

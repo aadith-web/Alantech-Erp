@@ -349,7 +349,9 @@ def on_update(doc, method=None):
 	name = doc.employee_name or doc.employee
 	if new == MANAGER:
 		manager = manager_approval.share_with_manager(doc)
-		if old == SELF:
+		if not manager:  # no Reports To with a login: HR takes the manager's step
+			notify_hr(doc, _("{0} has no reporting manager with a login: the Manager Review is with HR").format(name))
+		elif old == SELF:
 			manager_approval.notify(manager, doc, _("Self appraisal of {0} is ready for your review").format(name))
 		else:
 			manager_approval.notify(manager, doc, _("Appraisal of {0} was returned to you by HR").format(name))
@@ -357,9 +359,13 @@ def on_update(doc, method=None):
 		manager_approval.notify(manager_approval.employee_user(doc.employee), doc,
 			_("Your appraisal {0} was returned for changes").format(doc.name))
 	elif new == HR_REVIEW:
-		for user in get_users_with_role(HR_MANAGER):
-			if user != "Administrator":
-				manager_approval.notify(user, doc, _("Appraisal of {0} is ready for HR review").format(name))
+		notify_hr(doc, _("Appraisal of {0} is ready for HR review").format(name))
+
+
+def notify_hr(doc, subject):
+	for user in get_users_with_role(HR_MANAGER):
+		if user != "Administrator":
+			manager_approval.notify(user, doc, subject)
 
 
 def on_submit(doc, method=None):

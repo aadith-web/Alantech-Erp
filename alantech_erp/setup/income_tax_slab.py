@@ -13,6 +13,9 @@ On every save of an assignment (form, the Create / Edit Salary Structure popups,
   Selector (Old regime). Only a slab this hook picked for an earlier From Date of the same draft is
   picked again when the From Date changes.
 
+The form shows the same slab as soon as the From Date is set (public/js/salary_structure_assignment.js).
+A submitted assignment is not changed: the field is fixed after submit.
+
 hooks.py: doc_events Salary Structure Assignment before_validate (HRMS's validate refuses an empty slab
 when the structure has a tax component, so it is filled before that runs).
 """
@@ -49,10 +52,12 @@ def set_income_tax_slab(doc, method=None):
 	"""Salary Structure Assignment.before_validate."""
 	if doc.docstatus == 2 or not doc.from_date:
 		return
+	before = doc.get_doc_before_save()
+	if before and before.docstatus == 1:
+		return
 	slab = get_applicable_slab(doc.from_date, doc.company, doc.currency)
 
 	if doc.income_tax_slab:
-		before = doc.get_doc_before_save()
 		date_changed = before and getdate(before.from_date) != getdate(doc.from_date)
 		was_auto = (
 			date_changed
@@ -82,10 +87,11 @@ def set_income_tax_slab(doc, method=None):
 
 
 @frappe.whitelist()
-def get_slab_for_popup(from_date, company=None):
-	"""Create / Edit Salary Structure popups: the slab the assignment will get on save for
+def get_slab_for_popup(from_date, company=None, currency=None):
+	"""Create / Edit Salary Structure popups and the assignment form: the slab the assignment will get on save for
 	`from_date` (same rule as set_income_tax_slab), shown read-only before it is created."""
 	frappe.has_permission("Salary Structure Assignment", "create", throw=True)
 	company = company or frappe.defaults.get_user_default("Company")
-	currency = frappe.get_cached_value("Company", company, "default_currency") if company else None
+	if not currency and company:
+		currency = frappe.get_cached_value("Company", company, "default_currency")
 	return get_applicable_slab(from_date, company, currency)

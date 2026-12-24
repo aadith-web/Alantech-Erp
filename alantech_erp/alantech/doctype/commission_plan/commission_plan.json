@@ -57,7 +57,7 @@
   },
   {
    "default": "Sales Invoice",
-   "description": "Opportunity: the Won Amount of each Deal won (Zoho closed-won deals). Payment Received: only the paid share of each invoice counts",
+   "description": "Deal: the Won Amount of each Deal won (Zoho closed-won deals). Payment Received: only the paid share of each invoice counts",
    "fieldname": "basis",
    "fieldtype": "Select",
    "in_list_view": 1,

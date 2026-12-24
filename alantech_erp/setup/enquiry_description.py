@@ -6,11 +6,18 @@ text of its Lead. A Customer made from a Lead takes it from Customer.lead_name; 
 takes it from its Lead (party) or, for a Customer, from that Customer's Lead. A later change on the
 Lead reaches a Customer or Quotation when it is next saved; a Deal keeps the text it was given.
 
+Mandatory on the Lead for whoever saves one (form, API); not for a Lead made in the background, e.g.
+from an email, an appointment or the Zoho import, which has no such text (lead_validate).
+
 Runs after migrate (hooks.py after_migrate) and creates the fields on each run.
 """
 
 import frappe
+from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.utils import cstr
+
+from alantech_erp.setup.saved_by_user import saved_by_user
 
 FIELD = "enquiry_description"
 
@@ -22,6 +29,8 @@ CUSTOM_FIELDS = {
             "fieldtype": "Small Text",
             "insert_after": "lead_name",
             "in_list_view": 1,
+            # the form's red asterisk and check; the server's check is lead_validate
+            "mandatory_depends_on": "eval:1",
         },
     ],
     "Customer": [
@@ -61,6 +70,16 @@ def execute():
     if frappe.db.exists("Custom Field", name) and frappe.db.get_value("Custom Field", name, "read_only"):
         frappe.db.set_value("Custom Field", name, "read_only", 0)
         frappe.clear_cache(doctype="Opportunity")
+
+
+def lead_validate(doc, method=None):
+    """Lead validate: Enquiry Description is mandatory when a person saves the Lead."""
+    if not cstr(doc.get(FIELD)).strip() and saved_by_user("Lead"):
+        frappe.throw(
+            _("Enter the {0} of the lead.").format(frappe.bold(_("Enquiry Description"))),
+            frappe.MandatoryError,
+            title=_("Enquiry Description Required"),
+        )
 
 
 def sync(doc, method=None):

@@ -18,11 +18,20 @@ import re
 import frappe
 from erpnext.crm.doctype.lead.lead import Lead
 from frappe import _
-from frappe.utils import cstr, comma_and, escape_html, get_link_to_form, now_datetime
+from frappe.utils import cstr, comma_and, escape_html, now_datetime
+
+from alantech_erp.setup.change_log import StatusTrail
 
 # Phone fields checked as mobile numbers, with the label named in the message
 MOBILE_FIELDS = {"mobile_no": "Mobile No", "whatsapp_no": "WhatsApp"}
 NOT_QUALIFIED = "Not Qualified"
+# status -> (ERPNext's check that the document exists, what to do instead)
+SET_BY_DOCUMENT = {
+	"Opportunity": ("has_opportunity", "It is set when a Deal is created for this Lead."),
+	"Quotation": ("has_quotation", "It is set when a Quotation is created for this Lead."),
+	"Lost Quotation": ("has_lost_quotation", "It is set when a Quotation of this Lead is lost."),
+	"Converted": ("has_customer", "It is set when a Customer is created from this Lead: use Create > Customer."),
+}
 
 
 def validate(doc, method=None):
@@ -71,15 +80,52 @@ def mobile_search_text(*numbers):
 	return " ".join(dict.fromkeys(p for p in parts if p))
 
 
-class AlantechLead(Lead):
+
+def mobile_search_text(*numbers):
+	"""Digits-only copy of Mobile No / WhatsApp for the list search (Lead.mobile_search): country
+	code + number, the number with its trunk 0 and the number alone, so a search finds +971-50...,
+	00971... and 050... alike. Searched with the digits only (listSearch.js alt_search_digit_fields)."""
+	import phonenumbers
+
+	parts = []
+	for number in numbers:
+		raw = cstr(number).strip()
+		if not raw:
+			continue
+		try:
+			parsed = phonenumbers.parse(raw)
+			national = phonenumbers.national_significant_number(parsed)
+			parts += [f"{parsed.country_code}{national}", f"0{national}", national]
+		except phonenumbers.NumberParseException:
+			parts.append(re.sub(r"\D", "", raw))
+	return " ".join(dict.fromkeys(p for p in parts if p))
+
+
+class AlantechLead(StatusTrail, Lead):
 	"""ERPNext makes a Contact for a new Lead. A Lead with neither Mobile No nor Email ID gets none,
 	so no empty Contact is left behind. The Contact is made later by on_update, once a save adds
 	a Mobile No or Email ID to a Lead that has no Contact."""
 
 	def validate(self):
+		self.check_status_by_hand()  # first: ERPNext would quietly turn the first three into Open
 		super().validate()
 		self.check_mobile_no_is_unique()
 		self.check_not_qualified()
+
+	def check_status_by_hand(self):
+		"""Deal, Quotation, Lost Quotation and Converted follow the document they are named after: ERPNext sets
+		them when it is made. Nobody picks them. A Lead that has one already can still be saved, and old
+		records may be imported with it."""
+		if self.status not in SET_BY_DOCUMENT or frappe.flags.in_import:
+			return
+		if not self.is_new() and not self.has_value_changed("status"):
+			return
+		check, message = SET_BY_DOCUMENT[self.status]
+		if self.is_new() or not getattr(self, check)():
+			frappe.throw(
+				_("Status {0} cannot be selected. {1}").format(frappe.bold(_(self.status, context="Lead")), _(message)),
+				title=_("Status Set Automatically"),
+			)
 
 	def check_not_qualified(self):
 		"""Not Qualified needs a new row in the Notes table. Setting it records who and when (alt_qualified_by / alt_qualified_on)."""
@@ -94,10 +140,10 @@ class AlantechLead(Lead):
 
 	def check_mobile_no_is_unique(self):
 		"""Same number in another format ("+91 98470 12345" / "09847012345") counts as the same Mobile No."""
-		from alantech_erp.sales.customer_unique import mobile_key
+		from alantech_erp.sales.customer_unique import mobile_key, new_tab_link
 
 		# New leads and changed numbers only: a save that leaves the number as it is is not blocked
-		# by an older duplicate (the Yes / No prompt works the same way, see find_lead_conflicts)
+		# by an older duplicate (the check before save works the same way, see find_lead_conflicts)
 		if not (self.is_new() or self.has_value_changed("mobile_no")):
 			return
 		key = mobile_key(self.mobile_no) if self.mobile_no else None
@@ -114,7 +160,7 @@ class AlantechLead(Lead):
 		if not duplicates:
 			return
 		links = [
-			frappe.bold(get_link_to_form("Lead", d.name, f"{escape_html(d.title or d.lead_name or d.name)} ({d.name})"))
+			frappe.bold(new_tab_link("Lead", d.name, f"{escape_html(d.title or d.lead_name or d.name)} ({d.name})"))
 			for d in duplicates
 		]
 		frappe.throw(
@@ -124,6 +170,8 @@ class AlantechLead(Lead):
 
 	def check_email_id_is_unique(self):
 		"""ERPNext's check, but the message names each lead (its title and ID) that already has the email."""
+		from alantech_erp.sales.customer_unique import new_tab_link
+
 		if not (self.is_new() or self.has_value_changed("email_id")):
 			return  # new leads and changed emails only, as the Mobile No check
 		if not self.email_id or frappe.db.get_single_value("CRM Settings", "allow_lead_duplication_based_on_emails"):
@@ -137,7 +185,7 @@ class AlantechLead(Lead):
 		if not duplicates:
 			return
 		links = [
-			frappe.bold(get_link_to_form("Lead", d.name, f"{escape_html(d.title or d.lead_name or d.name)} ({d.name})"))
+			frappe.bold(new_tab_link("Lead", d.name, f"{escape_html(d.title or d.lead_name or d.name)} ({d.name})"))
 			for d in duplicates
 		]
 		frappe.throw(
@@ -151,7 +199,7 @@ class AlantechLead(Lead):
 		return super().create_contact()
 
 
-# --------------------------------------------------------------------------- Yes / No before save
+# --------------------------------------------------------------------------- check before save (lead.js)
 def _lead_conflicts(lead, mobile_no=None, email_id=None):
 	"""Other leads that already have this Mobile No / Email ID (numbers compared after cleaning up)."""
 	from alantech_erp.sales.customer_unique import email_key, mobile_key
@@ -184,7 +232,7 @@ def _lead_conflicts(lead, mobile_no=None, email_id=None):
 
 @frappe.whitelist()
 def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
-	"""Shown as Yes / No before a lead is saved with a Mobile No / Email ID another lead has.
+	"""Shown before a lead is saved with a Mobile No / Email ID another lead has, with a link to that lead.
 	A value the saved lead already has is not checked again: an older duplicate must not block
 	saving a change to another field."""
 	from alantech_erp.sales.customer_unique import email_key, mobile_key
@@ -196,96 +244,14 @@ def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
 			mobile_no = None
 		if email_id and email_key(email_id) == email_key(saved.get("email_id")):
 			email_id = None
+	if frappe.db.get_single_value("CRM Settings", "allow_lead_duplication_based_on_emails"):
+		email_id = None  # as check_email_id_is_unique
 	rows = _lead_conflicts(lead or None, mobile_no, email_id)
 	for row in rows:  # leads the user may not open: no name, no link
 		if not frappe.has_permission("Lead", "read", row["lead"]):
 			row["lead"] = None
 			row["lead_title"] = _("a lead in another team")
 	return rows
-
-
-@frappe.whitelist()
-def release_lead_values(lead=None, mobile_no=None, email_id=None):
-	"""Yes in the prompt: take the Mobile No / Email ID off the other leads (and their contacts), so this
-	lead can have it. Each other lead gets another value from its contacts; if it has none, nothing
-	is changed and the save is stopped with a message."""
-	from alantech_erp.sales.customer_unique import email_key, mobile_key
-
-	frappe.has_permission("Lead", "write", throw=True)
-	mkey = mobile_key(mobile_no) if mobile_no else None
-	ekey = email_key(email_id) if email_id else None
-	names = sorted({c["lead"] for c in _lead_conflicts(lead or None, mobile_no, email_id)})
-	for name in names:  # a lead in another team is not changed from here (the save stops)
-		if not frappe.has_permission("Lead", "write", name):
-			frappe.throw(
-				_("A lead in another team has this Mobile No / Email ID. Ask its owner to change it, then save this lead."),
-				title=_("Lead In Another Team"),
-			)
-	plans = [_lead_release_plan(name, mkey, ekey) for name in names]
-	for plan in plans:
-		_apply_lead_release(plan, mkey, ekey)
-	return names
-
-
-def _lead_release_plan(name, mkey, ekey):
-	from alantech_erp.sales.customer_unique import email_key, mobile_key
-
-	contact_names = frappe.get_all(
-		"Dynamic Link",
-		filters={"parenttype": "Contact", "link_doctype": "Lead", "link_name": name},
-		pluck="parent",
-	)
-	contacts = [frappe.get_doc("Contact", c) for c in sorted(set(contact_names))]
-	current = frappe.db.get_value("Lead", name, ["mobile_no", "email_id", "title", "lead_name"], as_dict=True) or {}
-	plan = {"name": name, "title": current.get("title") or current.get("lead_name") or name, "contacts": contacts, "new_mobile": None, "new_email": None}
-
-	def replacement(table, field, key_of, key):
-		return next(
-			(getattr(r, field) for c in contacts for r in c.get(table) or []
-				if getattr(r, field) and key_of(getattr(r, field)) != key),
-			None,
-		)
-
-	if mkey and mobile_key(current.get("mobile_no")) == mkey:
-		plan["new_mobile"] = replacement("phone_nos", "phone", mobile_key, mkey)
-		if not plan["new_mobile"]:
-			frappe.throw(
-				_("Lead {0} has no other Mobile No. Add a new Mobile No to it first, then save this lead.").format(
-					get_link_to_form("Lead", name, plan["title"])
-				),
-				title=_("Cannot Move Mobile No"),
-			)
-	if ekey and email_key(current.get("email_id")) == ekey:
-		plan["new_email"] = replacement("email_ids", "email_id", email_key, ekey)
-		if not plan["new_email"]:
-			frappe.throw(
-				_("Lead {0} has no other Email ID. Add a new Email ID to it first, then save this lead.").format(
-					get_link_to_form("Lead", name, plan["title"])
-				),
-				title=_("Cannot Move Email ID"),
-			)
-	return plan
-
-
-def _apply_lead_release(plan, mkey, ekey):
-	from alantech_erp.sales.customer_unique import email_key, mobile_key
-
-	for contact in plan["contacts"]:
-		contact.set("phone_nos", [r for r in contact.phone_nos if not (mkey and mobile_key(r.phone) == mkey)])
-		contact.set("email_ids", [r for r in contact.email_ids if not (ekey and email_key(r.email_id) == ekey)])
-		if mkey and mobile_key(contact.mobile_no) == mkey:
-			contact.mobile_no = plan["new_mobile"] or ""
-		if ekey and email_key(contact.email_id) == ekey:
-			contact.email_id = plan["new_email"] or ""
-		contact.save(ignore_permissions=True)
-
-	values = {}
-	if plan["new_mobile"]:
-		values["mobile_no"] = plan["new_mobile"]
-	if plan["new_email"]:
-		values["email_id"] = plan["new_email"]
-	if values:
-		frappe.db.set_value("Lead", plan["name"], values, update_modified=False)
 
 
 def address_on_update(doc, method=None):

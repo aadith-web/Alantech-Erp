@@ -30,6 +30,10 @@ function po_add_change_approver_button(frm) {
 			if (!step || !step.acting) return;
 			if (frappe.session.user !== step.acting && !frappe.user_roles.includes("System Manager")) return;
 			frm.add_custom_button(__("Change Approver"), () => po_show_change_approver(frm, step));
+			// all approvals for a period, not only this order (Approval Delegation)
+			frm.add_custom_button(__("Delegate Approvals"), () =>
+				frappe.new_doc("Approval Delegation", { manager: step.acting })
+			);
 		},
 	});
 }

@@ -112,7 +112,12 @@ class TestDesignationRoles(IntegrationTestCase):
 			if frappe.db.exists("Role Profile", p):
 				self.assertTrue(frappe.db.exists("User Role Profile", {"role_profile": p}), p)
 
+	def _needs(self):
+		"""Rights added to the matrix (setup/role_needs.py)."""
+		return dr.role_needs.collect(_spec(), self.designations)
+
 	def test_custom_docperm_rows_match_matrix(self):
+		needs = self._needs()
 		for d in self.designations:
 			for doctype, words in _matrix_doctypes(d).items():
 				want = dr.designation_rights(doctype, words)
@@ -121,7 +126,8 @@ class TestDesignationRoles(IntegrationTestCase):
 				)
 				for right in dr.RIGHTS:
 					got = (row or {}).get(right) or 0
-					self.assertEqual(got, want.get(right, 0), f"{d} {doctype}.{right}")
+					added = right in needs.get(doctype, {}).get(d, ())
+					self.assertEqual(got, 1 if added else want.get(right, 0), f"{d} {doctype}.{right}")
 
 	def test_other_roles_only_select_on_matrix_doctypes(self):
 		keep = dr.PROTECTED_ROLES | dr.PORTAL_ROLES | dr.SELF_SERVICE_ROLES | set(self.designations)
@@ -156,9 +162,12 @@ class TestDesignationRoles(IntegrationTestCase):
 		roles = set(frappe.get_roles(TEST_USER))
 		self.assertIn(designation, roles)
 
+		needs = self._needs()
 		frappe.set_user(TEST_USER)
 		for doctype, words in _matrix_doctypes(designation).items():
 			want = dr.designation_rights(doctype, words)
+			for role in roles:
+				want.update(dict.fromkeys(needs.get(doctype, {}).get(role, ()), 1))
 			for right in ("read", "write", "create", "delete"):
 				self.assertEqual(
 					bool(frappe.has_permission(doctype, right)), bool(want.get(right)), f"{designation} {doctype}.{right}"

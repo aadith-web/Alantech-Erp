@@ -6,18 +6,20 @@ when it is (re)submitted for approval; the workflow transitions only show for th
 
 Approve asks for optional remarks (set_approval_remarks, before the workflow action). Approved is
 still a draft: only the owner can edit it, to apply those remarks, and the items, prices,
-discounts and taxes stay as approved (check_approved_changes). Send to Client submits it.
+discounts and taxes stay as approved (check_approved_changes). Send to Client emails and submits it
+(sales/quotation_email.py).
 """
 
 import frappe
 from frappe import _
-from frappe.utils import cstr, flt, get_link_to_form, now_datetime, nowdate
+from frappe.utils import cint, cstr, flt, get_link_to_form, now_datetime, nowdate
 
 from alantech_erp.alantech.email_design import wrap
 
 from alantech_erp.sales import (
 	APPROVAL_REMARKS_FIELDS,
 	APPROVE_ACTION,
+	APPROVE_ALL_ACTION,
 	APPROVED,
 	CLIENT_APPROVED,
 	DRAFT,
@@ -49,7 +51,7 @@ def validate(doc, method=None):
 # --------------------------------------------------------------------------- approvers (hierarchy)
 def assign_approvers(doc):
 	"""Level 1: the Sales Manager picked on the quotation (or their delegate while on leave).
-	Levels 2 and 3 are picked in the approval popups (Approval Flow roles).
+	Levels 2 and 3 are picked in the approval popups (roles of the workflow's Approval Steps).
 
 	The picker is pre-filled with the creator's tree manager when it is empty (sales/approval_routing.py).
 	"""
@@ -90,10 +92,10 @@ def check_approver(doc, field, level):
 def track_approval(doc):
 	"""Keep the approval band current and record who approved / rejected at each level.
 
-	The band (Approval Flow bands by grand total) decides the steps; the workflow's Approve
+	The band (the workflow's Approval Steps by grand total) decides the steps; the workflow's Approve
 	transitions check it. Runs in validate, so it covers the workflow buttons as well as API / import saves.
 	"""
-	from alantech_erp.sales.approval_routing import note_routing, step_for, validate_picked
+	from alantech_erp.sales.approval_routing import note_routing, route_picked, step_for, validate_picked
 	from alantech_erp.setup.approval_workflow import set_band
 
 	if not workflow_is_active():
@@ -122,8 +124,13 @@ def track_approval(doc):
 
 	if old in PENDING_STATES:
 		step = step_for("Quotation", old)
-		check_approver(doc, step.get("acting"), step["level"])
-		if new == APPROVED or new in PENDING_STATES:
+		if for_all_levels(doc, old, new):
+			check_approver(doc, None, step["level"])  # not their own quotation
+			if new == APPROVED:
+				_record_all_levels(doc, step["level"], user)
+		else:
+			check_approver(doc, step.get("acting"), step["level"])
+		if (new == APPROVED or new in PENDING_STATES) and not for_all_levels(doc, old, new):
 			_record_approval(doc, step["level"], user)
 
 	if new == REJECTED:
@@ -162,9 +169,50 @@ def track_approval(doc):
 		set_band(doc)
 		doc.alt_rejection_remarks = None
 		doc.alt_rejected_by = None
+	elif new in PENDING_STATES:
+		# next level: the approver picked in the popup, or the person they delegated to
+		step = step_for("Quotation", new)
+		if step and step.get("picked"):
+			validate_picked(doc, step)
+			doc.set(step["acting"], route_picked(doc, step))
+			note_routing(doc, step)
 
 
-MAX_LEVELS = 3  # Approval Flow levels with an approver field on the quotation (alt_level_N_user)
+def for_all_levels(doc, old, new):
+	"""The user approves for every level, or rejects, by the workflow's All Levels Approved By (Role).
+	The approver of the step approving the last level is an ordinary approval."""
+	from alantech_erp.sales.approval_routing import step_for
+	from alantech_erp.setup.approval_workflow import is_full_approver
+
+	if new not in (APPROVED, REJECTED) or not is_full_approver("Quotation"):
+		return False
+	step = step_for("Quotation", old) or {}
+	acting = doc.get(step["acting"]) if step.get("acting") else None
+	last = new == REJECTED or _levels_from(doc, step.get("level")) == [_number(step.get("level"))]
+	return not (acting == frappe.session.user and last)
+
+
+def _number(level):
+	return int(str(level or LEVEL_1).split()[-1])
+
+
+def _levels_from(doc, level):
+	"""The levels this quotation still needs, from `level` on."""
+	from alantech_erp.setup.approval_workflow import BAND_FIELD, band_steps, flow_rows
+
+	bands = dict(band_steps(flow_rows("Quotation")))
+	steps = bands.get(cint(doc.get(BAND_FIELD))) or []
+	return sorted({cint(s["step_no"]) for s in steps if cint(s["step_no"]) >= _number(level)}) or [_number(level)]
+
+
+def _record_all_levels(doc, level, user):
+	for number in _levels_from(doc, level):
+		if doc.meta.has_field(f"alt_level_{number}_approver"):
+			doc.set(f"alt_level_{number}_approver", user)
+			doc.set(f"alt_level_{number}_approved_on", now_datetime())
+
+
+MAX_LEVELS = 3  # approval levels with an approver field on the quotation (alt_level_N_user)
 
 
 def _record_approval(doc, level, user):
@@ -247,12 +295,14 @@ def set_approval_remarks(name, remarks=None):
 	from alantech_erp.sales.approval_routing import step_for
 
 	doc = frappe.get_doc("Quotation", name)
-	if not any(t.action == APPROVE_ACTION for t in get_transitions(doc)):
+	actions = {t.action for t in get_transitions(doc)}
+	if not actions & {APPROVE_ACTION, APPROVE_ALL_ACTION}:
 		frappe.throw(_("You cannot approve this quotation in its current state."), frappe.PermissionError)
 	step = step_for("Quotation", doc.get("workflow_state"))
 	if not step:
 		frappe.throw(_("You cannot approve this quotation in its current state."), frappe.PermissionError)
-	check_approver(doc, step.get("acting"), step["level"])
+	# checked again when the action itself is saved (track_approval)
+	check_approver(doc, None if APPROVE_ALL_ACTION in actions else step.get("acting"), step["level"])
 	field = APPROVAL_REMARKS_FIELDS[step["level"]]
 	if doc.meta.has_field(field):
 		doc.db_set(field, cstr(remarks).strip() or None, update_modified=False)
@@ -286,7 +336,7 @@ def set_rejection_remarks(name, remarks):
 
 
 def _level_of(state):
-	""""Level n" of a pending state from the Approval Flow ("" when the state is not an approval step)."""
+	""""Level n" of a pending state from the workflow's Approval Steps ("" when the state is not an approval step)."""
 	from alantech_erp.sales.approval_routing import step_for
 
 	step = step_for("Quotation", state) if state in PENDING_STATES else None
@@ -353,26 +403,26 @@ def on_change(doc, method=None):
 		)
 	elif new == APPROVED:
 		level = _level_of(old) or LEVEL_1
-		_remarks_comment(doc, level, actor)
+		_remarks_comment(doc, level, actor, all_levels=for_all_levels(doc, old, new))
 		remarks = approval_remarks_text(doc)
 		_notify(
 			doc.owner,
 			doc,
 			_("Quotation {0} approved by {1}").format(doc.name, actor),
 			(
-				_("Approver remarks:<br>{0}<br><br>Make these changes (items and prices are fixed), then use <b>Send to Client</b> once it has gone out.").format(remarks)
+				_("Approver remarks:<br>{0}<br><br>Make these changes (items and prices are fixed), then use <b>Send to Client</b> to email it.").format(remarks)
 				if remarks
-				else _("It is ready to send to the client. Use <b>Send to Client</b> once it has gone out.")
+				else _("It is ready to send to the client. Use <b>Send to Client</b> to email it.")
 			),
 		)
 
 
-def _remarks_comment(doc, level, actor):
+def _remarks_comment(doc, level, actor, all_levels=False):
 	"""Timeline comment for an approval: who approved at `level`, and their remarks.
 
 	Returns the remarks (HTML) for the notification ("" when there are none)."""
 	remarks = cstr(doc.get(APPROVAL_REMARKS_FIELDS[level])).strip()
-	content = _("Approved ({0}) by {1}").format(_(level), actor)
+	content = _("Approved ({0}) by {1}").format(_("All Levels") if all_levels else _(level), actor)
 	if remarks:
 		content += ". " + _("Remarks: {0}").format(frappe.utils.escape_html(remarks))
 	doc.add_comment("Comment", content)
@@ -467,6 +517,10 @@ def sync_deal(doc):
 	elif deal.status == "Lost" and stage != STAGE_LOST:
 		values.pop("sales_stage", None)
 	if values.get("sales_stage"):
+		values["alt_deal_stage"] = values["sales_stage"]  # the Kanban copy (sales/deal.py)
+		from alantech_erp.sales.forecast import stage_status
+
+		values["status"] = stage_status(values["sales_stage"]) or deal.status
 		# db.set_value skips the Opportunity validate: move the forecast category / probability too
 		from alantech_erp.sales.forecast import stage_values
 
@@ -475,7 +529,9 @@ def sync_deal(doc):
 		)
 		values.update(stage_values(values["sales_stage"], deal.status, won=bool(won)))
 	if values:
-		frappe.db.set_value("Opportunity", doc.opportunity, values)
+		from alantech_erp.setup.change_log import set_value
+
+		set_value("Opportunity", doc.opportunity, values, via=("Quotation", doc.name))
 
 
 def validate_estimation(doc):

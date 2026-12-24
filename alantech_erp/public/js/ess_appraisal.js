@@ -4,10 +4,14 @@
 //   - an appraisal in "Self Appraisal": "Submit Self Appraisal" in the row menu (and on the form)
 //     opens a dialog with the self ratings (KPIs, Competence Objectives 1-5, criteria stars) and
 //     reflections; Submit saves them and moves the appraisal to Manager Review in one step.
+//     Save Draft keeps them for later.
+// The Appraisal form in HR & Payroll: the employee's own appraisal has the same button and dialog. A star in
+// the form's table only opens the row's read-only details, so the ratings are not given there.
 // Server: alantech_erp.employee_self_service.api.get_self_appraisal / submit_self_appraisal.
 (function () {
 	const DOCTYPE = "Appraisal";
 	const SELF = "Self Appraisal";
+	const SUBMIT = "Submit Self Appraisal"; // workflow action
 	const NO_CREATE = [DOCTYPE];
 	const API = "alantech_erp.employee_self_service.api.";
 
@@ -41,7 +45,10 @@
 
 	frappe.ui.form.on(DOCTYPE, {
 		refresh(frm) {
-			if (!inPortal()) return restoreForm(frm);
+			if (!inPortal()) {
+				restoreForm(frm);
+				return ownFormButton(frm);
+			}
 			if (frm.is_new()) return;
 			frm.disable_form();
 			frm.disable_save();
@@ -57,7 +64,37 @@
 				}
 			}, 0);
 		},
+
+		// Actions > Submit Self Appraisal on the form: the dialog, not a submit with empty ratings
+		before_workflow_action(frm) {
+			if (frm.selected_workflow_action !== SUBMIT || !isOwn(frm)) return;
+			frappe.dom.unfreeze();
+			rateOnForm(frm);
+			return Promise.reject();
+		},
 	});
+
+	function isOwn(frm) {
+		return (
+			!frm.is_new() &&
+			frm.doc.docstatus === 0 &&
+			(frm.doc.workflow_state || SELF) === SELF &&
+			!!frappe.boot.alantech_employee &&
+			frm.doc.employee === frappe.boot.alantech_employee
+		);
+	}
+
+	function rateOnForm(frm) {
+		const open = () => openSelfAppraisal(frm.doc.name, () => frm.reload_doc());
+		return frm.is_dirty() ? frm.save().then(open) : open();
+	}
+
+	function ownFormButton(frm) {
+		if (!isOwn(frm)) return;
+		frm.add_custom_button(__(SUBMIT), () => rateOnForm(frm)).addClass("btn-primary");
+		frm.set_intro("");
+		frm.set_intro(__("Use {0} to give your ratings and reflections.", [__(SUBMIT).bold()]), "blue");
+	}
 
 	// disable_form makes every field read-only, and Frappe hides empty read-only fields: the Self
 	// Appraisal tab (ratings, reflections, still empty before the self appraisal) came up blank.
@@ -141,21 +178,45 @@
 			fields.push({ fieldtype: "Section Break", label: __("Reflections") });
 			fields.push({ fieldname: "reflections", fieldtype: "Text Editor", default: data.reflections || "" });
 
+			// { table: { row: rating } } and how many are still empty
+			const collect = (values) => {
+				const ratings = { alt_kpis: {}, alt_competences: {}, self_ratings: {} };
+				let missing = 0;
+				Object.entries(keys).forEach(([table, pairs]) =>
+					pairs.forEach(([fieldname, row]) => {
+						const value = table === "self_ratings" ? flt(values[fieldname]) : cint(values[fieldname]);
+						if (!value) missing += 1;
+						ratings[table][row] = value;
+					})
+				);
+				return { ratings, missing };
+			};
+			const send = (values, ratings, draft) =>
+				frappe
+					.xcall(API + "submit_self_appraisal", {
+						appraisal: name,
+						ratings,
+						reflections: values.reflections || "",
+						draft: draft ? 1 : 0,
+					})
+					.then((state) => {
+						dialog.hide();
+						frappe.show_alert({
+							message: draft
+								? __("Draft saved. Submit it when all ratings are given.")
+								: __("Self appraisal submitted: now in {0}", [__(state)]),
+							indicator: "green",
+						});
+						done && done();
+					});
+
 			const dialog = new frappe.ui.Dialog({
 				title: __("Submit Self Appraisal") + (data.cycle ? ` · ${data.cycle}` : ""),
 				size: "large",
 				fields,
 				primary_action_label: __("Submit Self Appraisal"),
 				primary_action(values) {
-					const ratings = { alt_kpis: {}, alt_competences: {}, self_ratings: {} };
-					let missing = 0;
-					Object.entries(keys).forEach(([table, pairs]) =>
-						pairs.forEach(([fieldname, row]) => {
-							const value = table === "self_ratings" ? flt(values[fieldname]) : cint(values[fieldname]);
-							if (!value) missing += 1;
-							ratings[table][row] = value;
-						})
-					);
+					const { ratings, missing } = collect(values);
 					if (missing) {
 						frappe.msgprint({
 							title: __("Self Ratings Missing"),
@@ -164,17 +225,12 @@
 						});
 						return;
 					}
-					frappe
-						.xcall(API + "submit_self_appraisal", {
-							appraisal: name,
-							ratings,
-							reflections: values.reflections || "",
-						})
-						.then((state) => {
-							dialog.hide();
-							frappe.show_alert({ message: __("Self appraisal submitted: now in {0}", [__(state)]), indicator: "green" });
-							done && done();
-						});
+					send(values, ratings, false);
+				},
+				secondary_action_label: __("Save Draft"),
+				secondary_action() {
+					const values = dialog.get_values(true) || {};
+					send(values, collect(values).ratings, true);
 				},
 			});
 			dialog.show();

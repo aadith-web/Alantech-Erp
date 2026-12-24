@@ -129,6 +129,23 @@ class TestIncomeTaxSlab(TestCase):
 		doc.save()
 		self.assertEqual(doc.income_tax_slab, self.s2031)
 
+	def test_submitted_without_a_slab_can_be_saved(self):
+		"""The field is fixed after submit: filling it then would refuse the save."""
+		doc = self.assignment("2032-05-01")
+		doc.db_set({"docstatus": 1, "income_tax_slab": None})
+		doc = frappe.get_doc(doc.doctype, doc.name)
+		doc.save(ignore_permissions=True)
+		self.assertFalse(doc.income_tax_slab)
+
+	def test_employment_state_is_kerala_unless_chosen(self):
+		if not frappe.get_meta("Salary Structure Assignment").has_field("employment_state"):
+			self.skipTest("India Payroll is not installed")
+		doc = self.assignment("2032-05-01")
+		self.assertEqual(doc.employment_state, "Kerala")
+		doc.employment_state = "Karnataka"
+		doc.save()
+		self.assertEqual(doc.employment_state, "Karnataka")
+
 	def test_no_slab_message(self):
 		frappe.db.set_value("Income Tax Slab", {"docstatus": 1}, "disabled", 1)  # none applies now
 		frappe.clear_messages()

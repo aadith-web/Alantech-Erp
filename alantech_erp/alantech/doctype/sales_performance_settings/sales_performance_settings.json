@@ -28,7 +28,7 @@
   },
   {
    "default": "Sales Order",
-   "description": "Counted as won business. Sales Order / Sales Invoice: submitted in the period, net total split by the Sales Team %. Opportunity: Deals won in the period (Won Date, Won Amount), to the Deal's Sales Person",
+   "description": "Counted as won business. Sales Order / Sales Invoice: submitted in the period, net total split by the Sales Team %. Deal: won in the period (Won Date, Won Amount), to the Deal's Sales Person",
    "fieldname": "won_source",
    "fieldtype": "Select",
    "label": "Closed Won From",

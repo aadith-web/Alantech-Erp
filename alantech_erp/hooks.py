@@ -60,7 +60,7 @@ app_include_css = [
 #   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, name_letters_only
 #   (person names: no digits, setup/person_names.py), customer_quick_entry,
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
-#   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
+#   employee_profile_assets (request and returned history), asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
 #   save_confirm (Save on a Draft document asks "Do you want to save the changes?"),
@@ -86,6 +86,16 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/notification_bell.js"),
     # Footer total for Quantity columns in child tables (public/js/grid_quantity_total.js)
     _versioned("/assets/alantech_erp/js/grid_quantity_total.js"),
+
+    # Kanban settings: field pickers show labels, not field names (public/js/kanban_field_labels.js)
+    _versioned("/assets/alantech_erp/js/kanban_field_labels.js"),
+    # Sidebar: no "Switch to Frappe CRM" banner (public/js/hide_frappe_crm_banner.js)
+    _versioned("/assets/alantech_erp/js/hide_frappe_crm_banner.js"),
+    # Item discount on a rate typed by hand, every priced document (public/js/item_discount.js)
+    _versioned("/assets/alantech_erp/js/item_discount.js"),
+    # Customer address / phone problems shown when the customer is picked (public/js/party_check.js)
+    _versioned("/assets/alantech_erp/js/party_check.js"),
+
 ]
 
 # include js, css files in header of web template
@@ -114,6 +124,12 @@ web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # Approval Steps fill the States and Transitions (setup/approval_workflow.py)
+    "Workflow": "public/js/workflow.js",
+    # Income Tax Slab filled as soon as the From Date is set (setup/income_tax_slab.py)
+    "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
+    # Lead Inactivity: how many leads the chosen days would move (sales/lead_inactivity.py)
+    "CRM Settings": "public/js/crm_settings.js",
     # Role Profile roles editor for user managers, not only System Manager (setup/user_management.py)
     "Role Profile": "public/js/role_profile.js",
     # Edit Category Chain button on a Category form: the same dialog as the list (setup/item_category_chain.py)
@@ -145,6 +161,8 @@ doctype_js = {
     "Opportunity": "public/js/opportunity.js",
     "Quotation": "public/js/quotation.js",
     "Purchase Order": "public/js/purchase_order.js",
+    # Delivery Date mandatory with the Order Types of sales/order_type.py
+    "Sales Order": "public/js/sales_order.js",
     "Customer": "public/js/customer.js",
     # live cost sheet calculation of the Estimation form
     "Estimation": "public/js/estimation_pricing.js",
@@ -169,6 +187,12 @@ doctype_js = {
 extend_doctype_class = {
     # "Create User Automatically" without an email: no user, no error (setup/employee_user.py)
     "Employee": "alantech_erp.setup.employee_user.AlantechEmployee",
+    # Order Type list: Export / Project / International / Trading / Service Sales Order (sales/order_type.py)
+    "Sales Order": "alantech_erp.sales.order_type.AlantechSalesOrder",
+    # who changed the status, also when the system did (setup/change_log.py; Lead: sales/lead.py)
+    "Opportunity": "alantech_erp.setup.change_log.StatusTrail",
+    "Quotation": "alantech_erp.setup.change_log.StatusTrail",
+    "Customer": "alantech_erp.setup.change_log.CustomerTrail",
 }
 # Employee import summary (setup/employee_user.py): Employee.on_update clears the whole cache
 persistent_cache_keys = ["alt_employee_import_notes|*"]
@@ -279,6 +303,8 @@ jinja = {
 # own, managers their team's, the Sales Director everything
 _SALES_HIERARCHY = "alantech_erp.sales.hierarchy"
 permission_query_conditions = {
+    # Approval Delegation: the approver's own, and those given to the user
+    "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.get_permission_query_conditions",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
     "Employee": "alantech_erp.setup.employee_access.get_permission_query_conditions",
     # Salary Adjustment: HR and the employee's reporting manager only (ClickUp 14yr2e58rx8)
@@ -315,6 +341,8 @@ permission_query_conditions = {
 	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.get_permission_query_conditions",
 }
 has_permission = {
+
+    "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.has_permission",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
     "Employee": "alantech_erp.setup.employee_access.has_permission",
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.has_permission",
@@ -442,7 +470,9 @@ fixtures = [
         ["name", "like", "Employee-%-in_standard_filter"],
         ["name", "=", "Attendance-working_hours-in_list_view"],
     ]},
-    {"dt": "Workflow"},
+    # not the approval workflows: a fixture replaces the site's record on every migrate, which would
+    # reset their Approval Steps (created and rebuilt by setup/approval_workflow.py)
+    {"dt": "Workflow", "filters": [["name", "not in", ["ALT Quotation Approval", "ALT Purchase Order Approval"]], ["alt_built_from_steps", "=", 0]]},
     {"dt": "Workflow State"},
     {"dt": "Workflow Action Master"},
     {"dt": "Role", "filters": [["name", "in", ["Proposal Engineer", "Design Engineer", "Quotation Level 2 Approver"]]]},
@@ -475,6 +505,10 @@ doc_events = {
     # Approval Request: one log of every approval step (sales/approval_request.py)
     "*": {
         "on_update": "alantech_erp.sales.approval_request.on_update",
+        # documents with a workflow built from Approval Steps (setup/approval_steps.py)
+        "validate": "alantech_erp.setup.approval_steps.validate",
+        "before_submit": "alantech_erp.setup.approval_steps.only_through_workflow",
+        "before_cancel": "alantech_erp.setup.approval_steps.only_through_workflow",
     },
     # Employee list Uniform Status & Kit (setup/employee_uniform_status.py)
     "Employee Uniform Issue": {
@@ -561,6 +595,17 @@ doc_events = {
     "Dashboard Chart": {"validate": "alantech_erp.install.dashboard_chart_validate"},
     # Dashboard "Show in Sidebar": the sidebar row follows the field (setup/sales_crm_dashboard.py)
     "Dashboard": {"on_update": "alantech_erp.setup.sales_crm_dashboard.on_update"},
+
+    # Approval Steps on the Workflow: states and transitions built from them
+    "Workflow": {
+        "before_validate": "alantech_erp.setup.approval_workflow.generate",
+        # the roles picked in an approval workflow get the rights its steps need (setup/role_needs.py)
+        "on_update": [
+            "alantech_erp.setup.approval_steps.workflow_saved",
+            "alantech_erp.setup.role_needs.workflow_saved",
+        ],
+    },
+
     # Loan Management flow (HR-F05-x): an HR Manager is also a Loan Manager
     # + only a System Manager gives / removes admin roles (setup/user_management.py, ClickUp 14yr2e5942j)
     "User": {"validate": [
@@ -677,6 +722,8 @@ doc_events = {
         ],
     },
     # Series hidden on every DocType: these settings show it again when saved (setup/naming_series.py)
+    # Lead Inactivity days (sales/lead_inactivity.py)
+    "CRM Settings": {"validate": "alantech_erp.sales.lead_inactivity.validate_settings"},
     "Selling Settings": {"on_update": "alantech_erp.setup.naming_series.hide_all"},
     "Buying Settings": {"on_update": "alantech_erp.setup.naming_series.hide_all"},
     "Stock Settings": {"on_update": "alantech_erp.setup.naming_series.hide_all"},
@@ -692,7 +739,11 @@ doc_events = {
     "Salary Structure Assignment": {
         # Income Tax Slab in force on the From Date, when empty (ClickUp 14yr2e589ev). before_validate:
         # HRMS's validate refuses an empty slab when the structure has a tax component.
-        "before_validate": "alantech_erp.setup.income_tax_slab.set_income_tax_slab",
+        "before_validate": [
+            "alantech_erp.setup.income_tax_slab.set_income_tax_slab",
+            # Kerala when empty (setup/employment_state.py)
+            "alantech_erp.setup.employment_state.set_employment_state",
+        ],
         "before_submit": "alantech_erp.setup.employee_payroll_fields.salary_structure_assignment_before_submit",
         # Employee form Create / View Salary Structure button follows (ClickUp 14yr2e586v5;
         # drafts too, ClickUp 14yr2e59bna)
@@ -746,6 +797,8 @@ doc_events = {
     # GSTIN and name duplicates (alantech_erp/sales/customer_unique.py)
     "Customer": {
         "before_validate": [
+            # Customer Type Partnership is not used: saved as Company (setup/customer_type.py)
+            "alantech_erp.setup.customer_type.before_validate",
             # Campaign of the Lead the customer was made from (CRM C24, sales/campaign.py)
             "alantech_erp.sales.campaign.customer_before_validate",
             "alantech_erp.sales.customer.before_validate",
@@ -754,17 +807,19 @@ doc_events = {
         "validate": [
             "alantech_erp.sales.customer_unique.validate",
             "alantech_erp.sales.customer.validate",
+
             # names of a person: letters only (setup/person_names.py)
             "alantech_erp.setup.person_names.validate_person_names",
 
             # Enquiry Description from the Lead (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.sync",
-
         ],
         "onload": "alantech_erp.sales.customer.onload",
     },
     # a customer's contact cannot take another customer's mobile / email
     "Contact": {
+        # First Name, email and phone mandatory, except for contacts made in the background (setup/contact_mandatory.py)
+        "before_validate": "alantech_erp.setup.contact_mandatory.before_validate",
         "validate": "alantech_erp.sales.customer_unique.contact_validate",
         "on_update": "alantech_erp.sales.customer_unique.contact_on_update",
     },
@@ -773,8 +828,14 @@ doc_events = {
         # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
         "validate": [
             "alantech_erp.sales.lead.validate",
+
             # First / Middle / Last Name: letters only (setup/person_names.py)
             "alantech_erp.setup.person_names.validate_person_names",
+            # Enquiry Description mandatory (setup/enquiry_description.py)
+            "alantech_erp.setup.enquiry_description.lead_validate",
+            # when the status last changed (sales/lead_inactivity.py)
+            "alantech_erp.sales.lead_inactivity.lead_validate",
+
         ],
         "on_update": [
             "alantech_erp.sales.lead.on_update",
@@ -809,6 +870,9 @@ doc_events = {
     # Purchase Order: picked operations approver (cover aware), see purchase/purchase_order.py
     "Purchase Order": {
         "validate": "alantech_erp.purchase.purchase_order.validate",
+        # submitted only through its approval (sales/workflow_guard.py)
+        "before_submit": "alantech_erp.sales.workflow_guard.check",
+        "before_cancel": "alantech_erp.sales.workflow_guard.check",
     },
     "Quotation": {
         "validate": [
@@ -817,14 +881,24 @@ doc_events = {
             "alantech_erp.sales.campaign.quotation_validate",
             # Enquiry Description from the Lead (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.sync",
+
         ],
-        "before_submit": "alantech_erp.sales.quotation.before_submit",
+        # submitted / cancelled only through its workflow's steps
+        "before_cancel": "alantech_erp.sales.workflow_guard.check",
+        "before_submit": [
+            "alantech_erp.sales.workflow_guard.check",
+            "alantech_erp.sales.quotation.before_submit",
+            # Sent to Client only together with the email (sales/quotation_email.py)
+            "alantech_erp.sales.quotation_email.check_submit",
+        ],
         "before_update_after_submit": "alantech_erp.sales.quotation.before_update_after_submit",
         "on_update_after_submit": "alantech_erp.sales.quotation.on_update_after_submit",
         # tell the salesperson when the quotation is approved / rejected
         "on_change": "alantech_erp.sales.quotation.on_change",
     },
     "Sales Order": {
+        # made from a Quotation: Order Type to be picked (sales/order_type.py)
+        "after_mapping": "alantech_erp.sales.order_type.after_mapping",
         "validate": [
             "alantech_erp.sales.sales_order.validate",
             # empty Sales Team: the quotation's Sales Person at 100% (forecast + commission credit)
@@ -900,6 +974,8 @@ scheduler_events = {
         ],
     },
     "daily": [
+        # leads without tasks or activities -> Inactive (CRM Settings > Lead Inactivity)
+        "alantech_erp.sales.lead_inactivity.move_inactive_leads",
         "alantech_erp.alantech.doctype.document.document.send_expiry_alerts",
         "alantech_erp.alantech.doctype.session_log.builder.build_yesterday_logs",  # "Daily Scheduler"
         # no check-in on a working day -> Session Log -> Absent attendance (session_log/absent.py)
@@ -933,6 +1009,8 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+	# email form of a Quotation / Sales Order: only its own Email Templates (sales/quotation_email.py)
+	"frappe.email.doctype.email_template.email_template.get_email_templates": "alantech_erp.sales.quotation_email.get_email_templates",
 	"erpnext.setup.doctype.employee.employee.create_user": "alantech_erp.setup.employee_user.create_user",
 	# bell list never cached by the browser: another user's list was shown after a re-login
 	# (setup/notifications.py, ClickUp 14yr2e57crv)
@@ -1066,12 +1144,24 @@ after_migrate = [
     "alantech_erp.setup.default_list_sort.apply_default_list_sort",
     # Item code fields on Item (setup/item_classification.py)
     "alantech_erp.setup.item_classification.ensure_item_fields",
+
+    # Track Changes on Lead, Deal, Quotation, Task... : who changed what (setup/change_log.py)
+    "alantech_erp.setup.change_log.execute",
+    # Employment State of a salary assignment opens as Kerala (setup/employment_state.py)
+    "alantech_erp.setup.employment_state.execute",
     # Address: County is not used (setup/address.py)
     "alantech_erp.setup.address.hide_county",
     # Customer: the Portal Users tab is not used (setup/customer_portal.py)
     "alantech_erp.setup.customer_portal.hide_portal_users",
     # Customer of type Individual: First / Last Name; Contact Middle Name hidden (setup/customer_individual.py)
     "alantech_erp.setup.customer_individual.execute",
+
+    # Customer Type: Company / Individual, no Partnership (setup/customer_type.py)
+    "alantech_erp.setup.customer_type.execute",
+    # Contact: First Name, email and phone mandatory (setup/contact_mandatory.py)
+    "alantech_erp.setup.contact_mandatory.execute",
+    # CRM Settings: the Frappe CRM section is not used (setup/crm_settings.py)
+    "alantech_erp.setup.crm_settings.hide_frappe_crm_section",
     "alantech_erp.install.apply_branding",
     "alantech_erp.alantech.doctype.notification_email_template.notification_email_template.ensure_templates",
     "alantech_erp.install.fix_dashboard_chart_types",
@@ -1101,6 +1191,9 @@ after_migrate = [
     "alantech_erp.setup.deal_labels.execute",
     # Enquiry Description on the Lead, Customer, Deal and Quotation (setup/enquiry_description.py)
     "alantech_erp.setup.enquiry_description.execute",
+
+    # CRM Settings > Lead Inactivity (setup/lead_inactivity.py)
+    "alantech_erp.setup.lead_inactivity.execute",
     # Employee role may read Branch (setup/branch_permissions.py)
     "alantech_erp.setup.branch_permissions.execute",
     # Address Postal Code optional (setup/address_pincode.py)
@@ -1134,14 +1227,24 @@ after_migrate = [
     "alantech_erp.setup.sales_flow.execute",
     # Purchase Order approval by band (Operations / Finance / Managing Director)
     "alantech_erp.setup.purchase_flow.execute",
+    # Email Templates "Quotation to Client" and "Sales Order to Client" for the email form (sales/quotation_email.py)
+    "alantech_erp.sales.quotation_email.execute",
+    # Sales Order: Order Type list (sales/order_type.py)
+    "alantech_erp.sales.order_type.execute",
     # Approval Request log: open a request for every pending document without one
     "alantech_erp.sales.approval_request.backfill_open_requests",
     # Sales Person for every active employee in the Sales department
     "alantech_erp.sales.sales_person.execute",
+    # Discount (%) column in the Items table of quotations, orders, invoices, receipts (setup/item_discount.py)
+    "alantech_erp.setup.item_discount.execute",
     # Sales forecast + commission: Deal Forecast Category / Sales Person, Sales Stage defaults
     "alantech_erp.setup.sales_performance.execute",
     # Campaigns (CRM C24, C36): Campaign owner / budget / costs / results, Customer campaign
     "alantech_erp.setup.campaigns.execute",
+    # Sales Order: LPO number, date and attachment on the Details tab, after Delivery Date
+    "alantech_erp.setup.sales_order_form.execute",
+    # Employee Checkin: From Mobile App, Face Verified by App, Check-in Photo (api/mobile.py)
+    "alantech_erp.setup.mobile_app.execute",
     # Employee Loan Rules: Lending Settings > Require Loan Rule (LR-02)
     "alantech_erp.setup.loan_rule_settings.execute",
     # Employee Loan Rules: Loan Eligibility section on Loan Application (LR-03)
@@ -1218,6 +1321,7 @@ standard_queries = {
 
 # Employee Self Service: the signed-in user's Employee for the ESS cards and My Profile page
 extend_bootinfo = [
+    "alantech_erp.setup.approval_steps.extend_bootinfo",
     "alantech_erp.employee_self_service.boot.extend_bootinfo",
     # Employee Self Service > My Team (Department Manager Dashboard) only for Reports To managers
     "alantech_erp.employee_self_service.team_dashboard.extend_bootinfo",

@@ -2,7 +2,7 @@
 
 * An order can only be made from a quotation the client has approved.
 * Before submit the client's LPO is required: LPO number and date (Customer's Purchase Order) and
-  the LPO attachment, and the order is marked as a Project or an Individual Item Order.
+  the LPO attachment. They are in the first section of the form (setup/sales_order_form.py).
 * A Local customer must have its GSTIN and GST address before the order is confirmed.
 * Customer Stage: "Account" until the customer's first submitted Sales Order, then "Customer".
 """
@@ -41,7 +41,7 @@ def before_submit(doc, method=None):
 	meta = doc.meta
 	missing = [
 		_(meta.get_label(field))
-		for field in ("po_no", "po_date", "alt_lpo_attachment", "alt_order_category")
+		for field in ("po_no", "po_date", "alt_lpo_attachment")
 		if meta.has_field(field) and not doc.get(field)
 	]
 	if missing:

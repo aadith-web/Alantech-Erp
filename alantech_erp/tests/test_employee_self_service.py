@@ -218,6 +218,32 @@ class TestPortalSelfAppraisal(IntegrationTestCase):
 		}
 		self.assertEqual(api.submit_self_appraisal(name, ratings, "<p>My year</p>"), "Manager Review")
 
+	def test_goal_approved_later_is_rated_and_draft_is_kept(self):
+		from alantech_erp.employee_self_service import api
+
+		name, user = self.appraisal("Self Appraisal")
+		doc = frappe.get_doc("Appraisal", name)
+		goal = frappe.new_doc("Goal")
+		goal.update({
+			"goal_name": "TEST late goal", "employee": doc.employee, "appraisal_cycle": doc.appraisal_cycle,
+			"company": doc.company, "status": "Pending", "workflow_state": "Approved", "start_date": frappe.utils.nowdate(),
+		})
+		goal.name = "TEST-LATE-GOAL"
+		goal.db_insert()
+		frappe.set_user(user)
+		data = api.get_self_appraisal(name)
+		self.assertIn("TEST late goal", [r["label"] for r in data["kpis"]])
+		ratings = {"alt_kpis": {goal.name: 3}}
+		self.assertEqual(api.submit_self_appraisal(name, ratings, "half", draft=1), "Self Appraisal")
+		data = api.get_self_appraisal(name)
+		self.assertEqual({r["row"]: r["rating"] for r in data["kpis"]}[goal.name], 3)
+		ratings = {
+			"alt_kpis": {r["row"]: 4 for r in data["kpis"]},
+			"alt_competences": {r["row"]: 3 for r in data["competences"]},
+			"self_ratings": {r["row"]: 0.8 for r in data["criteria"]},
+		}
+		self.assertEqual(api.submit_self_appraisal(name, ratings), "Manager Review")
+
 	def test_someone_else_cannot(self):
 		from alantech_erp.employee_self_service import api
 

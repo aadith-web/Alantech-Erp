@@ -20,5 +20,16 @@
   "name": "Customer - Hide Create Options",
   "script": "frappe.ui.form.on(\"Customer\", {\r\n    refresh(frm) {\r\n        // Other apps (ERPNext, Lending) add these buttons during their own refresh handlers,\r\n        // so remove ours after they have run.\r\n        setTimeout(() => {\r\n            [\"Loan Application\", \"Pricing Rule\", \"Sales Order\", \"Opportunity\"].forEach((label) => {\r\n                frm.remove_custom_button(__(label), __(\"Create\"));\r\n            });\r\n        }, 500);\r\n    },\r\n});",
   "view": "Form"
+ },
+ {
+  "docstatus": 0,
+  "doctype": "Client Script",
+  "dt": "Lead",
+  "enabled": 1,
+  "modified": "2026-12-21 16:05:00.000000",
+  "module": null,
+  "name": "Lead - Not Qualified Notes",
+  "script": "frappe.ui.form.on(\"Lead\", {\n\trefresh(frm) {\n\t\tfrm._last_status = frm.doc.status;\n\t},\n\tstatus(frm) {\n\t\tif (frm.doc.status !== \"Not Qualified\") {\n\t\t\tfrm._last_status = frm.doc.status;\n\t\t\treturn;\n\t\t}\n\t\tif (frm._qualify_prompt_open) return;\n\t\tfrm._qualify_prompt_open = true;\n\t\tfrappe.prompt(\n\t\t\t[{ fieldname: \"note\", label: __(\"Note\"), fieldtype: \"Small Text\", reqd: 1 }],\n\t\t\t(values) => {\n\t\t\t\tfrm._qualify_prompt_open = false;\n\t\t\t\tfrm._last_status = \"Not Qualified\";\n\t\t\t\tfrm.add_child(\"notes\", { note: values.note });\n\t\t\t\tfrm.refresh_field(\"notes\");\n\t\t\t},\n\t\t\t__(\"Mark as Not Qualified\"),\n\t\t\t__(\"Save\")\n\t\t);\n\t},\n});",
+  "view": "Form"
  }
 ]

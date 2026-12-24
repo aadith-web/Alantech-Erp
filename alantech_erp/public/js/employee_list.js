@@ -406,7 +406,8 @@
 				const df = frappe.meta.get_docfield(DT, col.key);
 				if (df) columns.push({ type: "Field", df: { ...df, label: col.label, width: col.width } });
 			}
-			this.columns = columns;
+			// other fields ticked in Columns ▾ and the user's order (alantech_branding listColumns.js)
+			this.columns = window.alt_list_columns ? window.alt_list_columns.arrange(this, columns) : columns;
 			await this.ensure_column_fields_fetched();
 		};
 
@@ -884,6 +885,15 @@
 	}
 
 	function open_columns(listview, anchor) {
+		const keep = (p) => localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+		// every field of the form, search, drag to reorder: the menu all lists share
+		if (window.alt_list_columns) {
+			return window.alt_list_columns.open(listview, anchor, {
+				columns: () => COLUMNS.map((c) => ({ key: c.key === "status" ? "__status" : c.key, label: c.label, on: shown(c), fixed: c.fixed })),
+				toggle: (key, on) => keep({ ...prefs(), [key]: on }),
+				reset: () => keep({}),
+			});
+		}
 		open_menu(anchor, (menu) => {
 			menu.classList.add("alt-emp-pick--columns");
 			menu.innerHTML = `<div class="alt-emp-pick__title">${__("Show columns")}</div>` +
