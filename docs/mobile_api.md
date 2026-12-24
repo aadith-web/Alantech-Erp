@@ -11,32 +11,42 @@ Base URL: `https://<site>/api/method/alantech_erp.api.mobile.<method>`
 
 ## Sign in
 
-The app uses the standard ERPNext login:
-
 ```bash
-curl -i -X POST https://<site>/api/method/login \
+curl -X POST https://<site>/api/method/alantech_erp.api.mobile.login \
   -H "Content-Type: application/json" \
   -d '{"usr": "name@company.com", "pwd": "<password>"}'
 ```
 
+```json
+{"message": {
+  "access_token": "alt-...", "token_type": "Bearer", "expires_in": 2592000, "expires_at": "2027-01-23 09:36:55",
+  "user": {"user_id": "name@company.com", "email": "name@company.com", "employee_id": "HR-EMP-00114",
+           "employee_number": "E141", "full_name": "...", "designation": "...", "department": "...", "branch": "...",
+           "company": "...", "mobile_no": "...", "image": null, "is_approver": false}
+}}
+```
+
 - `usr` is the user's email. ERPNext also accepts the User Name or the mobile number when **System Settings > Allow Login using User Name / Mobile Number** is on.
-- The answer is `{"message": "Logged In", "full_name": "...", "home_page": "..."}`. The session comes in the `Set-Cookie` header: `sid=...`.
-- Keep `sid` in the phone's secure storage, never the password, and send it with every other call:
+- Keep `access_token` in the phone's secure storage, never the password, and send it with every other call:
 
 ```
-Cookie: sid=<sid>
+Authorization: Bearer <access_token>
 ```
 
-- After login, call `get_home`. It gives the employee and `is_approver`. A 403 here means no active employee is linked to the user.
-- To log out: `POST https://<site>/api/method/logout` with the cookie, then delete `sid` from the phone.
-- If the account uses two-factor login, the answer has `verification` and `tmp_id` in place of "Logged In". Ask for the code, then call `login` again with `otp` and `tmp_id`.
+- The token works for 30 days. It also ends at once on logout, on a password change, or when the employee is suspended, inactive or relieved. The next call then answers 401: open the Login screen.
+- Each login makes its own token, so a user can be signed in on two phones. (With System Settings > Allow only one session per user, a new login ends the older ones.)
+- To log out: `POST .../alantech_erp.api.mobile.logout` with the token, then delete it from the phone.
+- Two-factor login: the answer is `{"otp_required": true, "tmp_id": "...", "verification": {...}}`, with no token. Ask for the code, then call `login` again with only `otp` (as text) and `tmp_id`.
+- Refused logins: 401 wrong email or password, or a suspended / inactive employee; 403 no active employee is linked to the user; 429 locked after too many wrong passwords.
 
-The session lasts as long as **System Settings > Session Expiry**. When it ends, open the Login screen again.
+The standard `/api/method/login` (a `sid` cookie) still works, for tests.
 
 ## Methods by screen
 
 | Screen | Method | Type | Parameters |
 |---|---|---|---|
+| Login | `login` | POST | `usr`, `pwd` (or `otp`, `tmp_id`) |
+| Logout | `logout` | POST | |
 | Home | `get_home` | GET | |
 | Home: Check In | `check_in` | POST | `face_verified`, `latitude`, `longitude`, `photo` |
 | Home: Check Out | `check_out` | POST | same as `check_in` |
@@ -148,7 +158,8 @@ Answer: `{"name": "...", "log_type": "IN", "time": "...", "today": {...}}`, with
 
 | HTTP | Meaning | In the app |
 |---|---|---|
-| 401 | Wrong ID or password, or the session ended | Login screen |
+| 401 | Wrong email or password, a suspended or inactive employee, or the token ended | Login screen |
+| 429 | Locked after too many wrong passwords | Show the message on Login |
 | 403 | Not signed in, or no active employee on this account | Login screen, show the message |
 | 417 | Refused by a rule: check-in order, distance, leave balance ... | Show the message |
 

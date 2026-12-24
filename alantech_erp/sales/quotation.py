@@ -518,9 +518,9 @@ def sync_deal(doc):
 		values.pop("sales_stage", None)
 	if values.get("sales_stage"):
 		values["alt_deal_stage"] = values["sales_stage"]  # the Kanban copy (sales/deal.py)
-		from alantech_erp.sales.forecast import stage_status
+		from alantech_erp.sales.deal import status_for
 
-		values["status"] = stage_status(values["sales_stage"]) or deal.status
+		values["status"] = status_for(values["sales_stage"], doc.name) or deal.status
 		# db.set_value skips the Opportunity validate: move the forecast category / probability too
 		from alantech_erp.sales.forecast import stage_values
 

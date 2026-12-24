@@ -372,7 +372,7 @@ def _stage_order():
 
 
 def _pipeline(ctx, opportunities):
-	"""Total value and funnel of the open Deals and the won ones (Qualified: their Sales Order is made)."""
+	"""Total value and funnel of the open Deals and the won ones (their Sales Order is submitted)."""
 	won = rows(ctx, "Opportunity", ["sales_stage", "status", "base_opportunity_amount"],
 		[["status", "=", WON_OPPORTUNITY], ["sales_stage", "is", "set"]])
 	deals = [*opportunities, *won]
