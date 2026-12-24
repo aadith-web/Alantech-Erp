@@ -11,6 +11,7 @@ like the Employee's Mobile: a mobile number of the chosen country, saved as +91-
 Lead (doc_events)
   validate   Mobile No / WhatsApp: country code and mobile number (new leads and changed numbers)
   on_update  Email ID / Mobile No / Phone changed -> the linked Contact's primary row
+             Address Line 1, City and Country filled -> the Lead's Address (address_on_update)
 """
 
 import re
@@ -233,28 +234,6 @@ def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
 	return rows
 
 
-def address_on_update(doc, method=None):
-	"""Address Line 1 on the Lead is saved to its Address: the primary one, or the latest when none is primary.
-	A Lead without an Address gets nothing here: an Address needs City and Country, which the Lead may not have yet."""
-	if not doc.has_value_changed("address_line1"):
-		return
-	addresses = frappe.get_all(
-		"Dynamic Link",
-		filters={"parenttype": "Address", "link_doctype": "Lead", "link_name": doc.name},
-		pluck="parent",
-		distinct=True,
-	)
-	if not addresses:
-		return
-	primary = frappe.db.get_value(
-		"Address", {"name": ["in", addresses], "is_primary_address": 1}, "name", order_by="modified desc"
-	)
-	name = primary or frappe.db.get_value("Address", {"name": ["in", addresses]}, "name", order_by="modified desc")
-	address = frappe.get_doc("Address", name)
-	address.address_line1 = cstr(doc.address_line1).strip()
-	address.save(ignore_permissions=True)
-
-
 # Address fields shown in the Lead's Address & Contacts block -> the Address field they come from
 LEAD_ADDRESS_FIELDS = {
 	"address_line1": "address_line1",
@@ -265,6 +244,108 @@ LEAD_ADDRESS_FIELDS = {
 }
 
 
+# an Address cannot be saved without these
+ADDRESS_NEEDS = ("address_line1", "city", "country")
+
+
+def address_on_update(doc, method=None):
+	"""The Lead's Address & Contacts fields reach its Address. With Address Line 1, City and Country filled, a Lead
+	without an Address gets one; otherwise the changed fields go to its primary Address, or the latest when
+	none is primary. A field emptied on the Lead stays on the Address when the Address needs it.
+	An Address that cannot be saved (e.g. a State that GST does not know) is reported and never stops the Lead."""
+	fields = {
+		lead_field: address_field
+		for lead_field, address_field in LEAD_ADDRESS_FIELDS.items()
+		if doc.meta.has_field(lead_field)
+	}
+	if not all(f in fields for f in ADDRESS_NEEDS):
+		return
+	changed = [f for f in fields if doc.has_value_changed(f)]
+	missing = [f for f in ADDRESS_NEEDS if not cstr(doc.get(f)).strip()]
+
+	name = _current_address(doc.name)
+	if name:
+		values = {
+			fields[f]: cstr(doc.get(f)).strip()
+			for f in changed
+			if cstr(doc.get(f)).strip() or f not in ADDRESS_NEEDS
+		}
+		if values:
+			address = frappe.get_doc("Address", name)
+			address.update(values)
+			_save_address(address)
+	elif not missing:
+		# a deleted Address comes back only when the address fields are edited again
+		if changed or not _address_was_deleted(doc):
+			_save_address(_new_address(doc, fields))
+	elif "address_line1" in changed and "address_line1" not in missing:
+		labels = [frappe.bold(_(doc.meta.get_label(f))) for f in missing]
+		frappe.msgprint(
+			_("Fill {0} too, and the address is created.").format(comma_and(labels, add_quotes=False)),
+			alert=True,
+			indicator="orange",
+		)
+
+
+def _new_address(doc, fields):
+	address = frappe.new_doc("Address")
+	address.update({address_field: cstr(doc.get(f)).strip() for f, address_field in fields.items()})
+	address.update(
+		{
+			"address_title": doc.company_name or doc.lead_name or doc.name,
+			"address_type": "Billing",
+			"is_primary_address": 1,
+			"is_shipping_address": 1,
+		}
+	)
+	address.append("links", {"link_doctype": "Lead", "link_name": doc.name, "link_title": doc.title or doc.lead_name})
+	return address
+
+
+def _save_address(address):
+	messages = len(frappe.local.message_log)
+	frappe.db.savepoint("lead_address")
+	try:
+		address.save(ignore_permissions=True)
+		frappe.db.release_savepoint("lead_address")
+	except frappe.ValidationError as e:
+		frappe.db.rollback(save_point="lead_address")
+		del frappe.local.message_log[messages:]
+		frappe.msgprint(
+			_("The Lead is saved, but its address is not: {0}").format(cstr(e)),
+			title=_("Address Not Saved"),
+			indicator="orange",
+		)
+
+
+def _current_address(lead):
+	"""The primary Address of the Lead, or the latest when none is primary."""
+	addresses = frappe.get_all(
+		"Dynamic Link",
+		filters={"parenttype": "Address", "link_doctype": "Lead", "link_name": lead},
+		pluck="parent",
+		distinct=True,
+	)
+	if not addresses:
+		return None
+	primary = frappe.db.get_value(
+		"Address", {"name": ["in", addresses], "is_primary_address": 1}, "name", order_by="modified desc"
+	)
+	return primary or frappe.db.get_value("Address", {"name": ["in", addresses]}, "name", order_by="modified desc")
+
+
+def _address_was_deleted(doc):
+	# after this Lead was made: the number of a deleted Lead can be used again
+	return frappe.db.exists(
+		"Deleted Document",
+		{
+			"deleted_doctype": "Address",
+			"creation": [">", doc.creation],
+			"data": ["like", f'%"link_name": "{doc.name}"%'],
+		},
+	)
+
+
 def address_to_lead(doc, method=None):
 	"""An Address added or saved on a Lead (the + Address button) fills the Lead's Address & Contacts fields
 	from the primary Address of that Lead (the latest when none is primary). Only the Address that is the
@@ -273,16 +354,7 @@ def address_to_lead(doc, method=None):
 	for link in doc.get("links") or []:
 		if link.link_doctype != "Lead" or not link.link_name:
 			continue
-		addresses = frappe.get_all(
-			"Dynamic Link",
-			filters={"parenttype": "Address", "link_doctype": "Lead", "link_name": link.link_name},
-			pluck="parent",
-			distinct=True,
-		)
-		primary = frappe.db.get_value(
-			"Address", {"name": ["in", addresses], "is_primary_address": 1}, "name", order_by="modified desc"
-		)
-		current = primary or frappe.db.get_value("Address", {"name": ["in", addresses]}, "name", order_by="modified desc")
+		current = _current_address(link.link_name)
 		if current != doc.name:
 			continue
 		values = {

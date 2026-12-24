@@ -71,6 +71,7 @@ def gstin_required(customer_type, gst_category=None):
 def before_validate(doc, method=None):
 	"""Line the GST Category up with the tax type before India Compliance validates the GSTIN."""
 	_keep_stage(doc)
+	classify_from_lead(doc)
 	fill_individual_name(doc)
 	# Billing Currency defaults to the system currency (Overseas needs it; the form fills it too)
 	if doc.meta.has_field("default_currency") and not doc.get("default_currency"):
@@ -90,6 +91,43 @@ def before_validate(doc, method=None):
 	elif doc.get("gst_category") in NOT_LOCAL_CATEGORIES:
 		# a GSTIN: registered; refined from the GSTIN by India Compliance (SEZ, Composition...)
 		doc.gst_category = LOCAL_DEFAULT_CATEGORY
+
+
+def classify_from_lead(doc, chosen=True):
+	"""A new Customer of a Lead outside India is Overseas; in India or without a Country it is left as it is.
+	chosen: the user has seen the form, so only an empty classification is filled. When the Customer is just
+	being made from the Lead it is Local only because Frappe takes the first option, so that is replaced."""
+	if not doc.is_new() or not doc.get("lead_name") or not doc.meta.has_field(TAX_TYPE_FIELD):
+		return
+	if chosen and doc.get(TAX_TYPE_FIELD):
+		return
+	country = frappe.db.get_value("Lead", doc.lead_name, "country")
+	if not country or country == INDIA:
+		return
+	doc.set(TAX_TYPE_FIELD, TAX_OVERSEAS)
+	if _has_gst():
+		doc.gst_category = OVERSEAS_CATEGORY
+		doc.gstin = None
+
+
+@frappe.whitelist()
+def make_customer_from_lead(source_name: str, target_doc: str | None = None):
+	"""Lead > Create > Customer, with the classification filled in on the form."""
+	from erpnext.crm.doctype.lead.lead import make_customer
+
+	customer = make_customer(source_name, target_doc)
+	classify_from_lead(customer, chosen=False)
+	return customer
+
+
+@frappe.whitelist()
+def make_customer_from_opportunity(source_name: str, target_doc: str | None = None):
+	"""Deal (of a Lead) > Create > Customer, the same."""
+	from erpnext.crm.doctype.opportunity.opportunity import make_customer
+
+	customer = make_customer(source_name, target_doc)
+	classify_from_lead(customer, chosen=False)
+	return customer
 
 
 def fill_individual_name(doc):
@@ -118,6 +156,7 @@ def validate(doc, method=None):
 		return
 	validate_customer_type(doc)
 	validate_locked_fields(doc)
+	validate_name_lock(doc)
 	warn_open_documents_on_disable(doc)
 
 	tax_type = doc.get(TAX_TYPE_FIELD)
@@ -231,6 +270,37 @@ def validate_locked_fields(doc):
 		)
 
 
+# the name on an invoice is the legal one: fixed from the first submitted Sales Invoice, for every role
+NAME_FIELDS = ("customer_name", "alt_first_name", "alt_last_name")
+
+
+def has_invoice(customer):
+	return bool(frappe.db.exists("Sales Invoice", {"customer": customer, "docstatus": 1}))
+
+
+def name_locked_message():
+	return _("Name cannot be edited since invoice is generated.")
+
+
+def validate_name_lock(doc):
+	"""The name can change up to the Sales Order, not once a Sales Invoice is submitted."""
+	before = None if doc.is_new() else doc.get_doc_before_save()
+	if not before:
+		return
+	changed = any(
+		doc.meta.has_field(field) and cstr(before.get(field)).strip() != cstr(doc.get(field)).strip()
+		for field in NAME_FIELDS
+	)
+	if changed and has_invoice(doc.name):
+		frappe.throw(name_locked_message(), title=_("Not Allowed"))
+
+
+def before_rename(doc, method=None, old=None, new=None, merge=False):
+	"""The Rename dialog, which changes the ID and with it the name (also merging into another customer)."""
+	if has_invoice(old or doc.name):
+		frappe.throw(name_locked_message(), title=_("Not Allowed"))
+
+
 def open_documents(customer):
 	"""Open Quotations and Sales Orders of the customer: {doctype: [names]}."""
 	result = {}
@@ -287,6 +357,7 @@ def onload(doc, method=None):
 		return
 	if doc.get(TAX_TYPE_FIELD) == TAX_LOCAL:
 		doc.set_onload("alt_address_problem", address_problem(doc.name, doc.get("gstin"), html=False))
+	doc.set_onload("alt_name_locked", has_invoice(doc.name))
 	if not can_edit_locked_fields():
 		doc.set_onload("alt_locked_by", has_submitted_transactions(doc.name))
 
