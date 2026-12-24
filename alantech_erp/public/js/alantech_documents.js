@@ -25,6 +25,11 @@
 
 		const $side = $(frm.wrapper).find(".form-sidebar").first();
 		if (!$side.length) return;
+		// a form can refuse it for this record (Customer with an invoice)
+		if (frm.toolbar?.can_rename && !frm.toolbar.can_rename()) {
+			$side.find(".al-sidebar-rename").remove();
+			return;
+		}
 		// User (and others) already show an edit icon; do not add a second one
 		if ($side.find(".al-sidebar-rename, .sidebar-rename, .edit-profile-btn, .icon-edit, use[href*='icon-edit']").length) return;
 

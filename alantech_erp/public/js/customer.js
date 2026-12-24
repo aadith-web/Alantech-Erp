@@ -13,6 +13,14 @@ const ALT_INDIVIDUAL = "Individual";
 const ALT_LOCKED_FIELDS = ["customer_type", "alt_tax_type", "gstin"];
 
 frappe.ui.form.on("Customer", {
+	setup(frm) {
+		// no Rename (page title, sidebar pencil) once the customer has an invoice
+		const can_rename = frm.toolbar.can_rename;
+		frm.toolbar.can_rename = function () {
+			return !alt_name_locked(frm) && can_rename.apply(this, arguments);
+		};
+	},
+
 	refresh(frm) {
 		// Billing Currency starts as the system currency; the user can change it
 		if (frm.is_new() && frm.fields_dict.default_currency && !frm.doc.default_currency) {
@@ -21,6 +29,7 @@ frappe.ui.form.on("Customer", {
 		alt_apply_tax_type(frm);
 		alt_apply_customer_type(frm);
 		alt_apply_lock(frm);
+		alt_show_name_lock(frm);
 		if (frm.is_new() || frm.doc.disabled) return;
 		// Create menu: not used for a customer (ERPNext adds these after this handler runs)
 		setTimeout(() => {
@@ -152,7 +161,7 @@ function alt_gstin_needed(doc) {
 function alt_apply_customer_type(frm) {
 	const company = frm.doc.customer_type !== ALT_INDIVIDUAL;
 	// Individual: Customer Name comes from First Name and Last Name (setup/customer_individual.py)
-	if (frm.fields_dict.customer_name) frm.set_df_property("customer_name", "read_only", company ? 0 : 1);
+	if (frm.fields_dict.customer_name) frm.set_df_property("customer_name", "read_only", company && !alt_name_locked(frm) ? 0 : 1);
 	for (const field of ["territory", "industry"]) {
 		if (frm.fields_dict[field]) frm.toggle_reqd(field, company);
 	}
@@ -160,6 +169,24 @@ function alt_apply_customer_type(frm) {
 		for (const field of ["mobile_no", "email_id"]) {
 			if (frm.fields_dict[field]) frm.toggle_reqd(field, true);
 		}
+	}
+}
+
+// a submitted Sales Invoice fixes the name (sales/customer.py validate_name_lock)
+function alt_name_locked(frm) {
+	return !frm.is_new() && !!(frm.doc.__onload && frm.doc.__onload.alt_name_locked);
+}
+
+function alt_show_name_lock(frm) {
+	const locked = alt_name_locked(frm);
+	for (const field of ["alt_first_name", "alt_last_name"]) {
+		if (frm.fields_dict[field]) frm.set_df_property(field, "read_only", locked ? 1 : 0);
+	}
+	if (locked) {
+		frm.dashboard.set_headline_alert(
+			frappe.utils.escape_html(__("Name cannot be edited since invoice is generated.")),
+			"orange"
+		);
 	}
 }
 

@@ -795,6 +795,8 @@ doc_events = {
             "alantech_erp.setup.enquiry_description.sync",
         ],
         "onload": "alantech_erp.sales.customer.onload",
+        # no rename once the customer has a submitted Sales Invoice
+        "before_rename": "alantech_erp.sales.customer.before_rename",
     },
     # a customer's contact cannot take another customer's mobile / email
     "Contact": {
@@ -815,7 +817,7 @@ doc_events = {
         ],
         "on_update": [
             "alantech_erp.sales.lead.on_update",
-            # Address Line 1 on the Lead goes to its Address (sales/lead.py address_on_update)
+            # the Lead's address fields make / update its Address (sales/lead.py address_on_update)
             "alantech_erp.sales.lead.address_on_update",
         ],
     },
@@ -984,6 +986,9 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+	# Customer made from a Lead outside India: Customer classification Overseas (sales/customer.py)
+	"erpnext.crm.doctype.lead.lead.make_customer": "alantech_erp.sales.customer.make_customer_from_lead",
+	"erpnext.crm.doctype.opportunity.opportunity.make_customer": "alantech_erp.sales.customer.make_customer_from_opportunity",
 	# email form of a Quotation / Sales Order: only its own Email Templates (sales/quotation_email.py)
 	"frappe.email.doctype.email_template.email_template.get_email_templates": "alantech_erp.sales.quotation_email.get_email_templates",
 	"erpnext.setup.doctype.employee.employee.create_user": "alantech_erp.setup.employee_user.create_user",
@@ -1059,7 +1064,8 @@ override_doctype_dashboards = {
 # Request Events
 # ----------------
 # before_request = ["alantech_erp.utils.before_request"]
-# after_request = ["alantech_erp.utils.after_request"]
+# mobile app API: every answer as {data, message, status_code, success} (api/mobile_response.py)
+after_request = ["alantech_erp.api.mobile_response.wrap"]
 
 # Job Events
 # ----------
