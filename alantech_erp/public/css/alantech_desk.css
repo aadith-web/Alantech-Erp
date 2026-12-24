@@ -1734,7 +1734,6 @@ body .dock .dock-item.sidebar-notification {
 	font-size: 12px;
 }
 
-<<<<<<< HEAD
 /* Upload dialog file row (frappe FilePreview.vue): the file name takes the full width on top; below it
    the size and Optimize / Private checkboxes sit on the left and the smaller Crop / Remove buttons (and the
    upload progress / status icon) on the right, aligned to the bottom. The details wrapper is display: contents
@@ -1823,7 +1822,8 @@ body .dock .dock-item.sidebar-notification {
 	.page-container[data-page-route="Payroll Period"]
 ) .form-dashboard-section.form-links {
 	display: none !important;
-=======
+}
+
 /* Recent Changes in the form's side panel and its popup (public/js/change_log.js) */
 .alt-chg-section {
 	margin-top: 14px;
@@ -1908,5 +1908,4 @@ body .dock .dock-item.sidebar-notification {
 	font-size: 12.5px !important;
 	font-weight: 600 !important;
 	color: var(--text-color) !important;
->>>>>>> 2beacb7cf2be86ffa7cb3d3fd4e9761212fe16e2
 }
