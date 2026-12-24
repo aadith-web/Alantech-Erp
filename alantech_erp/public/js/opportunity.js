@@ -4,29 +4,28 @@
 
 // Alantech sales stages, in pipeline order (alantech_erp/sales/__init__.py SALES_STAGES)
 const ALT_SALES_STAGES = [
-	"Quotation Draft",
-	"Quotation Revision",
-	"Quotation Approval",
-	"Quotation Approved",
-	"Quotation Sent",
-	"Client Accepted",
-	"Qualified",
-	"Lost",
+	"Qualification",
+	"Revised required",
+	"Proposal/Price Quote",
+	"Negotiation/Review",
+	"Closed Won",
+	"Closed Lost",
 ];
+const ALT_LOST_STAGE = "Closed Lost";
 
 // Stage path across the top of the Deal (like Zoho): Start and Closing dates above, and the stages as arrows
 // (the current one highlighted, scrollable with the arrows at each end).
 function show_stage_bar(frm) {
 	frm.$wrapper.find(".alt-stage-bar").remove();
-	const path = ALT_SALES_STAGES.filter((s) => s !== "Lost");
+	const path = ALT_SALES_STAGES.filter((s) => s !== ALT_LOST_STAGE);
 	const current = frm.doc.sales_stage;
-	const lost = current === "Lost";
-	const steps = lost ? [...path, "Lost"] : path;
+	const lost = current === ALT_LOST_STAGE;
+	const steps = lost ? [...path, ALT_LOST_STAGE] : path;
 	const index = steps.indexOf(current);
 
 	const arrow = (i) => {
 		const current_step = i === index;
-		const lost_step = steps[i] === "Lost";
+		const lost_step = steps[i] === ALT_LOST_STAGE;
 		const style = current_step
 			? "background:#eef2ff;color:#4338ca;border-color:#6366f1;font-weight:600"
 			: lost_step
@@ -64,14 +63,6 @@ function show_stage_bar(frm) {
 	frm.$wrapper.find(".alt-stage-bar .alt-stage").on("click", function () {
 		const stage = $(this).data("stage");
 		if (!stage || stage === frm.doc.sales_stage) return;
-		if (stage === "Qualified") {
-			frappe.msgprint({
-				title: __("Sales Order Required"),
-				message: __("A Deal becomes Qualified by itself when its Sales Order is submitted."),
-				indicator: "orange",
-			});
-			return;
-		}
 		stage_defaults(stage).then((d) => {
 			const values = { sales_stage: stage };
 			if (d.probability !== null && d.probability !== undefined) values.probability = flt(d.probability);
@@ -171,7 +162,7 @@ $(document).on("click", ".alt-stage-link", function (e) {
 frappe.ui.form.on("Opportunity", {
 	setup(frm) {
 		frm.set_query("opportunity_from", () => ({ filters: { name: ["in", ["Customer", "Lead"]] } }));
-		frm.set_query("sales_stage", () => ({ filters: { name: ["in", ALT_SALES_STAGES.filter((s) => s !== "Qualified")] } }));
+		frm.set_query("sales_stage", () => ({ filters: { name: ["in", ALT_SALES_STAGES] } }));
 	},
 
 	// Like Zoho: picking a Sales Stage sets the Probability to that stage's default at once (the server does the

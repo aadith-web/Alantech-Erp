@@ -568,12 +568,12 @@ def _deal_stage_follows_quotation():
 			continue
 		stage = sales_stage_for(frappe.get_doc("Quotation", deal.alt_quotation))
 		if stage and stage != deal.sales_stage:
-			from alantech_erp.sales.forecast import stage_status
+			from alantech_erp.sales.deal import status_for
 
 			frappe.db.set_value(
 				"Opportunity",
 				deal.name,
-				{"sales_stage": stage, "alt_deal_stage": stage, "status": stage_status(stage) or deal.status},
+				{"sales_stage": stage, "alt_deal_stage": stage, "status": status_for(stage, deal.alt_quotation) or deal.status},
 				update_modified=False,
 			)
 

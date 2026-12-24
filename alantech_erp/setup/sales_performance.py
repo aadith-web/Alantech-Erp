@@ -14,14 +14,12 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from alantech_erp.sales import (
 	SALES_STAGES,
-	STAGE_ACCEPTED,
-	STAGE_APPROVAL,
-	STAGE_APPROVED,
 	STAGE_DRAFT,
 	STAGE_LOST,
-	STAGE_QUALIFIED,
+	STAGE_PROPOSAL,
 	STAGE_REVISION,
 	STAGE_SENT,
+	STAGE_WON,
 )
 from alantech_erp.sales.deal import STAGE_SELECT_FIELD
 from alantech_erp.sales.forecast import (
@@ -152,11 +150,9 @@ CUSTOM_FIELDS = {
 STAGE_DEFAULTS = {
 	STAGE_DRAFT: (PIPELINE, 10),
 	STAGE_REVISION: (PIPELINE, 30),
-	STAGE_APPROVAL: (PIPELINE, 30),
-	STAGE_APPROVED: (BEST_CASE, 50),
+	STAGE_PROPOSAL: (BEST_CASE, 50),
 	STAGE_SENT: (BEST_CASE, 60),
-	STAGE_ACCEPTED: (COMMIT, 90),
-	STAGE_QUALIFIED: (CLOSED, 100),
+	STAGE_WON: (COMMIT, 90),  # 100 and Closed with the Sales Order (sales/forecast.py)
 	STAGE_LOST: (OMITTED, 0),
 }
 
@@ -210,15 +206,17 @@ def _backfill_deal_status():
 		fields=["name", "sales_stage", "deal_status"],
 	):
 		if not row.deal_status:
-			frappe.db.set_value("Deal Stage Setting", row.name, "deal_status", {"Lost": "Lost", STAGE_QUALIFIED: "Converted"}.get(row.sales_stage, "Open"), update_modified=False)
+			frappe.db.set_value("Deal Stage Setting", row.name, "deal_status", "Lost" if row.sales_stage == STAGE_LOST else "Open", update_modified=False)
 	# a Deal in a stage whose status is Lost is Lost; one in any other stage is Open (not Converted / Closed by hand)
 	frappe.db.sql(
 		"""update `tabOpportunity` set `status` = 'Lost'
-		where `sales_stage` = 'Lost' and `status` = 'Open'"""
+		where `sales_stage` = %s and `status` = 'Open'""",
+		STAGE_LOST,
 	)
 	frappe.db.sql(
 		"""update `tabOpportunity` set `status` = 'Open'
-		where `sales_stage` != 'Lost' and `status` = 'Lost' and ifnull(`lost_on`, '') = ''"""
+		where `sales_stage` != %s and `status` = 'Lost' and ifnull(`lost_on`, '') = ''""",
+		STAGE_LOST,
 	)
 
 
@@ -240,7 +238,7 @@ def _seed_crm_stages():
 				"sales_stage": stage,
 				"forecast_category": category,
 				"probability": probability,
-				"deal_status": {STAGE_LOST: "Lost", STAGE_QUALIFIED: "Converted"}.get(stage, "Open"),
+				"deal_status": "Lost" if stage == STAGE_LOST else "Open",
 			},
 		)
 	if crm.get(CRM_STAGES_FIELD):

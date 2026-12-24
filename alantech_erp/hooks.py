@@ -1094,6 +1094,8 @@ override_doctype_dashboards = {
 # Authentication and authorization
 # --------------------------------
 
+# mobile app access tokens end with a password change or the employee's exit (api/mobile_auth.py)
+auth_hooks = ["alantech_erp.api.mobile_auth.check_token"]
 # auth_hooks = [
 # 	"alantech_erp.auth.validate"
 # ]
@@ -1281,6 +1283,8 @@ after_migrate = [
 ]
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
 on_login = ["alantech_erp.setup.employee_exit.block_exited_login"]
+# the standard logout ends a mobile app access token too
+on_logout = ["alantech_erp.api.mobile_auth.revoke_current_token"]
 
 # Employee Level / Employee Band dropdowns in their Order (L1, L2 ... L10), not text order
 standard_queries = {
