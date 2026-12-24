@@ -3894,6 +3894,12 @@
         "Company Policy": [
           "read"
         ],
+        "Material Request": [
+          "read",
+          "write",
+          "create",
+          "submit"
+        ],
         "Delivery Note": [
           "read",
           "write",

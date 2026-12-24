@@ -97,10 +97,19 @@ def notification_allowed(user, document_type, document_name):
 	roles = allowed_roles(document_type)
 	if roles is None:
 		return True
-	if set(frappe.get_roles(user)) & roles:
+	user_roles = set(frappe.get_roles(user))
+	if user_roles & roles:
+		return True
+	# minimum quantity requests are for the purchase team, though Material Request is a Stock record
+	if user_roles & BUYING_ROLES and _is_reorder_request(document_type, document_name):
 		return True
 	return _is_own_record(user, document_type, document_name)
 
+
+def _is_reorder_request(document_type, document_name):
+	return document_type == "Material Request" and bool(
+		document_name and frappe.db.get_value(document_type, document_name, "auto_created_via_reorder")
+	)
 
 # Frappe's notice to the owner of an email that failed to send (email_queue.py). Not shown in the bell:
 # the email itself is retried and the failure is in the Email Queue list.

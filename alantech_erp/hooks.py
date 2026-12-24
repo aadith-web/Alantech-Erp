@@ -974,6 +974,7 @@ scheduler_events = {
             "alantech_erp.setup.auto_checkout.auto_create_missing_checkout",
             # Relieving Date reached -> employee Left; if refused, login disabled + HR told (setup/employee_exit.py)
             "alantech_erp.setup.employee_exit.mark_exited_employees",
+            "alantech_erp.purchase.min_qty.create_requests",
         ],
     },
     "daily": [
@@ -1307,6 +1308,9 @@ after_migrate = [
     "alantech_erp.setup.designation_roles.execute",
     #Auto checkout
     "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
+    "alantech_erp.purchase.min_qty.setup_notifications",
+
+
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
