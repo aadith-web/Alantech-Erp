@@ -63,3 +63,4 @@ alantech_erp.patches.v16.picked_approver_fields
 alantech_erp.patches.v16.qualified_deal_stage
 alantech_erp.patches.v16.qualified_final_stage
 alantech_erp.patches.v16.remove_order_for
+alantech_erp.patches.v16.zoho_deal_stages

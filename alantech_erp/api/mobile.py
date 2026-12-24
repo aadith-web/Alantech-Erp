@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 """Attendance & Leave mobile app. Reference for the app developer: docs/mobile_api.md.
 
-    Login      Frappe's own /api/method/login and /api/method/logout
+    Login      login, logout: an access token (api/mobile_auth.py). Frappe's own /api/method/login works too
     Home       get_home, check_in, check_out
     History    get_attendance_history
     Leave      get_leave, get_leave_days, apply_leave
@@ -40,6 +40,7 @@ from frappe.utils import (
 	time_diff_in_hours,
 )
 
+from alantech_erp.api import mobile_auth
 from alantech_erp.api.checkin_reminder import _last_log, _next_log
 
 CHECKIN = "Employee Checkin"
@@ -84,13 +85,61 @@ def _card(employee):
 	}
 
 
-def _is_approver(employee):
+def _is_approver(employee, user=None):
 	"""Show the Approvals tab: HR Manager, or the Leave Approver / Reports To of someone."""
+	user = user or frappe.session.user
 	return bool(
-		HR_ROLE in frappe.get_roles(frappe.session.user)
-		or frappe.db.exists("Employee", {"leave_approver": frappe.session.user, "status": "Active"})
+		HR_ROLE in frappe.get_roles(user)
+		or frappe.db.exists("Employee", {"leave_approver": user, "status": "Active"})
 		or frappe.db.exists("Employee", {"reports_to": employee.name, "status": "Active"})
 	)
+
+
+# -------------------------------------------------------------------------------------------- login
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def login(usr: str | None = None, pwd: str | None = None, otp: str | None = None, tmp_id: str | None = None) -> dict:
+	"""Email and password -> access token and the employee's details. The arguments are read by Frappe's
+	own login checks (mobile_auth.authenticate). With two-factor login on, the first answer has
+	otp_required and tmp_id; send otp and tmp_id to finish."""
+	user, two_factor = mobile_auth.authenticate()
+	if two_factor:
+		return two_factor
+	employee = _employee_of(user)
+	if not employee:
+		frappe.throw(_("No active employee is linked to this account. Please contact HR."), frappe.PermissionError)
+	token, expires = mobile_auth.issue_token(user)
+	return {
+		"access_token": token,
+		"token_type": "Bearer",
+		"expires_in": mobile_auth.TOKEN_DAYS * 24 * 60 * 60,
+		"expires_at": _iso(expires),
+		"user": _user_details(user, employee),
+	}
+
+
+def _user_details(user, employee):
+	more = frappe.db.get_value("Employee", employee.name, ["company", "cell_number"], as_dict=True)
+	return {
+		"user_id": user,
+		"email": frappe.db.get_value("User", user, "email"),
+		"employee_id": employee.name,
+		"employee_number": employee.employee_number,
+		"full_name": employee.employee_name,
+		"designation": employee.designation,
+		"department": employee.department,
+		"branch": employee.branch,
+		"company": more.company,
+		"mobile_no": more.cell_number,
+		"image": employee.image,
+		"is_approver": _is_approver(employee, user),
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def logout() -> dict:
+	"""Ends the access token this request was sent with; other phones stay signed in."""
+	mobile_auth.revoke_current_token()
+	return {"logged_out": True}
 
 
 # --------------------------------------------------------------------------------------------- home

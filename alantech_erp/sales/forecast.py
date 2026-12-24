@@ -40,6 +40,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_first_day, getdate
 
+from alantech_erp.sales import STAGE_LOST
+
 # --------------------------------------------------------------------------- constants
 SETTINGS = "Sales Performance Settings"
 
@@ -152,7 +154,7 @@ def stage_status(stage):
 	)
 	if row:
 		return row
-	return STATUS_LOST if stage == "Lost" else STATUS_OPEN
+	return STATUS_LOST if stage == STAGE_LOST else STATUS_OPEN
 
 
 def stage_defaults(stage):
@@ -308,33 +310,33 @@ def close_deals_won(doc, method=None):
 
 
 def _qualify(deal, order):
-	"""The Deal's Sales Order is submitted: Qualified, the final stage."""
-	from alantech_erp.sales import STAGE_QUALIFIED
-	from alantech_erp.sales.deal import STAGE_SELECT_FIELD, stage_exists
+	"""The Deal's Sales Order is submitted: Closed Won, Status Converted."""
+	from alantech_erp.sales import STAGE_WON
+	from alantech_erp.sales.deal import STAGE_SELECT_FIELD, WON_STATUS, stage_exists
 	from alantech_erp.setup.change_log import set_value
 
-	if not stage_exists(STAGE_QUALIFIED) or frappe.db.get_value("Opportunity", deal, "sales_stage") == STAGE_QUALIFIED:
+	if not stage_exists(STAGE_WON) or frappe.db.get_value("Opportunity", deal, ["sales_stage", "status"]) == (STAGE_WON, WON_STATUS):
 		return
-	values = {"sales_stage": STAGE_QUALIFIED, "status": stage_status(STAGE_QUALIFIED)}
+	values = {"sales_stage": STAGE_WON, "status": WON_STATUS}
 	if frappe.get_meta("Opportunity").has_field(STAGE_SELECT_FIELD):
-		values[STAGE_SELECT_FIELD] = STAGE_QUALIFIED
+		values[STAGE_SELECT_FIELD] = STAGE_WON
 	set_value("Opportunity", deal, values, via=("Sales Order", order))
 
 
 def _unqualify(order):
 	"""The Sales Order is cancelled: its Deals without another one go back to their quotation's stage."""
-	from alantech_erp.sales import STAGE_ACCEPTED, STAGE_QUALIFIED
+	from alantech_erp.sales import STAGE_WON
 	from alantech_erp.sales.deal import STAGE_SELECT_FIELD, order_of_deal, sales_stage_for
 	from alantech_erp.setup.change_log import set_value
 
 	for deal in deals_of_order(order):
 		row = frappe.db.get_value("Opportunity", deal, ["sales_stage", "status", "alt_quotation"], as_dict=True)
-		if row.sales_stage != STAGE_QUALIFIED or order_of_deal(deal):
+		if row.sales_stage != STAGE_WON or order_of_deal(deal):
 			continue
 		stage = None
 		if row.alt_quotation and frappe.db.exists("Quotation", row.alt_quotation):
 			stage = sales_stage_for(frappe.get_doc("Quotation", row.alt_quotation))
-		stage = stage or STAGE_ACCEPTED
+		stage = stage or STAGE_WON
 		values = {"sales_stage": stage}
 		if row.status == "Converted":
 			values["status"] = stage_status(stage)

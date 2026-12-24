@@ -139,10 +139,10 @@ def seed():
 		opportunity_from="Customer", currency="INR", conversion_rate=1, docstatus=0)
 	opp = {}
 	for key, stage, amount, prob, closing, status in (
-		("A", "Quotation Sent", 500000, 60, add_days(t, 10), "Open"),
-		("B", "Client Accepted", 300000, 90, add_days(t, 20), "Quotation"),
-		("C", "Quotation Draft", 200000, 10, add_days(t, -5), "Open"),  # closing date passed
-		("D", "Quotation Approval", 100000, 30, add_months(t, 2), "Open"),
+		("A", "Negotiation/Review", 500000, 60, add_days(t, 10), "Open"),
+		("B", "Closed Won", 300000, 90, add_days(t, 20), "Quotation"),
+		("C", "Qualification", 200000, 10, add_days(t, -5), "Open"),  # closing date passed
+		("D", "Proposal/Price Quote", 100000, 30, add_months(t, 2), "Open"),
 	):
 		opp[key] = _raw("Opportunity", name=f"{P}-OPP-{key}", title=f"{P} Plant {key}", party_name=f"{P} Customer {key}",
 			customer_name=f"{P} Customer {key}", sales_stage=stage, opportunity_amount=amount,
@@ -150,10 +150,10 @@ def seed():
 			transaction_date=t, **base)
 	frappe.db.sql("update tabOpportunity set modified=%s where name=%s", (add_days(t, -45), opp["D"].name))  # stagnant
 	_raw("Opportunity", name=f"{P}-OPP-LOST", title=f"{P} Lost", customer_name=f"{P} Customer L", status="Lost",
-		opportunity_amount=150000, base_opportunity_amount=150000, lost_on=t, sales_stage="Lost", **base)
+		opportunity_amount=150000, base_opportunity_amount=150000, lost_on=t, sales_stage="Closed Lost", **base)
 	_child("Opportunity Lost Reason Detail", f"{P}-OPP-LOST", "Opportunity", "lost_reasons", lost_reason=REASON)
 	_raw("Opportunity", name=f"{P}-OPP-WON", title=f"{P} Won", customer_name=f"{P} Customer W", status="Converted",
-		sales_stage="Qualified", opportunity_amount=400000, base_opportunity_amount=400000, alt_won_date=t, alt_won_amount=400000,
+		sales_stage="Closed Won", opportunity_amount=400000, base_opportunity_amount=400000, alt_won_date=t, alt_won_amount=400000,
 		alt_forecast_category="Closed", **base)
 	# someone else's opportunity: not on the executive's dashboard unless shared
 	_raw("Opportunity", name=f"{P}-OPP-OTHER", title=f"{P} Other", customer_name=f"{P} Customer O", status="Open",
@@ -268,12 +268,12 @@ class TestSalesDashboard(IntegrationTestCase):
 		self.assertAlmostEqual(p["weighted"], 500000 * 0.6 + 300000 * 0.9 + 200000 * 0.1 + 100000 * 0.3)
 		# a funnel: each stage includes the Deals of every later one; a stage without Deals is still a step
 		self.assertEqual([(s["stage"], s["count"], s["in_stage"], s["value"]) for s in p["stages"]], [
-			("Quotation Draft", 5, 1, 1500000), ("Quotation Revision", 4, 0, 1300000), ("Quotation Approval", 4, 1, 1300000),
-			("Quotation Approved", 3, 0, 1200000), ("Quotation Sent", 3, 1, 1200000), ("Client Accepted", 2, 1, 700000),
-			("Qualified", 1, 1, 400000)])  # won: its Sales Order is made
+			("Qualification", 5, 1, 1500000), ("Revised required", 4, 0, 1300000), ("Proposal/Price Quote", 4, 1, 1300000),
+			("Negotiation/Review", 3, 1, 1200000), ("Closed Won", 2, 2, 700000)])  # Zoho CRM's stage names
 		self.assertEqual(p["total"], 1500000)
-		self.assertEqual(p["stages"][4]["route"][2]["sales_stage"], ["in", ["Quotation Sent", "Client Accepted", "Qualified"]])
-		self.assertEqual(p["stages"][4]["in_stage_route"][2]["sales_stage"], "Quotation Sent")
+		self.assertEqual(p["stages"][3]["route"][2]["sales_stage"], ["in", ["Negotiation/Review", "Closed Won"]])
+		self.assertEqual(p["stages"][3]["in_stage_route"][2]["sales_stage"], "Negotiation/Review")
+		self.assertEqual(p["stages"][4]["in_stage_route"][2]["sales_stage"], "Closed Won")
 		self.assertEqual(d["bookings"][-1]["booked"], 500000)
 		self.assertAlmostEqual(d["bookings"][-1]["target"], TARGET, delta=1)
 
@@ -322,8 +322,8 @@ class TestSalesDashboard(IntegrationTestCase):
 	def test_05_executive_sees_own_records_only(self):
 		d = self.executive()
 		self.assertEqual(d["kpis"]["pipeline"]["count"], 4)  # not the other user's opportunity
-		self.assertEqual([s["count"] for s in d["pipeline"]["stages"]], [5, 4, 4, 3, 3, 2, 1])
-		self.assertEqual(len(d["pipeline"]["stages"][4]["route"][2]["name"][1]), 3)  # the Deals counted there
+		self.assertEqual([s["count"] for s in d["pipeline"]["stages"]], [5, 4, 4, 3, 2])
+		self.assertEqual(len(d["pipeline"]["stages"][3]["route"][2]["name"][1]), 3)  # the Deals counted there
 		self.assertEqual(d["kpis"]["confirmed"]["value"], 500000)
 		self.assertAlmostEqual(d["kpis"]["target"]["value"], TARGET, delta=1)
 		self.assertEqual(d["kpis"]["follow_ups"]["today"], 1)

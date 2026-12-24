@@ -14,6 +14,8 @@ Run:
 Data: users p12.um.*@example.com and Role Profile "_P12 UM Profile", deleted before and after.
 """
 
+from unittest.mock import patch
+
 import frappe
 
 try:  # v16
@@ -196,3 +198,20 @@ class TestUserManagement(IntegrationTestCase):
 				self.assertEqual("User Management" in labels, manager)
 				self.assertEqual("Role Management" in labels, manager)
 				self.assertIn("Departments", labels)
+
+	def test_11_hr_and_payroll_sidebar(self):
+		"""HR & Payroll > Users & Roles: there for HR, not for anyone else."""
+		from frappe.desk.doctype.sidebar.sidebar import resolve_sidebar
+
+		wanted = {"Users & Roles", "User Management", "Role Management"}
+		for user, manager in ((self.managers["HR Manager"], True), (self.managers["HR User"], True), (self.plain, False)):
+			with self.subTest(user=user):
+				items = [dict(i) for i in resolve_sidebar(um.HR_SIDEBAR, "Administrator").items]
+				boot = frappe._dict(module_sidebars={um.HR_SIDEBAR: {"module": "HR and Payroll", "items": items}})
+				frappe.set_user(user)
+				with patch("alantech_erp.setup.sidebar_permissions._rebuild_routing"):
+					um.extend_bootinfo(boot)
+				frappe.set_user("Administrator")
+				labels = {i.get("label") for i in boot.module_sidebars[um.HR_SIDEBAR]["items"]}
+				self.assertEqual(wanted & labels, wanted if manager else set())
+				self.assertIn("Settings", labels)

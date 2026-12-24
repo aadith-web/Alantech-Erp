@@ -11,8 +11,9 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_datetime, today
+from frappe.utils.password import update_password
 
-from alantech_erp.api import mobile
+from alantech_erp.api import mobile, mobile_auth
 
 P = "_T-MOB"
 EMP, BOSS = f"{P}-EMP", f"{P}-BOSS"
@@ -136,3 +137,66 @@ class TestMobileAPI(IntegrationTestCase):
 		self.assertEqual(mobile.mark_notifications_read([f"{P}-N0", f"{P}-N2"])["unread"], 1)
 		self.assertFalse(frappe.db.get_value("Notification Log", f"{P}-N2", "read"))
 		self.assertEqual(mobile.mark_notifications_read()["unread"], 0)
+
+
+class TestMobileLogin(IntegrationTestCase):
+	"""Access tokens (api/mobile_auth.py): made for the right user, ended by a password change or an exit."""
+
+	def setUp(self):
+		frappe.set_user("Administrator")
+		frappe.db.savepoint("mobile_login")
+		self.addCleanup(frappe.db.rollback, save_point="mobile_login")
+		self.addCleanup(frappe.set_user, "Administrator")
+		raw("User", USER, email=USER, first_name="Mob", full_name=USER, enabled=1, user_type="System User")
+		raw("Employee", EMP, employee=EMP, employee_name="Emp", employee_number="MOB-77", status="Active", user_id=USER,
+			company=frappe.db.get_value("Company", {}))
+		self.password("first")
+
+	def password(self, value):
+		update_password(USER, value)
+
+	def user_after(self, token):
+		frappe.set_user(USER)  # as Frappe does when it accepts the token
+		with patch.object(frappe, "get_request_header", return_value=f"Bearer {token}"):
+			mobile_auth.check_token()
+		return frappe.session.user
+
+	def login(self, two_factor=None):
+		with patch.object(mobile_auth, "authenticate", return_value=(None if two_factor else USER, two_factor)), patch.object(
+			frappe.local, "request_ip", "127.0.0.1"
+		):
+			return mobile.login()
+
+	def test_login_answer(self):
+		answer = self.login()
+		self.assertEqual(
+			{k: answer["user"][k] for k in ("user_id", "employee_id", "employee_number", "full_name", "is_approver")},
+			{"user_id": USER, "employee_id": EMP, "employee_number": "MOB-77", "full_name": "Emp", "is_approver": False},
+		)
+		row = frappe.db.get_value("OAuth Bearer Token", answer["access_token"], ["user", "status"])
+		self.assertEqual(row, (USER, "Active"))
+		self.assertEqual(self.user_after(answer["access_token"]), USER)
+
+	def test_no_token_without_an_employee_or_the_second_factor(self):
+		self.assertEqual(self.login(two_factor={"otp_required": True}), {"otp_required": True})
+		frappe.db.set_value("Employee", EMP, "status", "Left", update_modified=False)
+		self.assertRaises(frappe.PermissionError, self.login)
+		self.assertFalse(frappe.db.count("OAuth Bearer Token", {"user": USER}))
+
+	def test_token_ends(self):
+		token = self.login()["access_token"]
+		self.assertEqual(self.user_after(token[:-1] + ("0" if token[-1] != "0" else "1")), "Guest")
+		frappe.db.set_value("Employee", EMP, "relieving_date", today(), update_modified=False)
+		self.assertEqual(self.user_after(token), "Guest")
+		frappe.db.set_value("Employee", EMP, "relieving_date", None, update_modified=False)
+		self.assertEqual(self.user_after(token), USER)
+		self.password("second")
+		self.assertEqual(self.user_after(token), "Guest")
+
+	def test_logout_ends_this_token_only(self):
+		here, other = self.login()["access_token"], self.login()["access_token"]
+		frappe.set_user(USER)
+		with patch.object(frappe, "get_request_header", return_value=f"Bearer {here}"):
+			mobile.logout()
+		status = [frappe.db.get_value("OAuth Bearer Token", t, "status") for t in (here, other)]
+		self.assertEqual(status, ["Revoked", "Active"])

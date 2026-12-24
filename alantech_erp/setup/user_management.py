@@ -17,7 +17,8 @@ Access Log) to System Manager only. These roles manage users and roles too:
 
 Desk (extend_bootinfo, alantech_home_links): Frappe shares every user's own User record with them,
 so "may read User" is true for everyone. A user without a role that reads User (is_user_manager)
-gets no Users module sidebar and no home / Settings menu link to these DocTypes.
+gets no Users module sidebar and no home / Settings menu link to these DocTypes. The same for
+HR & Payroll > Users & Roles (User Management, Role Management; hr_and_payroll/sidebar).
 
 Guards (doc_events validate; a System Manager or Administrator is not checked):
     User          admin roles (ADMIN_ROLES) cannot be given or taken away, and another user who
@@ -178,6 +179,19 @@ def is_user_manager(user=None):
 	return bool(get_role_permissions(frappe.get_meta("User"), user=user).get("read"))
 
 
+HR_SIDEBAR = "HR & Payroll"
+HR_SECTION = "Users & Roles"
+
+
+def _without_management_links(items):
+	"""HR & Payroll items without User / Role Management and their section."""
+	return [
+		i for i in items
+		if not (i.get("link_type") == "DocType" and i.get("link_to") in ("User", "Role"))
+		and not (i.get("type") == "Section Break" and i.get("label") == HR_SECTION)
+	]
+
+
 def extend_bootinfo(bootinfo):
 	if frappe.session.user == "Guest" or is_user_manager():
 		return
@@ -185,7 +199,12 @@ def extend_bootinfo(bootinfo):
 
 	sidebars = bootinfo.get("module_sidebars") or {}
 	removed = {name for name, entry in sidebars.items() if name == SIDEBAR or entry.get("module") == SIDEBAR}
-	if not removed:
+	hr = sidebars.get(HR_SIDEBAR) or {}
+	items = _without_management_links(hr.get("items") or [])
+	trimmed = len(items) != len(hr.get("items") or [])
+	if trimmed:
+		hr["items"] = items
+	if not removed and not trimmed:
 		return
 	for name in removed:
 		sidebars.pop(name, None)

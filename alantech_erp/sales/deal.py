@@ -6,7 +6,7 @@ A revised quotation updates the amount (sales/quotation.py sync_deal). Closing i
 with the Sales Order; Lost is the standard "Declare Lost" (reasons and competitors).
 
 Sales Stage: set from the quotation (sales_stage_for) and moved along with it as the quotation goes
-through approval, the client and revisions; Qualified, the final one, when its Sales Order is submitted. The user can also pick a stage on the Deal (click the stage path).
+through approval, the client and revisions. The names are Zoho CRM's (sales/__init__.py). The user can also pick a stage on the Deal (click the stage path).
 """
 
 import frappe
@@ -18,9 +18,9 @@ from alantech_erp.sales import (
 	SALES_STAGES,
 	STAGE_BY_STATE,
 	STAGE_DRAFT,
-	STAGE_QUALIFIED,
 	STAGE_REVISION,
 	STAGE_SENT,
+	STAGE_WON,
 	workflow_is_active,
 )
 
@@ -28,7 +28,7 @@ from alantech_erp.sales import (
 def sales_stage_for(quotation):
 	"""Deal Sales Stage for the quotation's current state (None: leave the Deal as it is)."""
 	if cint(quotation.docstatus) == 1 and quotation_has_order(quotation.name):
-		return STAGE_QUALIFIED
+		return STAGE_WON
 	state = quotation.get("workflow_state") if workflow_is_active() else None
 	if state:
 		if state == DRAFT and quotation.get("amended_from"):
@@ -40,6 +40,16 @@ def sales_stage_for(quotation):
 	if cint(quotation.docstatus) == 1:
 		return STAGE_SENT
 	return None
+
+
+WON_STATUS = "Converted"  # the Sales Order is submitted (ERPNext sets it too)
+
+
+def status_for(stage, quotation=None):
+	"""Deal Status for a stage set from its quotation."""
+	from alantech_erp.sales.forecast import stage_status
+
+	return WON_STATUS if stage == STAGE_WON and quotation and quotation_has_order(quotation) else stage_status(stage)
 
 
 def quotation_has_order(quotation):
@@ -79,12 +89,10 @@ def validate_opportunity(doc, method=None):
 		# the Deal's status follows its stage (CRM Settings > Deal Stages)
 		from alantech_erp.sales.forecast import stage_status
 
-		if doc.sales_stage == STAGE_QUALIFIED and (doc.is_new() or not order_of_deal(doc.name)):
-			frappe.throw(
-				_("A Deal becomes Qualified by itself when its Sales Order is submitted."),
-				title=_("Sales Order Required"),
-			)
-		doc.status = stage_status(doc.sales_stage) or doc.status
+		if doc.sales_stage == STAGE_WON and not doc.is_new() and order_of_deal(doc.name):
+			doc.status = WON_STATUS
+		else:
+			doc.status = stage_status(doc.sales_stage) or doc.status
 	if doc.get("opportunity_from") == "Prospect":
 		frappe.throw(
 			_("Prospects are not used. Convert the Lead to a Customer and create the Deal from its Quotation."),

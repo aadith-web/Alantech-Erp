@@ -71,25 +71,22 @@ APPROVAL_REMARKS_FIELDS = {
 # --------------------------------------------------------------------------- Deal sales stages
 # The Deal (Opportunity) is only made from a Quotation, so its Sales Stage follows the quotation
 # (sales/deal.py sales_stage_for, kept current by sales/quotation.py sync_deal). The ERPNext
-# pre-quote stages (Prospecting, Qualification, Needs Analysis...) are not offered on the Deal.
-STAGE_DRAFT = "Quotation Draft"
-STAGE_REVISION = "Quotation Revision"
-STAGE_APPROVAL = "Quotation Approval"
-STAGE_APPROVED = "Quotation Approved"
-STAGE_SENT = "Quotation Sent"
-STAGE_ACCEPTED = "Client Accepted"
-STAGE_QUALIFIED = "Qualified"  # final stage: the Sales Order is submitted
-STAGE_LOST = "Lost"
+# pre-quote stages (Prospecting, Needs Analysis...) are not offered on the Deal.
+# The names are Zoho CRM's.
+STAGE_DRAFT = "Qualification"  # the quotation is a draft
+STAGE_REVISION = "Revised required"  # the client asked for a revision
+STAGE_PROPOSAL = "Proposal/Price Quote"  # in approval, or approved and not sent yet
+STAGE_SENT = "Negotiation/Review"  # sent to the client
+STAGE_WON = "Closed Won"  # the client accepted; the Deal's Status is Converted once the Sales Order is submitted
+STAGE_LOST = "Closed Lost"
 
 # in pipeline order (Opportunity form offers only these)
 SALES_STAGES = (
 	STAGE_DRAFT,
 	STAGE_REVISION,
-	STAGE_APPROVAL,
-	STAGE_APPROVED,
+	STAGE_PROPOSAL,
 	STAGE_SENT,
-	STAGE_ACCEPTED,
-	STAGE_QUALIFIED,
+	STAGE_WON,
 	STAGE_LOST,
 )
 
@@ -97,13 +94,13 @@ SALES_STAGES = (
 STAGE_BY_STATE = {
 	DRAFT: STAGE_DRAFT,
 	REJECTED: STAGE_DRAFT,
-	PENDING_MANAGER: STAGE_APPROVAL,
-	PENDING_LEVEL_2: STAGE_APPROVAL,
-	PENDING_MD: STAGE_APPROVAL,
-	APPROVED: STAGE_APPROVED,
+	PENDING_MANAGER: STAGE_PROPOSAL,
+	PENDING_LEVEL_2: STAGE_PROPOSAL,
+	PENDING_MD: STAGE_PROPOSAL,
+	APPROVED: STAGE_PROPOSAL,
 	SENT_TO_CLIENT: STAGE_SENT,
 	REVISION_REQUESTED: STAGE_REVISION,
-	CLIENT_APPROVED: STAGE_ACCEPTED,
+	CLIENT_APPROVED: STAGE_WON,
 	LOST: STAGE_LOST,
 }
 

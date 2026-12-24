@@ -27,6 +27,7 @@ except ImportError:  # v15
 
 from alantech_erp.setup import designation_roles as dr
 from alantech_erp.setup import sidebar_permissions as sp
+from alantech_erp.setup import user_management
 
 HR = "HR & Payroll"
 CRM = "Sales & CRM"
@@ -250,6 +251,7 @@ class TestSidebarBoot(IntegrationTestCase):
 		boot = get_bootinfo()
 		with patch.object(sp, "user_designation", return_value=designation):
 			sp.apply(boot)
+		user_management.extend_bootinfo(boot)  # the next hook: HR & Payroll > Users & Roles
 		return boot
 
 	def links(self, boot, name):

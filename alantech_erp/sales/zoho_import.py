@@ -56,19 +56,19 @@ from frappe.utils import cstr, flt, getdate, nowdate
 
 KINDS = ("leads", "customers", "deals")
 
-# Zoho Deal stage -> Deal sales stage (sales/__init__.py). Zoho's pre-quote stages have no quotation yet.
+# Zoho Deal stage -> Deal sales stage (sales/__init__.py, the same names).
 STAGE_FROM_ZOHO = {
-	"Qualification": "Quotation Draft",
-	"Identify Decision Makers": "Quotation Draft",
-	"Proposal/Price Quote": "Quotation Sent",
-	"Negotiation/Review": "Quotation Sent",
-	"Revised required": "Quotation Revision",
-	"Closed Won": "Client Accepted",
-	"Closed Lost": "Lost",
-	"Closed-Lost to Competition": "Lost",
-	"Cancelled": "Lost",
+	"Qualification": "Qualification",
+	"Identify Decision Makers": "Qualification",
+	"Proposal/Price Quote": "Proposal/Price Quote",
+	"Negotiation/Review": "Negotiation/Review",
+	"Revised required": "Revised required",
+	"Closed Won": "Closed Won",
+	"Closed Lost": "Closed Lost",
+	"Closed-Lost to Competition": "Closed Lost",
+	"Cancelled": "Closed Lost",
 }
-DEFAULT_STAGE = "Quotation Draft"
+DEFAULT_STAGE = "Qualification"
 
 # Zoho GST Treatment -> (alt_tax_type, gst_category)
 TAX_FROM_ZOHO = {

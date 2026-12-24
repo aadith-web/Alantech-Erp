@@ -11,6 +11,8 @@ the database (the CRM validations of Customer and Quotation are tested elsewhere
 rolled back after each test.
 """
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, flt, getdate, today
 
@@ -463,7 +465,7 @@ class TestDealWon(SalesPerformanceCase):
 			fields=["basis", "sales_person", "base_amount"],
 		)
 		stage = lambda: frappe.db.get_value("Opportunity", deal.name, ["sales_stage", "alt_deal_stage", "status"])
-		self.assertEqual(stage(), ("Qualified", "Qualified", "Converted"))  # the final stage
+		self.assertEqual(stage(), ("Closed Won", "Closed Won", "Converted"))  # the final stage
 		self.assertEqual(
 			[(e.basis, e.sales_person, e.base_amount) for e in entries], [("Opportunity", ENG_A, 50000)]
 		)
@@ -475,7 +477,7 @@ class TestDealWon(SalesPerformanceCase):
 		self.assertEqual(len(frappe.get_all(commission.LEDGER, filters={"voucher_no": deal.name})), 1)
 
 		forecast.reopen_deals(so)  # order cancelled
-		self.assertNotIn("Qualified", stage())
+		self.assertEqual(stage()[0], "Closed Won")  # no quotation to go back to
 		self.assertEqual(stage()[2], "Open")
 		row = frappe.db.get_value(
 			"Opportunity", deal.name, [forecast.CATEGORY_FIELD, forecast.WON_DATE_FIELD], as_dict=True
@@ -485,10 +487,17 @@ class TestDealWon(SalesPerformanceCase):
 		total = sum(frappe.get_all(commission.LEDGER, filters={"voucher_no": deal.name}, pluck="base_amount"))
 		self.assertEqual(total, 0)
 
-	def test_qualified_needs_a_sales_order(self):
+	def test_status_follows_the_order(self):
+		"""Closed Won by hand: the client accepted. Converted only with a submitted Sales Order."""
 		deal = frappe.get_doc("Opportunity", self.deal(ENG_A, 1000, forecast.COMMIT, 90).name)
-		deal.sales_stage = "Qualified"
-		self.assertRaisesRegex(frappe.ValidationError, "Sales Order is submitted", validate_opportunity, deal)
+		deal.sales_stage = "Qualification"
+		validate_opportunity(deal)
+		self.assertEqual(deal.status, "Open")
+		with patch("alantech_erp.sales.deal.order_of_deal", return_value="SO-1"):
+			deal.sales_stage = "Closed Won"
+			deal._doc_before_save = frappe._dict(sales_stage="Qualification")
+			validate_opportunity(deal)
+		self.assertEqual(deal.status, "Converted")
 
 	def test_closed_by_hand(self):
 		opp = frappe.new_doc("Opportunity")

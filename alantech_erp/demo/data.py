@@ -149,10 +149,10 @@ LEADS = [
 
 # deal: (from, party, type, stage, item, qty, owner employee no., days to close)
 DEALS = [
-	("Customer", f"Kerala Pharma Industries {DEMO_TAG}", "New Plant", "Quotation Draft", "WTP-RO-10", 1, "008", 30),
-	("Customer", f"Deccan Foods Pvt Ltd {DEMO_TAG}", "New Plant", "Quotation Approval", "STP-MBBR-100", 1, "009", 21),
-	("Lead", f"Emirates Bottling Co {DEMO_TAG}", "New Plant", "Quotation Draft", "WTP-UF-20", 1, "007", 45),
-	("Customer", f"Garden City Hotels {DEMO_TAG}", "AMC", "Quotation Sent", "AMC-WTP", 1, "009", 14),
+	("Customer", f"Kerala Pharma Industries {DEMO_TAG}", "New Plant", "Qualification", "WTP-RO-10", 1, "008", 30),
+	("Customer", f"Deccan Foods Pvt Ltd {DEMO_TAG}", "New Plant", "Proposal/Price Quote", "STP-MBBR-100", 1, "009", 21),
+	("Lead", f"Emirates Bottling Co {DEMO_TAG}", "New Plant", "Qualification", "WTP-UF-20", 1, "007", 45),
+	("Customer", f"Garden City Hotels {DEMO_TAG}", "AMC", "Negotiation/Review", "AMC-WTP", 1, "009", 14),
 ]
 
 # Quotations above this grand total need Level 2 approval (only set when the site has no limit):
