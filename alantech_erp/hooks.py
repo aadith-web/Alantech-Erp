@@ -639,6 +639,8 @@ doc_events = {
             "alantech_erp.org_structure.apply_designation_defaults",
             # Reports To: managers only (ClickUp 14yr2e57t0m)
             "alantech_erp.setup.reports_to.validate_reports_to",
+            # First Name / Last Name: letters only
+            "alantech_erp.setup.employee_validation.validate_employee_name",
             "alantech_erp.setup.employee_validation.validate_unique_employee",
             "alantech_erp.setup.employee_validation.validate_unique_email",
             "alantech_erp.setup.employee_validation.validate_mobile_number",

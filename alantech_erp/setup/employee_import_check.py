@@ -30,7 +30,7 @@ from frappe.core.doctype.data_import.import_provider import ImportProvider
 from frappe.core.doctype.data_import.importer import INSERT, UPDATE, df_as_json, get_id_field
 from frappe.utils import cstr, strip_html
 
-from alantech_erp.setup.employee_validation import EMAIL_FIELDS
+from alantech_erp.setup.employee_validation import EMAIL_FIELDS, NAME_FIELDS
 
 DOCTYPE = "Employee"
 SAVEPOINT = "alt_employee_import_check"
@@ -46,6 +46,7 @@ SKIPPED_HOOKS = (
 # Field shown with the error of each check. Several fields: the one whose value is in the message.
 HOOK_FIELDS = {
     "alantech_erp.setup.reports_to.validate_reports_to": ("reports_to",),
+    "alantech_erp.setup.employee_validation.validate_employee_name": NAME_FIELDS,
     "alantech_erp.setup.employee_validation.validate_unique_employee": ("employee_number",),
     "alantech_erp.setup.employee_validation.validate_unique_email": EMAIL_FIELDS,
     "alantech_erp.setup.employee_validation.validate_mobile_number": ("cell_number",),

@@ -555,6 +555,38 @@ def validate_estimation(doc):
 		)
 
 
+ESTIMATIONS_SHOWN = 5
+
+
+@frappe.whitelist()
+def get_estimations(customer: str | None = None, estimation: str | None = None, lead: str | None = None) -> dict:
+	"""Shown at the top of the Quotation (public/js/quotation.js): the Estimation it was made from, else the
+	customer's latest ones, also those made after the quotation. A quotation to a Lead: those of the Customer
+	made from that Lead. can_print: the link opens the print, else the Estimation. The amount is the selling price for all trains, never the cost or the margin.
+	Only Estimations this user may open."""
+	nothing = {"rows": [], "more": 0, "can_print": False}
+	if not frappe.has_permission("Estimation", "read"):
+		return nothing
+	customers = [customer] if customer else []
+	if lead and not customers:
+		customers = frappe.get_all("Customer", filters={"lead_name": lead}, pluck="name")
+	if not (customers or estimation):
+		return nothing
+	filters = {"name": estimation} if estimation else {"customer": ["in", customers], "docstatus": ["<", 2]}
+	rows = frappe.get_list(
+		"Estimation",
+		filters=filters,
+		fields=["name", "estimation_date", "docstatus", "currency", "grand_selling_price"],
+		order_by="estimation_date desc, creation desc",
+		limit=0,
+	)
+	return {
+		"rows": rows[:ESTIMATIONS_SHOWN],
+		"more": max(len(rows) - ESTIMATIONS_SHOWN, 0),
+		"can_print": bool(frappe.has_permission("Estimation", "print")),
+	}
+
+
 def before_update_after_submit(doc, method=None):
 	"""Prices approved by the manager cannot change ("Update Items"); revise the quotation instead."""
 	if not workflow_is_active() or doc.get("workflow_state") not in LOCKED_STATES:
