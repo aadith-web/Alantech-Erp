@@ -122,7 +122,9 @@ body[data-path="login"] .alt-page-loading {
 	display: none;
 	align-items: center;
 	justify-content: center;
-	background: rgba(255, 255, 255, 0.45);
+	/* opaque soft brand tint (light blue -> light green): the login body carries a navy/blue
+	   gradient (alantech_branding) that showed through a see-through backdrop */
+	background: linear-gradient(135deg, var(--al-blue-50, #eaf5fa) 0%, var(--al-green-50, #f0f9ed) 100%) #ffffff !important;
 	cursor: wait;
 }
 body[data-path="login"] .alt-page-loading.show {
@@ -156,4 +158,9 @@ body[data-path="login"] .alt-page-loading-spinner {
 }
 body[data-path="login"].alt-login-loading > .splash {
 	display: none;
+}
+/* After a successful login Frappe replaces the page with its splash, which uncovered the navy/blue
+   body gradient from alantech_branding (pages/alantech_web.css). Use the same soft tint as the loader. */
+body[data-path="login"].alt-login-loading {
+	background: linear-gradient(135deg, var(--al-blue-50, #eaf5fa) 0%, var(--al-green-50, #f0f9ed) 100%) #ffffff;
 }
