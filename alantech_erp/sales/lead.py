@@ -273,6 +273,7 @@ def address_on_update(doc, method=None):
 		if values:
 			address = frappe.get_doc("Address", name)
 			address.update(values)
+			_set_gst_category(address)
 			_save_address(address)
 	elif not missing:
 		# a deleted Address comes back only when the address fields are edited again
@@ -299,7 +300,21 @@ def _new_address(doc, fields):
 		}
 	)
 	address.append("links", {"link_doctype": "Lead", "link_name": doc.name, "link_title": doc.title or doc.lead_name})
+	_set_gst_category(address)
 	return address
+
+
+def _set_gst_category(address):
+	"""India Compliance refuses an Address outside India whose GST Category is not Overseas."""
+	from alantech_erp.sales.customer import INDIA, OVERSEAS_CATEGORY, UNREGISTERED_CATEGORY
+
+	if not address.meta.has_field("gst_category"):
+		return
+	if address.country != INDIA:
+		address.gst_category = OVERSEAS_CATEGORY
+		address.gstin = None
+	elif address.gst_category == OVERSEAS_CATEGORY:  # the country was corrected to India
+		address.gst_category = UNREGISTERED_CATEGORY
 
 
 def _save_address(address):

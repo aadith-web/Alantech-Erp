@@ -86,3 +86,17 @@ class TestLeadAddress(IntegrationTestCase):
 		self.assertFalse(self.addresses(lead))
 		log = frappe.get_message_log()
 		self.assertEqual(len([m for m in log if "State is not valid" in str(m)]), 1)
+
+	def test_gst_category_follows_the_country(self):
+		"""Needed by India Compliance; checked without it, as the app may not be installed."""
+		from alantech_erp.sales.lead import _set_gst_category
+
+		for country, before, after in (
+			("United Arab Emirates", "Unregistered", "Overseas"),
+			("India", "Overseas", "Unregistered"),
+			("India", "Registered Regular", "Registered Regular"),
+		):
+			with self.subTest(country=country, before=before):
+				address = frappe._dict(country=country, gst_category=before, meta=frappe._dict(has_field=lambda f: True))
+				_set_gst_category(address)
+				self.assertEqual(address.gst_category, after)
