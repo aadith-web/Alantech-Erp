@@ -1,4 +1,4 @@
-// Employee list: upload a Document for an employee without opening the employee first.
+	// Employee list: upload a Document for an employee without opening the employee first.
 // Loaded through doctype_list_js in hooks.py. Extends ERPNext's own Employee list settings
 // (status colours, "Import Employees" button) instead of replacing them.
 
@@ -24,7 +24,7 @@
 
 		listview.page.add_actions_menu_item(
 			__("Upload Document"),
-			() => {
+			() => {	
 				const selected = listview.get_checked_items(true);
 				if (selected.length !== 1) {
 					frappe.msgprint(__("Select one employee to upload a document for."));
@@ -538,6 +538,9 @@
 	const prev_refresh = settings.refresh;
 	settings.refresh = function (listview) {
 		if (prev_refresh) prev_refresh.apply(this, arguments);
+		// Image view never calls onload (ImageView.setup_view skips it), so a page opened or
+		// reloaded straight on the Image view gets its toolbar styles here (add_style runs once)
+		add_style();
 		update_cards(listview);
 		fill_reports_to(listview);
 		add_toolbar(listview);

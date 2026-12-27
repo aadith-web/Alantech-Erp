@@ -80,12 +80,18 @@ class AltEssDashboard {
 	}
 
 	load() {
+		if (!this.data) this.renderSkeleton(); // first visit only: later visits keep the page while it refreshes
 		frappe.xcall(ALT_ESS_API + "get_dashboard").then((data) => {
 			this.data = data || {};
 			if (!this.data.employee) return this.renderEmpty();
 			this.month = this.data.month_view.month;
 			this.render();
 			this.loadPunch();
+		}).catch(() => {
+			// no endless skeleton: say so instead (a page already drawn stays as it is)
+			if (this.$root.find(".at-dskel").length) {
+				this.$root.html(`<div class="aess-card aess-empty">${__("The dashboard could not be loaded. Refresh the page to try again.")}</div>`);
+			}
 		});
 	}
 
@@ -97,6 +103,41 @@ class AltEssDashboard {
 			this.$root.find(".aess-summary").replaceWith(this.summaryCard());
 			this.$root.find(".aess-cal").replaceWith(this.calendarCard());
 		});
+	}
+
+	// Skeleton loader while the first data loads: the page's own cards with grey placeholder
+	// shapes inside (.at-skel / .at-dskel, alantech_branding styles/common/alantech_skeleton.css)
+	renderSkeleton() {
+		const bar = (cls, w) => `<span class="at-skel ${cls}" style="width:${w}"></span>`;
+		const kpi = `<div class="aess-card aess-kpi at-dskel__kpi">
+				<span class="at-skel at-dskel__icon"></span>
+				<div class="at-dskel__kpi-body">${bar("at-skel--sm", "70%")}${bar("at-skel--title", "40%")}${bar("at-skel--sm", "55%")}</div>
+			</div>`;
+		const row = `<div class="at-dskel__row">
+				<span class="at-skel at-skel--circle" style="width:28px;height:28px"></span>
+				<span class="at-skel at-skel--text" style="flex-grow:2"></span><span class="at-skel at-skel--text"></span>
+			</div>`;
+		const panel = (body) => `<div class="aess-card aess-panel at-dskel__card">
+				<div class="at-dskel__head"><span class="at-dskel__title">
+					<span class="at-skel at-skel--circle" style="width:20px;height:20px"></span>${bar("at-skel--title", "50%")}
+				</span>${bar("at-skel--pill", "84px")}</div>${body}
+			</div>`;
+		const rows = (n) => `<div class="at-dskel__rows">${row.repeat(n)}</div>`;
+		const calendar = `<div class="at-dskel__calendar">${'<span class="at-skel at-skel--block"></span>'.repeat(35)}</div>`;
+		const tiles = `<div class="at-dskel__tiles">${'<span class="at-skel at-skel--block"></span>'.repeat(4)}</div>`;
+		this.$root.html(`
+			<div class="at-dskel" role="status" aria-busy="true">
+				<span class="at-skel-sr">${__("Loading dashboard…")}</span>
+				<div class="aess-head" aria-hidden="true"><div style="flex:1">
+					${bar("at-skel--sm", "160px")}<div style="height:10px"></div>
+					${bar("at-skel--pill", "280px")}<div style="height:10px"></div>${bar("at-skel--text", "360px")}
+				</div></div>
+				<div class="aess-kpis" aria-hidden="true">${kpi.repeat(5)}</div>
+				<div class="aess-grid" aria-hidden="true">
+					<div class="aess-col">${panel(rows(3))}${panel(rows(4))}${panel(calendar)}</div>
+					<div class="aess-col">${panel(tiles)}${panel(rows(4))}${panel(rows(3))}</div>
+				</div>
+			</div>`);
 	}
 
 	renderEmpty() {

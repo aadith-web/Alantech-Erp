@@ -33,6 +33,7 @@ FIELDS = {
 			"options": f"\n{GROUPED}\n{SINGLE}",
 			"default": "",
 			"insert_after": "asset_quantity",
+			"placeholder": "Select",
 			"read_only_depends_on": "eval:doc.docstatus>0",
 			"no_copy": 1,
 			"allow_on_submit": 0,

@@ -10,6 +10,7 @@ FILES=(
   employee_profile_upload.js
   employee_open_loader.js
   phone_control.js
+  name_letters_only.js
   customer_quick_entry.js
   address_quick_entry.js
   contact_quick_entry.js
@@ -22,6 +23,8 @@ FILES=(
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
+  list_check_toggle.js
+  modal_stack.js
   workflow_approved_message.js
   default_list_sort.js
   employee_hub_fallback.js
@@ -46,7 +49,9 @@ FILES=(
   ess_attendance.js
   sidebar_header_menu.js
   sidebar_accordion.js
+  connections_button.js
   connections_sidebar.js
+  profile_first_name.js
 )
 OUT=alantech_desk_bundle.js
 {

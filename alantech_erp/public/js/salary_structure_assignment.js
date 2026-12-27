@@ -1,3 +1,30 @@
+// Salary Structure Assignment: the rows of HRMS's "Actions" group (See CTC Break-up, Preview Salary
+// Slip) are in Bulk Actions, and there is no separate Actions button. HRMS adds them on refresh as
+// before (same status checks and handlers); only the menu they are in changes. For administrators
+// bulk_menus.js adds Menus as the last row of the same Bulk Actions.
+frappe.ui.form.on("Salary Structure Assignment", {
+	refresh(frm) {
+		const page = frm.page;
+		const from = __("Actions");
+		const to = __("Bulk Actions");
+
+		const $actions = page.get_inner_group_button(from);
+		const $rows = $actions.find(".dropdown-menu").children();
+		if (!$rows.length) return;
+
+		const $bulk = page.get_or_add_inner_group_button(to);
+		$bulk.find(".dropdown-menu").append($rows); // moved, not copied: the click handlers stay
+		$bulk.prependTo(page.inner_toolbar); // first, as on the other forms
+		page.destroy_group_dropdowns($actions);
+		$actions.remove();
+
+		// small screens: the "..." menu repeats the toolbar's groups as submenus
+		page.menu.children("li").each((_, li) => {
+			const submenu = $(li).data("menu_submenu");
+			if (submenu?.group === from) $(li).data("menu_submenu", { ...submenu, group: to });
+		});
+	},
+});
 // Salary Structure Assignment: Income Tax Slab in force on the From Date, shown as soon as the date is set
 // (setup/income_tax_slab.py does the same on save). A slab picked by hand is kept; only one filled here,
 // or by an earlier save, follows a changed From Date.

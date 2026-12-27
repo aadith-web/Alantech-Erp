@@ -238,7 +238,7 @@ test.describe("14yr2e59611 Employee Grade form", () => {
 		await page.evaluate(() => (window.__no_reload = true));
 		await page.locator("button.menu-more-button").filter({ visible: true }).first().click();
 		await page.locator("[role=menu] [role=menuitem]").filter({ hasText: /^\s*Delete/ }).first().click();
-		expect(await dialog()).toContain(`Permanently delete ${data.grade_to_delete}?`);
+		expect(await dialog()).toContain(`Do you want to delete ${data.grade_to_delete}?`);
 		await shot("GF-06_confirm");
 		expect(lookups).toEqual([]); // no linked-documents round trip before the confirmation
 		await button("Delete").click();
