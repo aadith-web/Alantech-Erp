@@ -22,16 +22,19 @@ from alantech_erp.sales import (
 	APPROVE_ALL_ACTION,
 	APPROVED,
 	CLIENT_APPROVED,
+	CLIENT_REJECTED_ACTION,
 	DRAFT,
 	LEVEL_1,
 	LOCKED_STATES,
 	LOST,
+	LOST_AS_FIELD,
+	LOST_STAGES,
 	PENDING_MANAGER,
 	PENDING_STATES,
 	REJECT_ACTION,
 	REJECTED,
 	REVISION_REQUESTED,
-	STAGE_LOST,
+	STAGE_COMPETITION,
 	workflow_is_active,
 )
 
@@ -335,6 +338,25 @@ def set_rejection_remarks(name, remarks):
 	doc.db_set("alt_rejection_remarks", remarks, update_modified=False)
 
 
+@frappe.whitelist(methods=["POST"])
+def set_client_rejection(name: str, lost_as: str, competitor: str | None = None, reason: str | None = None):
+	"""Called by Client Rejected just before the workflow action: how the quotation was lost, which is the
+	Sales Stage its Deal gets (sales/deal.py lost_stage_of)."""
+	from frappe.model.workflow import get_transitions
+
+	if lost_as not in LOST_STAGES:
+		frappe.throw(_("Pick one of: {0}.").format(", ".join(_(s) for s in LOST_STAGES)))
+	doc = frappe.get_doc("Quotation", name)
+	if not any(t.action == CLIENT_REJECTED_ACTION for t in get_transitions(doc)):
+		frappe.throw(_("You cannot record the client's decision on this quotation now."), frappe.PermissionError)
+	values = {LOST_AS_FIELD: lost_as}
+	if cstr(reason).strip():
+		values["order_lost_reason"] = cstr(reason).strip()
+	doc.db_set(values, update_modified=False)
+	if competitor and lost_as == STAGE_COMPETITION and competitor not in [c.competitor for c in doc.competitors]:
+		doc.append("competitors", {"competitor": competitor}).db_insert()
+
+
 def _level_of(state):
 	""""Level n" of a pending state from the workflow's Approval Steps ("" when the state is not an approval step)."""
 	from alantech_erp.sales.approval_routing import step_for
@@ -491,7 +513,7 @@ def sync_deal(doc):
 	Sales Stage follows the quotation's state (sales/deal.py sales_stage_for)."""
 	if not doc.opportunity or not frappe.get_meta("Opportunity").has_field("alt_quotation"):
 		return
-	from alantech_erp.sales.deal import sales_stage_for, stage_exists
+	from alantech_erp.sales.deal import keeps_stage, sales_stage_for, stage_exists
 
 	deal = frappe.db.get_value(
 		"Opportunity",
@@ -504,7 +526,7 @@ def sync_deal(doc):
 
 	values = {}
 	stage = sales_stage_for(doc)
-	if stage_exists(stage) and deal.sales_stage != stage:
+	if stage_exists(stage) and deal.sales_stage != stage and not keeps_stage(stage, deal):
 		values["sales_stage"] = stage
 
 	# a cancelled version (revision requested) or a lost deal only moves the stage
@@ -514,8 +536,6 @@ def sync_deal(doc):
 			values["base_opportunity_amount"] = doc.base_grand_total
 		if deal.alt_quotation != doc.name:
 			values["alt_quotation"] = doc.name
-	elif deal.status == "Lost" and stage != STAGE_LOST:
-		values.pop("sales_stage", None)
 	if values.get("sales_stage"):
 		values["alt_deal_stage"] = values["sales_stage"]  # the Kanban copy (sales/deal.py)
 		from alantech_erp.sales.deal import status_for

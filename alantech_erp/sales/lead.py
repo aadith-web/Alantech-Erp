@@ -31,8 +31,37 @@ SET_BY_DOCUMENT = {
 	"Opportunity": ("has_opportunity", "It is set when a Deal is created for this Lead."),
 	"Quotation": ("has_quotation", "It is set when a Quotation is created for this Lead."),
 	"Lost Quotation": ("has_lost_quotation", "It is set when a Quotation of this Lead is lost."),
-	"Converted": ("has_customer", "It is set when a Customer is created from this Lead: use Create > Customer."),
+	"Converted": ("has_customer", "It is set when a Customer is created from this Lead: use the Create Customer button."),
 }
+
+
+@frappe.whitelist()
+def delete_all_linked_docs(
+	docs: str | list | None = None, root_doctype: str | None = None, root_name: str | None = None
+) -> dict | None:
+	"""Frappe's "Delete All" (the record and everything linked to it), but not for a Lead that became business:
+	Administrator would delete its Customer, and what is linked to that, with it. Its own Contact, Address and
+	activities still go with the Lead."""
+	from frappe.desk.form import linked_with
+
+	if root_doctype == "Lead" and root_name:
+		made = [
+			f"{_(doctype)} {frappe.bold(escape_html(name))}"
+			for doctype, filters in (
+				("Customer", {"lead_name": root_name}),
+				("Opportunity", {"opportunity_from": "Lead", "party_name": root_name}),
+				("Quotation", {"quotation_to": "Lead", "party_name": root_name}),
+			)
+			for name in frappe.get_all(doctype, filters=filters, pluck="name", limit=5)
+		]
+		if made:
+			frappe.throw(
+				_("Lead {0} cannot be deleted. These were made from it: {1}.").format(
+					frappe.bold(escape_html(root_name)), ", ".join(made)
+				),
+				title=_("Lead In Use"),
+			)
+	return linked_with.delete_all_linked_docs(docs=docs, root_doctype=root_doctype, root_name=root_name)
 
 
 def validate(doc, method=None):

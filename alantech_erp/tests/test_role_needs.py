@@ -88,6 +88,9 @@ class TestRoleNeeds(TestCase):
 	def test_nothing_gives_create_or_delete(self):
 		for doctype, roles in role_needs.collect(self.spec, self.designations).items():
 			for role, rights in roles.items():
+				if doctype in role_needs.ADMIN_DELETES and role == "System Manager":
+					self.assertEqual(rights & {"create", "delete"}, {"delete"})  # admin deletes a Lead
+					continue
 				self.assertFalse(rights & {"create", "delete", "import", "export", "share"}, f"{doctype} {role}")
 
 	def _quotation(self, owner):

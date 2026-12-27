@@ -27,6 +27,9 @@ Amounts are in company currency (base_* fields). Booked = submitted Sales Orders
 split by the Sales Team allocation % when filtered by people); targets come from Sales Person >
 Sales Targets (sales/forecast.py, monthly distribution, a group's own target stands for its team).
 
+Sales Revenue (card): booked from the start of the financial year to today, not the chosen period, and its
+percentage of the Sales Orders of all salespeople (_sales_revenue).
+
 Gross profit / margin (Estimation profit on the quotation) is returned only to users whose role
 may read Estimation (can_see_margin): margins follow role permissions, not shares.
 
@@ -354,10 +357,10 @@ def _open_opportunities(ctx):
 
 
 def _stage_order():
-	"""({stage: position in the pipeline}, [CRM Settings stages in that order, without Lost]).
+	"""({stage: position in the pipeline}, [CRM Settings stages in that order, without the lost ones]).
 
 	By probability; stages with the same one in the order of the CRM Settings > Deal Stages table."""
-	from alantech_erp.sales import STAGE_LOST
+	from alantech_erp.sales import LOST_STAGES
 	from alantech_erp.sales.forecast import stage_settings
 
 	stages = frappe.get_all("Sales Stage", fields=["name", "alt_default_probability"]) if frappe.db.exists(
@@ -373,7 +376,7 @@ def _stage_order():
 	probability.update({stage: value for stage, (_category, value) in configured.items()})
 	table = {stage: i for i, stage in enumerate(configured)}
 	ordered = sorted(probability, key=lambda s: (probability[s], table.get(s, len(table)), s))
-	return {stage: i for i, stage in enumerate(ordered)}, [s for s in ordered if s in table and s != STAGE_LOST]
+	return {stage: i for i, stage in enumerate(ordered)}, [s for s in ordered if s in table and s not in LOST_STAGES]
 
 
 def _pipeline(ctx, opportunities):
@@ -511,6 +514,52 @@ def _allocation(ctx, names):
 		fields=["parent", "allocated_percentage"],
 	):
 		out[r.parent] = out.get(r.parent, 0.0) + flt(r.allocated_percentage) / 100
+	return out
+
+
+def _sales_revenue(ctx):
+	"""Sales Revenue card: sales of the salesperson (or team) from the start of this financial year to today,
+	whatever the Reporting Period, and their share of the Sales Orders of all salespeople (same Company /
+	Territory).
+
+	By the orders' Sales Team and its allocation %, so an order a colleague entered counts too, even one the
+	user may not open. Record permissions are left out on purpose: only the user's own amount (a manager: the
+	people below them, or the one picked) and the percentage are returned."""
+	from alantech_erp.sales.hierarchy import visible_users
+
+	start = _fiscal_year(ctx.today, ctx.company)[0]
+	period = {"docstatus": 1, "transaction_date": ["between", [str(start), str(ctx.today)]]}
+	out = {"value": 0.0, "count": 0, "pct": None, "from_date": str(start), "route": None}
+	if not _can("Sales Order"):
+		return out
+	filters = dict(period, **{f: ctx[f] for f in ("company", "territory") if ctx[f]})
+	orders = dict(frappe.get_all("Sales Order", filters=filters, fields=["name", "base_net_total"], as_list=True))
+	total = sum(flt(v) for v in orders.values())
+
+	people = ctx.persons
+	if people is None and ctx.root:
+		people = _subtree(ctx.root)  # a Sales Manager without a filter: their team
+	elif people is None and visible_users(ctx.user) is not None:
+		people = set()  # restricted, but not in the Sales Person tree: not the company's total
+	if people is None:
+		amounts = {name: flt(v) for name, v in orders.items()}
+	else:
+		amounts = {}
+		team = frappe.get_all(
+			"Sales Team",
+			filters={"parenttype": "Sales Order", "sales_person": ["in", list(people) or [NONE]]},
+			fields=["parent", "allocated_percentage"],
+		)
+		for r in team:
+			if r.parent in orders:
+				amounts[r.parent] = amounts.get(r.parent, 0.0) + flt(orders[r.parent]) * flt(r.allocated_percentage) / 100
+	value = sum(amounts.values())
+	out.update(
+		value=value,
+		count=len(amounts),
+		pct=round(value * 100 / total, 1) if total else None,
+		route=route(ctx, "Sales Order", period, list(amounts)),
+	)
 	return out
 
 
@@ -693,6 +742,7 @@ def _manager(ctx):
 			"booked": {"value": booked, "last_year": booked_last_year,
 				"change_pct": round((booked - booked_last_year) * 100 / booked_last_year, 1) if booked_last_year else None,
 				"route": so_route},
+			"revenue": _sales_revenue(ctx),
 			"target": {"value": target, "achieved": booked,
 				"pct": round(booked * 100 / target, 1) if target else None, "route": so_route},
 		},
@@ -961,6 +1011,7 @@ def _executive(ctx):
 	act_names = lambda items: [a.name for a in items]  # noqa: E731
 	return {
 		"kpis": {
+			"revenue": _sales_revenue(ctx),
 			"target": {"value": target, "month_value": month_target, "remaining": max(target - booked, 0.0), "route": so_route},
 			"confirmed": {"value": booked, "pct": round(booked * 100 / target, 1) if target else None, "count": len(orders), "route": so_route},
 			"pipeline": {"value": pipeline, "count": len(opps),

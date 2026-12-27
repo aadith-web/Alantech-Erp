@@ -55,6 +55,9 @@ LOST = "Lost"
 # States in which the quoted prices are fixed (Approved: editable by the owner except the prices)
 LOCKED_STATES = (APPROVED, SENT_TO_CLIENT, CLIENT_APPROVED)
 
+# Client decision that asks how the quotation was lost, and the Quotation field that keeps it (one of LOST_STAGES)
+CLIENT_REJECTED_ACTION = "Client Rejected"
+LOST_AS_FIELD = "alt_lost_as"
 # Workflow action that needs remarks
 REJECT_ACTION = "Reject"
 # Workflow action with optional approval remarks (Level 1 and Level 2)
@@ -75,19 +78,25 @@ APPROVAL_REMARKS_FIELDS = {
 # The names are Zoho CRM's.
 STAGE_DRAFT = "Qualification"  # the quotation is a draft
 STAGE_REVISION = "Revised required"  # the client asked for a revision
+STAGE_DECISION = "Identify Decision Makers"  # picked by hand on the Deal while its quotation is a draft
 STAGE_PROPOSAL = "Proposal/Price Quote"  # in approval, or approved and not sent yet
 STAGE_SENT = "Negotiation/Review"  # sent to the client
 STAGE_WON = "Closed Won"  # the client accepted; the Deal's Status is Converted once the Sales Order is submitted
 STAGE_LOST = "Closed Lost"
+STAGE_COMPETITION = "Closed-Lost to Competition"  # Client Rejected: lost to a competitor
+STAGE_CANCELLED = "Cancelled"  # Client Rejected: the client cancelled the requirement
+# the Deal is over without an order (Status Lost, not in the forecast nor in the funnel)
+LOST_STAGES = (STAGE_LOST, STAGE_COMPETITION, STAGE_CANCELLED)
 
 # in pipeline order (Opportunity form offers only these)
 SALES_STAGES = (
 	STAGE_DRAFT,
 	STAGE_REVISION,
+	STAGE_DECISION,
 	STAGE_PROPOSAL,
 	STAGE_SENT,
 	STAGE_WON,
-	STAGE_LOST,
+	*LOST_STAGES,
 )
 
 # quotation workflow state -> Deal sales stage (a draft amended from a revision: STAGE_REVISION)
@@ -96,12 +105,13 @@ STAGE_BY_STATE = {
 	REJECTED: STAGE_DRAFT,
 	PENDING_MANAGER: STAGE_PROPOSAL,
 	PENDING_LEVEL_2: STAGE_PROPOSAL,
+	PENDING_FINANCE: STAGE_PROPOSAL,
 	PENDING_MD: STAGE_PROPOSAL,
 	APPROVED: STAGE_PROPOSAL,
 	SENT_TO_CLIENT: STAGE_SENT,
 	REVISION_REQUESTED: STAGE_REVISION,
 	CLIENT_APPROVED: STAGE_WON,
-	LOST: STAGE_LOST,
+	LOST: STAGE_LOST,  # or another of LOST_STAGES, as picked at Client Rejected (sales/deal.py lost_stage_of)
 }
 
 # --------------------------------------------------------------------------- Customer tax type

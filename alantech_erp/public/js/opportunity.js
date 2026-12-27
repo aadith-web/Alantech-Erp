@@ -6,26 +6,27 @@
 const ALT_SALES_STAGES = [
 	"Qualification",
 	"Revised required",
+	"Identify Decision Makers",
 	"Proposal/Price Quote",
 	"Negotiation/Review",
 	"Closed Won",
 	"Closed Lost",
+	"Closed-Lost to Competition",
+	"Cancelled",
 ];
-const ALT_LOST_STAGE = "Closed Lost";
+const ALT_LOST_STAGES = ["Closed Lost", "Closed-Lost to Competition", "Cancelled"];
 
 // Stage path across the top of the Deal (like Zoho): Start and Closing dates above, and the stages as arrows
 // (the current one highlighted, scrollable with the arrows at each end).
 function show_stage_bar(frm) {
 	frm.$wrapper.find(".alt-stage-bar").remove();
-	const path = ALT_SALES_STAGES.filter((s) => s !== ALT_LOST_STAGE);
 	const current = frm.doc.sales_stage;
-	const lost = current === ALT_LOST_STAGE;
-	const steps = lost ? [...path, ALT_LOST_STAGE] : path;
+	const steps = ALT_SALES_STAGES; // every stage, the lost ones at the end
 	const index = steps.indexOf(current);
 
 	const arrow = (i) => {
 		const current_step = i === index;
-		const lost_step = steps[i] === ALT_LOST_STAGE;
+		const lost_step = ALT_LOST_STAGES.includes(steps[i]);
 		const style = current_step
 			? "background:#eef2ff;color:#4338ca;border-color:#6366f1;font-weight:600"
 			: lost_step
@@ -63,12 +64,15 @@ function show_stage_bar(frm) {
 	frm.$wrapper.find(".alt-stage-bar .alt-stage").on("click", function () {
 		const stage = $(this).data("stage");
 		if (!stage || stage === frm.doc.sales_stage) return;
-		stage_defaults(stage).then((d) => {
-			const values = { sales_stage: stage };
-			if (d.probability !== null && d.probability !== undefined) values.probability = flt(d.probability);
-			if (d.status) values.status = d.status; // the Deal's status follows its stage
-			frm.set_value(values).then(() => frm.save());
-		});
+		const move = () =>
+			stage_defaults(stage).then((d) => {
+				const values = { sales_stage: stage };
+				if (d.probability !== null && d.probability !== undefined) values.probability = flt(d.probability);
+				if (d.status) values.status = d.status; // the Deal's status follows its stage
+				frm.set_value(values).then(() => frm.save());
+			});
+		if (!ALT_LOST_STAGES.includes(stage)) return move();
+		frappe.confirm(__("Move this Deal to {0}? It is then no longer an open Deal.", [`<b>${__(stage)}</b>`]), move);
 	});
 	// bring the current stage into view in the scrolling path
 	const path_box = frm.$wrapper.find(".alt-stage-bar .alt-stage").first().parent()[0];

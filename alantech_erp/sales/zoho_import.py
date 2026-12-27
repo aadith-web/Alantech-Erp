@@ -22,7 +22,7 @@ Field alignment (Zoho column -> ERP field):
     Company                          company_name
     Email                            email_id
     Mobile / Phone (if exported)     mobile_no
-    Lead Source                      source (the Lead Source record is created when missing)
+    Lead Source                      utm_source (the UTM Source record is created when missing)
     Lead Owner                       lead_owner (matched by the User's full name)
     Record Id                        notes ("Zoho CRM record: <id>", also the re-run check)
 
@@ -59,14 +59,14 @@ KINDS = ("leads", "customers", "deals")
 # Zoho Deal stage -> Deal sales stage (sales/__init__.py, the same names).
 STAGE_FROM_ZOHO = {
 	"Qualification": "Qualification",
-	"Identify Decision Makers": "Qualification",
+	"Identify Decision Makers": "Identify Decision Makers",
 	"Proposal/Price Quote": "Proposal/Price Quote",
 	"Negotiation/Review": "Negotiation/Review",
 	"Revised required": "Revised required",
 	"Closed Won": "Closed Won",
 	"Closed Lost": "Closed Lost",
-	"Closed-Lost to Competition": "Closed Lost",
-	"Cancelled": "Closed Lost",
+	"Closed-Lost to Competition": "Closed-Lost to Competition",
+	"Cancelled": "Cancelled",
 }
 DEFAULT_STAGE = "Qualification"
 
@@ -165,8 +165,9 @@ def _ensure_lead_source(source):
 	source = clean(source)
 	if not source:
 		return None
-	if not frappe.db.exists("Lead Source", source):
-		frappe.get_doc({"doctype": "Lead Source", "source_name": source}).insert(ignore_permissions=True)
+	# the list the forms pick from, shown as Lead Source (setup/lead_source_labels.py)
+	if not frappe.db.exists("UTM Source", source):
+		frappe.get_doc({"doctype": "UTM Source", "name": source}).insert(ignore_permissions=True)
 	return source
 
 
@@ -367,7 +368,7 @@ def map_lead(record):
 	email = clean(record.get("Email"))
 	_set(lead, "email_id", email.lower() if email else None, required=False)
 	_set(lead, "mobile_no", _mobile(mobile_of(record, LEAD_MOBILE_COLUMNS)), required=False)
-	_set(lead, "source", _ensure_lead_source(record.get("Lead Source")), required=False)
+	_set(lead, "utm_source", _ensure_lead_source(record.get("Lead Source")), required=False)
 	_set(lead, "lead_owner", _user_by_full_name(record.get("Lead Owner")), required=False)
 	_add_note(lead, record)
 	return lead
@@ -529,7 +530,7 @@ def create_master_data(files):
 	if files.get("leads"):
 		for record in read_rows(files["leads"]):
 			source = clean(record.get("Lead Source"))
-			if source and ensure("Lead Source", "source_name", source):
+			if source and ensure("UTM Source", "name", source):
 				report["lead_sources"].append(source)
 
 	owners = set()
