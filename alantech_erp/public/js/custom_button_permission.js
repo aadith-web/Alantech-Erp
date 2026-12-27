@@ -8,9 +8,11 @@
 		const FormProto = frappe.ui.form.Form.prototype;
 		if (FormProto.__alt_custom_button_gate) return;
 		const original = FormProto.add_custom_button;
-		FormProto.add_custom_button = function (label) {
+		FormProto.add_custom_button = function (label, fn, group) {
 			const perm = this.perm && this.perm[0];
-			if (perm && !perm.write && !READ_ONLY_LABELS.includes(label)) {
+			// the Connections dropdown (connections_button.js, employee_grade.js) only opens lists
+			const readOnly = READ_ONLY_LABELS.includes(label) || group === __("Connections");
+			if (perm && !perm.write && !readOnly) {
 				// callers chain .addClass(...) on the result, so return an empty jQuery set
 				return $();
 			}

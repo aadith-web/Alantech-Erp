@@ -1564,7 +1564,7 @@ html[data-theme="dark"] {
 .alt-rv-totals {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: flex-end;
+	justify-content: flex-start;
 	gap: 20px;
 	margin-top: 10px;
 	color: var(--alt-rv-muted);
@@ -2400,6 +2400,96 @@ body .dock .dock-item.sidebar-notification {
 
 .alt-bell-time {
 	font-size: 12px;
+}
+
+/* Upload dialog file row (frappe FilePreview.vue): the file name takes the full width on top; below it
+   the size and Optimize / Private checkboxes sit on the left and the smaller Crop / Remove buttons (and the
+   upload progress / status icon) on the right, aligned to the bottom. The details wrapper is display: contents
+   so its rows join the grid. Selectors carry .file-uploader .file-preview-area to outrank the scoped styles. */
+.file-uploader .file-preview-area .file-preview {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	column-gap: 8px;
+	align-items: center;
+}
+.file-uploader .file-preview-area .file-icon {
+	grid-column: 1;
+	grid-row: 1 / span 3;
+	align-self: start;
+}
+.file-uploader .file-preview-area .file-preview > div:nth-child(2) {
+	display: contents;
+}
+.file-uploader .file-preview-area .file-preview > div:nth-child(2) > div:nth-child(1) {
+	grid-column: 2 / 4;
+	grid-row: 1;
+	min-width: 0;
+}
+.file-uploader .file-preview-area .file-preview > div:nth-child(2) > div:nth-child(2) {
+	grid-column: 2;
+	grid-row: 2;
+}
+.file-uploader .file-preview-area .config-area {
+	grid-column: 2;
+	grid-row: 3;
+	flex-wrap: wrap;
+	column-gap: 12px;
+	row-gap: 0;
+	min-width: 0;
+}
+.file-uploader .file-preview-area .file-name {
+	-webkit-line-clamp: 2;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+	line-height: 1.35;
+}
+.file-uploader .file-preview-area .file-actions {
+	grid-column: 3;
+	grid-row: 2 / span 2;
+	align-self: end;
+	width: auto;
+	margin-inline-start: 0;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	text-align: initial;
+}
+.file-uploader .file-preview-area .file-action-buttons {
+	gap: 6px;
+}
+.file-uploader .file-preview-area .file-actions .btn {
+	width: 28px;
+	height: 28px;
+	min-height: 0;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 6px;
+}
+.file-uploader .file-preview-area .file-actions .btn .icon {
+	width: 14px;
+	height: 14px;
+}
+.file-uploader .file-preview-area .file-actions > div > .icon {
+	width: 20px;
+	height: 20px;
+}
+
+/* Connections as a header dropdown (connections_button.js): Frappe's Connections cards hidden on
+   these forms; keep this list in step with DOCTYPES there */
+:is(
+	.page-container[data-page-route="Salary Structure"],
+	.page-container[data-page-route="Attendance"],
+	.page-container[data-page-route="Attendance Request"],
+	.page-container[data-page-route="Shift Request"],
+	.page-container[data-page-route="Shift Type"],
+	.page-container[data-page-route="Leave Allocation"],
+	.page-container[data-page-route="Leave Application"],
+	.page-container[data-page-route="Payroll Period"]
+) .form-dashboard-section.form-links {
+	display: none !important;
 }
 
 /* Recent Changes in the form's side panel and its popup (public/js/change_log.js) */

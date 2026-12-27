@@ -60,6 +60,9 @@ app_include_css = [
 #   csrf_bridge (window.csrf_token), employee_profile_upload, phone_control, name_letters_only
 #   (person names: no digits, setup/person_names.py), customer_quick_entry,
 #   checkin_reminder (HR-F02), notification_read (ClickUp 14yr2e57yr3), employee_company_policy_list,
+#   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
+#   list_check_toggle (HRMS list views: Check columns are clickable switches that save the record),
+#   modal_stack (a popup opened from another one stacks above it, with its own overlay),
 #   employee_profile_assets (request and returned history), asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
@@ -75,7 +78,9 @@ app_include_css = [
 #   ess_attendance (ESS Attendance: no Add / Mark Attendance, Check In / Check Out button)
 #   sidebar_header_menu (sidebar header menu: no Modules / Edit Sidebar / Help)
 #   sidebar_accordion (sidebar: menu groups start closed, one open at a time, active row opened and scrolled into view)
+#   connections_button (Salary Structure, Attendance, Leave, Shift, Payroll Period: links as a header Connections dropdown)
 #   connections_sidebar (forms without a Connections tab: its cards at the bottom of the right side panel)
+#   profile_first_name (Employee profile: "Only <first name> and HR" on the private section)
 app_include_js = [
     _versioned("/assets/alantech_erp/js/alantech_desk_bundle.js"),
     # Open Tasks on the Activities tab: status pill and task details popup with Edit (crm_task_details.js)
@@ -99,11 +104,13 @@ app_include_js = [
 ]
 
 # include js, css files in header of web template
+# versioned like the desk files: the browser caches /assets for 12 hours, so an edit (e.g. the login
+# loading indicator) would otherwise not reach the login page until that cache expires
 web_include_css = [
-	"/assets/alantech_erp/css/alantech_tokens.css",
-	"/assets/alantech_erp/css/alantech_web.css",
+	_versioned("/assets/alantech_erp/css/alantech_tokens.css"),
+	_versioned("/assets/alantech_erp/css/alantech_web.css"),
 ]
-web_include_js = ["/assets/alantech_erp/js/alantech_desk.js"]
+web_include_js = [_versioned("/assets/alantech_erp/js/alantech_desk.js")]
 # web_include_js = "/assets/alantech_erp/js/alantech_web.js"
 
 # web_include_js = "/assets/alantech_erp/js/alantech_web.js"
@@ -155,6 +162,12 @@ doctype_js = {
     "Employee": "public/js/employee.js",
     # Sub Bands table: enabled Sub Bands only (ClickUp 14yr2e586v1)
     "Employee Grade": "public/js/employee_grade.js",
+    # Preview Salary Slip in Bulk Actions instead of Actions
+    "Salary Structure": "public/js/salary_structure.js",
+    # Actions (See CTC Break-up, Preview Salary Slip) inside Bulk Actions
+    "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
+    # View Ledger and View Leave Balance inside Bulk Actions
+    "Leave Allocation": "public/js/leave_allocation.js",
     "Lead": "public/js/lead.js",
     # Address Title is filled automatically from the linked party, so it is not shown (public/js/address.js)
     "Address": "public/js/address.js",
@@ -183,6 +196,8 @@ doctype_js = {
     "Employee Checkin": "public/js/employee_checkin.js",
     # Campaign owner, budget, costs, child campaigns and results (CRM C36)
     "Campaign": "public/js/campaign.js",
+    # Permissions, Password, Create User Email and Impersonate inside Bulk Actions (public/js/user.js)
+    "User": "public/js/user.js",
 }
 extend_doctype_class = {
     # "Create User Automatically" without an email: no user, no error (setup/employee_user.py)
@@ -216,6 +231,8 @@ doctype_list_js = {
     "Role": "public/js/role_list.js",
     # delete icon per row with a confirmation (ClickUp 14yr2e597h6)
     "Employee Grade": "public/js/employee_grade_list.js",
+    # Status switch (enable / disable) on each row
+    "Gratuity Rule": "public/js/gratuity_rule_list.js",
 }
 
 # Svg Icons
@@ -460,6 +477,10 @@ fixtures = [
         ["name", "=", "Purchase Invoice-main-default_print_format"],
         # User form: First / Middle / Last Name on one row, Email after them
         ["name", "=", "User-main-field_order"],
+        # Gratuity Rule form: Disable after Minimum Year for Gratuity, not in a section of its own
+        ["name", "=", "Gratuity Rule-main-field_order"],
+        # Gratuity Rule list: Status switch column (public/js/gratuity_rule_list.js)
+        ["name", "=", "Gratuity Rule-disable-in_list_view"],
         ["name", "in", [
             "Employee-employment_type-label",
             "Employee-employee_number-label",
@@ -653,6 +674,8 @@ doc_events = {
             "alantech_erp.org_structure.apply_designation_defaults",
             # Reports To: managers only (ClickUp 14yr2e57t0m)
             "alantech_erp.setup.reports_to.validate_reports_to",
+            # First Name / Last Name: letters only
+            "alantech_erp.setup.employee_validation.validate_employee_name",
             "alantech_erp.setup.employee_validation.validate_unique_employee",
             "alantech_erp.setup.employee_validation.validate_unique_email",
             "alantech_erp.setup.employee_validation.validate_mobile_number",
@@ -807,10 +830,8 @@ doc_events = {
         "validate": [
             "alantech_erp.sales.customer_unique.validate",
             "alantech_erp.sales.customer.validate",
-
             # names of a person: letters only (setup/person_names.py)
             "alantech_erp.setup.person_names.validate_person_names",
-
             # Enquiry Description from the Lead (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.sync",
         ],
@@ -830,14 +851,12 @@ doc_events = {
         # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
         "validate": [
             "alantech_erp.sales.lead.validate",
-
             # First / Middle / Last Name: letters only (setup/person_names.py)
             "alantech_erp.setup.person_names.validate_person_names",
             # Enquiry Description mandatory (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.lead_validate",
             # when the status last changed (sales/lead_inactivity.py)
             "alantech_erp.sales.lead_inactivity.lead_validate",
-
         ],
         "on_update": [
             "alantech_erp.sales.lead.on_update",

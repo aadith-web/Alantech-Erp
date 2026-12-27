@@ -71,6 +71,7 @@ frappe.ui.form.on("Quotation", {
 	},
 
 	refresh(frm) {
+		alt_show_estimations(frm);
 		alt_add_deal_button(frm);
 		alt_add_email_button(frm);
 		if (!frm.doc.workflow_state) return; // workflow not active on this site
@@ -94,7 +95,11 @@ frappe.ui.form.on("Quotation", {
 	party_name(frm) {
 		if (frm.doc.alt_estimation) frm.set_value("alt_estimation", null);
 		if (frm.doc.alt_technical_offer) frm.set_value("alt_technical_offer", null);
+		alt_show_estimations(frm);
 	},
+
+	quotation_to: (frm) => alt_show_estimations(frm),
+	alt_estimation: (frm) => alt_show_estimations(frm),
 
 	// Reject needs remarks; Approve asks for optional remarks (changes to make before sending).
 	// Ask for them, store them, then let the workflow action run.
@@ -154,6 +159,53 @@ frappe.ui.form.on("Quotation", {
 			dialog.show();
 		});
 	},
+});
+
+// The Estimation this quotation was made from, or without one the customer's Estimations, also those made
+// after the quotation (submitted ones too): amount, and the number that opens its print in a new tab
+// (sales/quotation.py get_estimations)
+function alt_show_estimations(frm) {
+	const clear = () => {
+		frm.__alt_est_msg?.remove();
+		frm.__alt_est_msg = null;
+	};
+	const estimation = frm.doc.alt_estimation;
+	const party = frm.doc.docstatus < 2 ? frm.doc.party_name : null;
+	const customer = frm.doc.quotation_to === "Customer" ? party : null;
+	const lead = frm.doc.quotation_to === "Lead" ? party : null;
+	const seq = (frm.__alt_est_seq = (frm.__alt_est_seq || 0) + 1);
+	if (!estimation && !customer && !lead) return clear();
+	const docname = frm.docname;
+	frappe
+		.xcall("alantech_erp.sales.quotation.get_estimations", { estimation, customer, lead })
+		.then(({ rows, more, can_print }) => {
+			if (seq !== frm.__alt_est_seq || docname !== frm.docname) return; // another customer or document by now
+			clear();
+			if (!rows.length) return;
+			const esc = frappe.utils.escape_html;
+			const status = [__("Draft"), __("Submitted"), __("Cancelled")];
+			const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+			const form = (r) => frappe.utils.get_form_link("Estimation", r.name);
+			const print = (r) => `/desk/print/Estimation/${encodeURIComponent(r.name)}`;
+			const line = (r) =>
+				link(can_print ? print(r) : form(r), `<b>${esc(r.name)}</b>`) +
+				` &nbsp;·&nbsp; ${__("Amount")}: <b>${esc(format_currency(r.grand_selling_price, r.currency))}</b>` +
+				` &nbsp;·&nbsp; ${status[r.docstatus]}, ${frappe.datetime.str_to_user(r.estimation_date) || ""}` +
+				(can_print ? ` &nbsp;·&nbsp; ${link(form(r), __("Open"))}` : "");
+			const html = estimation
+				? `${__("Estimation")} ${line(rows[0])}`
+				: `<b>${__("Estimations of this customer")}</b><ul style="margin:4px 0 0;padding-inline-start:18px">${rows
+						.map((r) => `<li>${line(r)}</li>`)
+						.join("")}${more ? `<li>${__("and {0} more", [more])}</li>` : ""}</ul>`;
+			frm.__alt_est_msg = frm.layout.show_message(`<div class="alt-estimations">${html}</div>`, "blue");
+		})
+		.catch(() => {});
+}
+
+// an Estimation made in another tab shows when the user comes back to the quotation
+document.addEventListener("visibilitychange", () => {
+	const frm = window.cur_frm;
+	if (!document.hidden && frm?.doctype === "Quotation" && frm.doc && frm.layout) alt_show_estimations(frm);
 });
 
 // Email form for the client: To, subject, message (Email Template "Quotation to Client") and the PDF are
