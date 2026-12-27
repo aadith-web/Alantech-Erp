@@ -92,7 +92,7 @@
 				if ($title.length) $title.after(notesCell, openCell);
 				else $left.append(notesCell, openCell);
 			});
-		}).catch(() => {}); // the list works without these columns
+		}).catch(() => { }); // the list works without these columns
 	}
 
 	// This script is loaded when the Lead list opens (doctype_list_js), after app_ready has fired, so the
@@ -178,7 +178,7 @@
 					.attr("title", __("No task or activity since {0}. The lead moves to Inactive when the days are over.", [frappe.datetime.str_to_user(entry.last)]))
 					.appendTo($cell);
 			});
-		}).catch(() => {}); // the list works without the colours
+		}).catch(() => { }); // the list works without the colours
 	}
 
 	function install() {

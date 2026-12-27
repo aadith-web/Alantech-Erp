@@ -29,8 +29,8 @@ function show_stage_bar(frm) {
 		const style = current_step
 			? "background:#eef2ff;color:#4338ca;border-color:#6366f1;font-weight:600"
 			: lost_step
-			? "background:#fde2e2;color:#b42318;border-color:#fca5a5"
-			: "background:#ffffff;color:#374151;border-color:#d1d5db";
+				? "background:#fde2e2;color:#b42318;border-color:#fca5a5"
+				: "background:#ffffff;color:#374151;border-color:#d1d5db";
 		return (
 			`<div class="alt-stage" data-stage="${frappe.utils.escape_html(steps[i])}" style="flex:0 0 auto;` +
 			`min-width:150px;padding:10px 26px;font-size:12px;text-align:center;white-space:nowrap;border:1px solid;` +
@@ -174,6 +174,29 @@ frappe.ui.form.on("Opportunity", {
 			if (frm.doc.sales_stage !== stage) return; // changed again while loading
 			if (d.probability !== null && d.probability !== undefined) frm.set_value("probability", flt(d.probability));
 			if (d.status) frm.set_value("status", d.status); // the Deal's status follows its stage
+			show_probability_hint(frm);
+		});
+	},
+
+	// Setting the Forecast Category to Closed by hand wins the Deal: ask for the Won Amount and Won Date first,
+	// as Zoho does when the stage becomes Closed Won (sales/forecast.py _set_won fills them when saved).
+	alt_forecast_category(frm) {
+		if (frm.doc.alt_forecast_category !== "Closed" || frm.doc.alt_won_date) {
+			frm._alt_category_before = frm.doc.alt_forecast_category;
+			return;
+		}
+		verify_won(frm, frm._alt_category_before);
+	},
+
+	// Like Zoho: picking a Sales Stage sets the Probability to that stage's default at once (the server does the
+	// same on save, sales/forecast.py opportunity_validate). The user can still change the Probability after it.
+	sales_stage(frm) {
+		const stage = frm.doc.sales_stage;
+		if (!stage) return;
+		stage_defaults(stage).then((d) => {
+			if (frm.doc.sales_stage !== stage) return; // changed again while loading
+			if (d.probability === null || d.probability === undefined) return;
+			frm.set_value("probability", flt(d.probability));
 			show_probability_hint(frm);
 		});
 	},

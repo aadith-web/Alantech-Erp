@@ -91,6 +91,7 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/notification_bell.js"),
     # Footer total for Quantity columns in child tables (public/js/grid_quantity_total.js)
     _versioned("/assets/alantech_erp/js/grid_quantity_total.js"),
+
     # Kanban settings: field pickers show labels, not field names (public/js/kanban_field_labels.js)
     _versioned("/assets/alantech_erp/js/kanban_field_labels.js"),
     # Sidebar: no "Switch to Frappe CRM" banner (public/js/hide_frappe_crm_banner.js)
@@ -99,6 +100,7 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/item_discount.js"),
     # Customer address / phone problems shown when the customer is picked (public/js/party_check.js)
     _versioned("/assets/alantech_erp/js/party_check.js"),
+
 ]
 
 # include js, css files in header of web template
@@ -265,6 +267,8 @@ jinja = {
         "alantech_erp.proposal.printing.get_cost_sheet_context",
         # Offer Letter / Appointment Letter
         "alantech_erp.setup.employee_address.employee_letter_address",
+        # Appointment Letter salary break-up
+        "alantech_erp.salary_print.get_salary_breakup",
     ],
 }
 
@@ -351,8 +355,10 @@ permission_query_conditions = {
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.get_permission_query_conditions",
 	# Uniform Reissue Request: HR all; the employee their own; the store Approved / Issued ones (14yr2e590xt)
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_permission_query_conditions",
+	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.get_permission_query_conditions",
 }
 has_permission = {
+
     "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.has_permission",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
     "Employee": "alantech_erp.setup.employee_access.has_permission",
@@ -370,6 +376,7 @@ has_permission = {
 	"Disciplinary Case": "alantech_erp.alantech.doctype.disciplinary_case.disciplinary_case.has_permission",
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.has_permission",
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.has_permission",
+	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.has_permission",
 	**{
 		doctype: f"{_SALES_HIERARCHY}.has_permission"
 		for doctype in (
@@ -609,6 +616,7 @@ doc_events = {
     "Dashboard Chart": {"validate": "alantech_erp.install.dashboard_chart_validate"},
     # Dashboard "Show in Sidebar": the sidebar row follows the field (setup/sales_crm_dashboard.py)
     "Dashboard": {"on_update": "alantech_erp.setup.sales_crm_dashboard.on_update"},
+
     # Approval Steps on the Workflow: states and transitions built from them
     "Workflow": {
         "before_validate": "alantech_erp.setup.approval_workflow.generate",
@@ -618,6 +626,7 @@ doc_events = {
             "alantech_erp.setup.role_needs.workflow_saved",
         ],
     },
+
     # Loan Management flow (HR-F05-x): an HR Manager is also a Loan Manager
     # + only a System Manager gives / removes admin roles (setup/user_management.py, ClickUp 14yr2e5942j)
     "User": {"validate": [
@@ -881,8 +890,11 @@ doc_events = {
     # Sales flow: Lead -> Customer -> Estimation -> Quotation (manager + client approval) -> Sales Order
     # Purchase Order: picked operations approver (cover aware), see purchase/purchase_order.py
     "Purchase Order": {
-        "validate": "alantech_erp.purchase.purchase_order.validate",
-        # submitted only through its approval (sales/workflow_guard.py)
+        "validate": [
+            "alantech_erp.purchase.purchase_order.validate",
+            "alantech_erp.purchase.rfq_rule.validate",
+        ],
+        "before_update_after_submit": "alantech_erp.purchase.rfq_rule.validate", 
         "before_submit": "alantech_erp.sales.workflow_guard.check",
         "before_cancel": "alantech_erp.sales.workflow_guard.check",
     },
@@ -893,6 +905,7 @@ doc_events = {
             "alantech_erp.sales.campaign.quotation_validate",
             # Enquiry Description from the Lead (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.sync",
+
         ],
         # submitted / cancelled only through its workflow's steps
         "before_cancel": "alantech_erp.sales.workflow_guard.check",
@@ -982,6 +995,7 @@ scheduler_events = {
             "alantech_erp.setup.auto_checkout.auto_create_missing_checkout",
             # Relieving Date reached -> employee Left; if refused, login disabled + HR told (setup/employee_exit.py)
             "alantech_erp.setup.employee_exit.mark_exited_employees",
+            "alantech_erp.purchase.min_qty.create_requests",
         ],
     },
     "daily": [
@@ -1161,6 +1175,7 @@ after_migrate = [
     "alantech_erp.setup.default_list_sort.apply_default_list_sort",
     # Item code fields on Item (setup/item_classification.py)
     "alantech_erp.setup.item_classification.ensure_item_fields",
+
     # Track Changes on Lead, Deal, Quotation, Task... : who changed what (setup/change_log.py)
     "alantech_erp.setup.change_log.execute",
     # Employment State of a salary assignment opens as Kerala (setup/employment_state.py)
@@ -1171,6 +1186,7 @@ after_migrate = [
     "alantech_erp.setup.customer_portal.hide_portal_users",
     # Customer of type Individual: First / Last Name; Contact Middle Name hidden (setup/customer_individual.py)
     "alantech_erp.setup.customer_individual.execute",
+
     # Customer Type: Company / Individual, no Partnership (setup/customer_type.py)
     "alantech_erp.setup.customer_type.execute",
     # Contact: First Name, email and phone mandatory (setup/contact_mandatory.py)
@@ -1206,6 +1222,7 @@ after_migrate = [
     "alantech_erp.setup.deal_labels.execute",
     # Enquiry Description on the Lead, Customer, Deal and Quotation (setup/enquiry_description.py)
     "alantech_erp.setup.enquiry_description.execute",
+
     # CRM Settings > Lead Inactivity (setup/lead_inactivity.py)
     "alantech_erp.setup.lead_inactivity.execute",
     # Employee role may read Branch (setup/branch_permissions.py)
@@ -1316,10 +1333,14 @@ after_migrate = [
     "alantech_erp.setup.designation_roles.execute",
     #Auto checkout
     "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
+    "alantech_erp.purchase.min_qty.setup_notifications",
+
+
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
+    "alantech_erp.setup.asset_handover.allow_employees_to_read_handover",
    
 
 ]

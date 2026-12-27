@@ -99,3 +99,8 @@ ASSET_WARRANTY_FIELDS = {
 def execute():
     create_custom_fields(ASSET_REPAIR_FIELDS, update=True)
     create_custom_fields(ASSET_WARRANTY_FIELDS, update=True)
+
+def allow_employees_to_read_handover():
+    from frappe.permissions import add_permission
+
+    add_permission("Employee Asset Handover", "Employee", 0)
