@@ -15,9 +15,15 @@ from frappe.utils import cint, flt, get_link_to_form, getdate, nowdate
 
 from alantech_erp.sales import (
 	DRAFT,
+	LOST,
+	LOST_AS_FIELD,
+	LOST_STAGES,
 	SALES_STAGES,
 	STAGE_BY_STATE,
+	STAGE_COMPETITION,
+	STAGE_DECISION,
 	STAGE_DRAFT,
+	STAGE_LOST,
 	STAGE_REVISION,
 	STAGE_SENT,
 	STAGE_WON,
@@ -33,13 +39,33 @@ def sales_stage_for(quotation):
 	if state:
 		if state == DRAFT and quotation.get("amended_from"):
 			return STAGE_REVISION  # the client asked for a revision and this is the new version
-		return STAGE_BY_STATE.get(state)
+		return lost_stage_of(quotation) if state == LOST else STAGE_BY_STATE.get(state)
 	# no approval workflow on the site: by docstatus
 	if cint(quotation.docstatus) == 0:
 		return STAGE_REVISION if quotation.get("amended_from") else STAGE_DRAFT
 	if cint(quotation.docstatus) == 1:
-		return STAGE_SENT
+		return lost_stage_of(quotation) if quotation.get("status") == "Lost" else STAGE_SENT
 	return None
+
+
+def lost_stage_of(quotation):
+	"""Which of the lost stages: picked at Client Rejected; else Set as Lost with a competitor is the competition."""
+	picked = quotation.get(LOST_AS_FIELD)
+	if picked in LOST_STAGES:
+		return picked
+	return STAGE_COMPETITION if quotation.get("competitors") else STAGE_LOST
+
+
+def keeps_stage(stage, deal):
+	"""The Deal (its sales_stage, status) stays as it is although its quotation says `stage`:
+	- Identify Decision Makers, picked by hand while the quotation is still a draft
+	- a more exact lost stage picked by hand than the quotation's plain Closed Lost
+	- a Deal that was lost or cancelled on the Deal itself"""
+	if stage == STAGE_DRAFT and deal.sales_stage == STAGE_DECISION:
+		return True
+	if stage == STAGE_LOST and deal.sales_stage in LOST_STAGES:
+		return True
+	return deal.status == "Lost" and stage not in LOST_STAGES
 
 
 WON_STATUS = "Converted"  # the Sales Order is submitted (ERPNext sets it too)

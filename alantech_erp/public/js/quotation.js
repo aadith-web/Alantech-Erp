@@ -19,6 +19,9 @@ const ALT_ACTING_FIELD = {
 const ALT_REJECT_ACTION = "Reject";
 const ALT_APPROVE_ACTION = "Approve";
 const ALT_APPROVE_ALL_ACTION = "Approve All Levels"; // the workflow's All Levels Approved By (Role)
+const ALT_CLIENT_REJECTED_ACTION = "Client Rejected";
+// how a quotation is lost = the Sales Stage its Deal gets (alantech_erp/sales/__init__.py LOST_STAGES)
+const ALT_LOST_STAGES = ["Closed Lost", "Closed-Lost to Competition", "Cancelled"];
 const ALT_APPROVED = "Approved";
 const ALT_SENT_TO_CLIENT = "Sent to Client";
 const ALT_SEND_ACTION = "Send to Client";
@@ -116,6 +119,7 @@ frappe.ui.form.on("Quotation", {
 		if (frm.selected_workflow_action === ALT_APPROVE_ALL_ACTION) {
 			return alt_ask_approval_remarks(frm, true);
 		}
+		if (frm.selected_workflow_action === ALT_CLIENT_REJECTED_ACTION) return alt_ask_lost_as(frm);
 		// Submit / Resubmit: popup to pick the Sales Manager
 		if (frm.selected_workflow_action !== ALT_REJECT_ACTION) {
 			return alantech.approval.pick_next(frm, frm.selected_workflow_action);
@@ -301,6 +305,55 @@ function alt_emailed(frm) {
 	// the form's list does not say sent or received; a client's reply also means one has gone out
 	const mails = (frm.get_docinfo() || {}).communications || [];
 	return mails.some((c) => c.communication_medium === "Email");
+}
+
+// Client Rejected popup: how it was lost, then the workflow action runs.
+function alt_ask_lost_as(frm) {
+	frappe.dom.unfreeze(); // the workflow froze the page; the dialog has to be usable
+	return new Promise((resolve, reject) => {
+		let done = false;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Client Rejected Quotation {0}", [frm.doc.name]),
+			fields: [
+				{
+					fieldname: "lost_as",
+					fieldtype: "Select",
+					label: __("Lost As"),
+					options: ALT_LOST_STAGES,
+					default: ALT_LOST_STAGES[0],
+					description: frm.doc.opportunity ? __("The Deal moves to this Sales Stage.") : "",
+					reqd: 1,
+				},
+				{
+					fieldname: "competitor",
+					fieldtype: "Link",
+					options: "Competitor",
+					label: __("Competitor"),
+					depends_on: `eval:doc.lost_as=="${ALT_LOST_STAGES[1]}"`,
+				},
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason") },
+			],
+			primary_action_label: __("Client Rejected"),
+			primary_action({ lost_as, competitor, reason }) {
+				done = true;
+				dialog.hide();
+				frappe
+					.call({
+						method: "alantech_erp.sales.quotation.set_client_rejection",
+						args: { name: frm.doc.name, lost_as, competitor: competitor || "", reason: reason || "" },
+						freeze: true,
+					})
+					.then(() => {
+						frappe.dom.freeze(); // balanced by the workflow's own unfreeze
+						resolve();
+					}, reject);
+			},
+		});
+		dialog.onhide = () => {
+			if (!done) reject(); // cancelled: no workflow action
+		};
+		dialog.show();
+	});
 }
 
 // Approve popup: remarks for the salesperson (the next approver is picked before this popup).

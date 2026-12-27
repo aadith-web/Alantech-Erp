@@ -33,6 +33,8 @@ from alantech_erp.sales import (
 	LEVEL_2_LIMIT_FIELD,
 	LEVEL_2_ROLE,
 	LOST,
+	LOST_AS_FIELD,
+	LOST_STAGES,
 	PENDING_LEVEL_2,
 	PENDING_MD,
 	PENDING_MANAGER,
@@ -116,6 +118,16 @@ CUSTOM_FIELDS = {
 			"options": "User",
 			"insert_after": "alt_rejection_remarks",
 			"depends_on": "eval:doc.alt_rejected_by",
+			**_APPROVAL_FIELD,
+		},
+		{
+			# picked at Client Rejected (sales/quotation.py set_client_rejection): the Deal's Sales Stage
+			"fieldname": LOST_AS_FIELD,
+			"label": "Lost As",
+			"fieldtype": "Select",
+			"options": "\n" + "\n".join(LOST_STAGES),
+			"insert_after": "order_lost_reason",
+			"depends_on": f"eval:doc.{LOST_AS_FIELD}",
 			**_APPROVAL_FIELD,
 		},
 		{
@@ -542,7 +554,7 @@ def _deal_stage_follows_quotation():
 	quotation, and every such Deal moved to the stage of its quotation."""
 	from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
-	from alantech_erp.sales.deal import sales_stage_for
+	from alantech_erp.sales.deal import keeps_stage, sales_stage_for
 
 	meta = frappe.get_meta("Opportunity")
 	if not meta.has_field("sales_stage"):
@@ -561,13 +573,13 @@ def _deal_stage_follows_quotation():
 	deals = frappe.get_all(
 		"Opportunity",
 		filters={"alt_quotation": ["is", "set"], "status": ["!=", "Closed"]},
-		fields=["name", "alt_quotation", "sales_stage"],
+		fields=["name", "alt_quotation", "sales_stage", "status"],
 	)
 	for deal in deals:
 		if not frappe.db.exists("Quotation", deal.alt_quotation):
 			continue
 		stage = sales_stage_for(frappe.get_doc("Quotation", deal.alt_quotation))
-		if stage and stage != deal.sales_stage:
+		if stage and stage != deal.sales_stage and not keeps_stage(stage, deal):
 			from alantech_erp.sales.deal import status_for
 
 			frappe.db.set_value(

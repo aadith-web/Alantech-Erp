@@ -1034,6 +1034,8 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+	# Delete on a Lead never takes its Customer, Deals or Quotations with it (sales/lead.py)
+	"frappe.desk.form.linked_with.delete_all_linked_docs": "alantech_erp.sales.lead.delete_all_linked_docs",
 	# Customer made from a Lead outside India: Customer classification Overseas (sales/customer.py)
 	"erpnext.crm.doctype.lead.lead.make_customer": "alantech_erp.sales.customer.make_customer_from_lead",
 	"erpnext.crm.doctype.opportunity.opportunity.make_customer": "alantech_erp.sales.customer.make_customer_from_opportunity",
@@ -1220,6 +1222,8 @@ after_migrate = [
     "alantech_erp.setup.lead_numbering_and_search.execute",
     # "Opportunity" shown as "Deal" on forms, sections, reports (Translation records)
     "alantech_erp.setup.deal_labels.execute",
+    # "Source" / "UTM Source" shown as "Lead Source" (setup/lead_source_labels.py)
+    "alantech_erp.setup.lead_source_labels.execute",
     # Enquiry Description on the Lead, Customer, Deal and Quotation (setup/enquiry_description.py)
     "alantech_erp.setup.enquiry_description.execute",
 
