@@ -1498,6 +1498,12 @@ after_migrate = [
    
 
 ]
+
+setup_wizard_complete = [
+    "alantech_erp.setup.petty_cash.create_petty_cash_account",
+    "alantech_erp.setup.accounting_dimension.create_location_dimension",
+]
+
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
 on_login = ["alantech_erp.setup.employee_exit.block_exited_login"]
 # the standard logout ends a mobile app access token too

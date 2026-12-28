@@ -73,3 +73,6 @@ alantech_erp.patches.v16.erpnext_deal_stages_to_zoho
 alantech_erp.patches.v16.zoho_stage_probability
 alantech_erp.patches.v16.quotation_customer_with_address
 alantech_erp.patches.v16.add_msme_notification_days
+alantech_erp.patches.v16.petty_cash_account
+alantech_erp.patches.v16.location_dimension
+alantech_erp.patches.v16.add_petty_cash_issue_entry_type
