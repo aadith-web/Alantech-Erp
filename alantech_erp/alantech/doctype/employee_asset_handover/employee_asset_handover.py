@@ -168,6 +168,9 @@ class EmployeeAssetHandover(Document):
 		employee = _own_employee(frappe.session.user)
 		if not employee or self.employee != employee:
 			frappe.throw(_("You can add an asset handover only for yourself."), frappe.PermissionError)
+		# employees only return assets. An Issue draft they saved before this rule can still be saved
+		if self.transaction_type == ISSUE and (self.is_new() or self.has_value_changed("transaction_type")):
+			frappe.throw(_("Only HR can issue assets. Set Type to Receipt to return an asset."), frappe.PermissionError)
 		self.asset_request = self.asset_movement = None
 		self.inspection_required = 0
 		for row in self.items:

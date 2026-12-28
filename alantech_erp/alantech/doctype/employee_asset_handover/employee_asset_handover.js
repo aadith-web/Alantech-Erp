@@ -27,6 +27,10 @@ frappe.ui.form.on("Employee Asset Handover", {
 
 	refresh(frm) {
 		if (alt_self_service()) {
+			// employees only return assets; HR issues them. An Issue draft saved earlier can still be
+			// changed to a Receipt
+			if (frm.is_new() && frm.doc.transaction_type !== "Receipt") frm.set_value("transaction_type", "Receipt");
+			frm.set_df_property("transaction_type", "read_only", frm.is_new() || frm.doc.transaction_type === "Receipt" ? 1 : 0);
 			if (frm.is_new() && !frm.doc.employee) frm.set_value("employee", frappe.boot.alantech_employee);
 			frm.set_df_property("employee", "read_only", 1);
 			frm.toggle_display(["inspection_section", "inspection_required"], false);
