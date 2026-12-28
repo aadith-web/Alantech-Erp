@@ -735,6 +735,7 @@ doc_events = {
         ],
         "on_trash": [
             "alantech_erp.sales.sales_person.employee_on_trash",
+            "alantech_erp.setup.employee_fields.clear_user_employee_number",
             "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.employee_on_trash",
         ],
     },

@@ -24,7 +24,9 @@ User list (user_query_conditions, permission_query_conditions in hooks.py): user
 user, everyone else only their own record. Link fields to User still find every user.
 
 User list Status (public/js/user_list.js): user managers get a switch, everyone else a read-only badge
-(get_user_status, because "select" alone does not return the Enabled field).
+(get_user_status, because "select" alone does not return the Enabled field). Employee Number is
+User.alt_employee_number (setup/employee_fields.py keeps it equal to the linked employee's), read the
+same way for "select" only (get_user_employee_numbers).
 
 Guards (doc_events validate; a System Manager or Administrator is not checked):
     User          Enabled is changed only by a user manager: the share on their own record would
@@ -238,12 +240,22 @@ def user_query_conditions(user=None):
 def get_user_status(names: str | list[str]) -> dict[str, int]:
 	"""{user: enabled} for the User list of a user with only "select" on User. Only the users their
 	own list shows (user_query_conditions)."""
+	return {name: cint(value) for name, value in _visible_users_field(names, "enabled").items()}
+
+
+@frappe.whitelist()
+def get_user_employee_numbers(names: str | list[str]) -> dict[str, str]:
+	"""{user: Employee Number, "" when there is none}, for the same users as get_user_status."""
+	return {name: value or "" for name, value in _visible_users_field(names, "alt_employee_number").items()}
+
+
+def _visible_users_field(names, fieldname):
 	names = frappe.parse_json(names)
 	visible = frappe.get_list("User", filters={"name": ["in", names]}, pluck="name", limit_page_length=0)
 	if not visible:
 		return {}
-	rows = frappe.get_all("User", filters={"name": ["in", visible]}, fields=["name", "enabled"])
-	return {row.name: cint(row.enabled) for row in rows}
+	rows = frappe.get_all("User", filters={"name": ["in", visible]}, fields=["name", fieldname])
+	return {row.name: row[fieldname] for row in rows}
 
 
 HR_SIDEBAR = "HR & Payroll"

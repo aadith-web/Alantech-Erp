@@ -3,12 +3,14 @@
 // as the form's Enabled switch) get a switch on each row; everyone else sees the badge only.
 // The switch saves the User document, so the form's rules run (sessions ended, notifications off) and the
 // form shows the new value. The server refuses anyone else (setup/user_management.py, user_validate).
+// Employee Number is the form's field (Basic Info), "—" when empty.
 // Extends Frappe's own settings (core/doctype/user/user_list.js). Loaded through doctype_list_js in hooks.py.
 (() => {
 	const DT = "User";
 	const settings = (frappe.listview_settings[DT] ||= {});
 	// status of rows that come without the Enabled field ("select" permission only)
 	const known = {};
+	const known_numbers = {}; // the same for Employee Number
 
 	if (!document.getElementById("alt-user-switch-style")) {
 		const style = document.createElement("style");
@@ -22,6 +24,7 @@
 .alt-user-switch[aria-checked="true"] { background: var(--green-500, #22a06b); }
 .alt-user-switch[aria-checked="true"]::after { transform: translateX(14px); }
 .alt-user-switch:focus-visible { outline: 2px solid var(--green-500, #22a06b); outline-offset: 2px; }
+.frappe-list .list-row-col[data-fieldname="alt_employee_number"] .alt-dash { color: var(--text-light, #94a3b8); }
 .alt-user-switch[disabled] { cursor: default; opacity: .6; }
 `;
 		document.head.appendChild(style);
@@ -58,6 +61,29 @@
 				title="${enabled ? __("Click to disable") : __("Click to enable")}"></button>${badge}</span>`;
 	};
 
+	settings.formatters = settings.formatters || {};
+	settings.formatters.alt_employee_number = (value, df, doc) => {
+		const number = doc.alt_employee_number === undefined ? known_numbers[doc.name] : doc.alt_employee_number;
+		if (number === undefined) return "…"; // being fetched, see load_missing_numbers
+		if (!number) return '<span class="alt-dash">—</span>';
+		// same markup as Frappe's own Data column: a click filters the list by the value
+		const text = frappe.utils.escape_html(number);
+		return `<span class="ellipsis" title="${__(df.label)}: ${text}">
+			<a class="filterable ellipsis" data-filter="alt_employee_number,=,${text}">${text}</a></span>`;
+	};
+
+	const load_missing_numbers = (list) => {
+		const names = (list.data || []).filter((d) => d.alt_employee_number === undefined).map((d) => d.name);
+		if (!names.length) return;
+		frappe
+			.xcall("alantech_erp.setup.user_management.get_user_employee_numbers", { names })
+			.then((numbers) => {
+				const changed = names.filter((n) => n in numbers && known_numbers[n] !== numbers[n]);
+				Object.assign(known_numbers, numbers);
+				if (changed.length) list.render_list();
+			});
+	};
+
 	const load_missing = (list) => {
 		const names = (list.data || []).filter((d) => d.enabled === undefined).map((d) => d.name);
 		if (!names.length) return;
@@ -84,6 +110,7 @@
 		list.render = function (...args) {
 			const out = render.apply(this, args);
 			load_missing(this);
+			load_missing_numbers(this);
 			return out;
 		};
 	};
