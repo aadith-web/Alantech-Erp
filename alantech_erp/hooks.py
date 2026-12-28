@@ -233,6 +233,8 @@ doctype_list_js = {
     "Employee Grade": "public/js/employee_grade_list.js",
     # Status switch (enable / disable) on each row
     "Gratuity Rule": "public/js/gratuity_rule_list.js",
+    # Status = the form's Enabled switch; HR / Admin change it on the row, others only see it
+    "User": "public/js/user_list.js",
 }
 
 # Svg Icons

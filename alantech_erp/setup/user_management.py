@@ -23,7 +23,12 @@ HR & Payroll > Users & Roles (User Management, Role Management; hr_and_payroll/s
 User list (user_query_conditions, permission_query_conditions in hooks.py): user managers see every
 user, everyone else only their own record. Link fields to User still find every user.
 
+User list Status (public/js/user_list.js): user managers get a switch, everyone else a read-only badge
+(get_user_status, because "select" alone does not return the Enabled field).
+
 Guards (doc_events validate; a System Manager or Administrator is not checked):
+    User          Enabled is changed only by a user manager: the share on their own record would
+                  otherwise let any employee change it
     User          admin roles (ADMIN_ROLES) cannot be given or taken away, and another user who
                   holds one cannot be changed
     Role Profile  admin roles cannot be added to or removed from a profile
@@ -32,6 +37,7 @@ Guards (doc_events validate; a System Manager or Administrator is not checked):
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 ROLES = ("HR Manager", "HR User", "Managing Director")
 
@@ -139,10 +145,28 @@ def _refuse(message):
 	frappe.throw(message, AdminRoleError, title=_("Only a System Manager can do this"))
 
 
+def can_change_status(user=None):
+	"""A role (not a share of the user's own record) gives write on User."""
+	user = user or frappe.session.user
+	if is_unrestricted(user):
+		return True
+	from frappe.permissions import get_role_permissions
+
+	return bool(get_role_permissions(frappe.get_meta("User"), user=user).get("write"))
+
+
 def user_validate(doc, method=None):
 	if frappe.flags.in_install or frappe.flags.in_migrate or is_unrestricted():
 		return
 	before = doc.get_doc_before_save()
+	# system code (employee exit, ...) saves with ignore_permissions
+	if (
+		before
+		and cint(before.enabled) != cint(doc.enabled)
+		and not doc.flags.ignore_permissions
+		and not can_change_status()
+	):
+		frappe.throw(_("You are not allowed to enable or disable users."), frappe.PermissionError)
 	old, new = _roles(before), _roles(doc)
 	if before and doc.name != frappe.session.user and old & ADMIN_ROLES:
 		_refuse(_("{0} holds {1}; only a System Manager can change this user.").format(
@@ -208,6 +232,18 @@ def user_query_conditions(user=None):
 	if is_user_manager(user) or _is_user_picker():
 		return ""
 	return f"`tabUser`.`name` = {frappe.db.escape(user)}"
+
+
+@frappe.whitelist()
+def get_user_status(names: str | list[str]) -> dict[str, int]:
+	"""{user: enabled} for the User list of a user with only "select" on User. Only the users their
+	own list shows (user_query_conditions)."""
+	names = frappe.parse_json(names)
+	visible = frappe.get_list("User", filters={"name": ["in", names]}, pluck="name", limit_page_length=0)
+	if not visible:
+		return {}
+	rows = frappe.get_all("User", filters={"name": ["in", visible]}, fields=["name", "enabled"])
+	return {row.name: cint(row.enabled) for row in rows}
 
 
 HR_SIDEBAR = "HR & Payroll"
