@@ -68,3 +68,4 @@ alantech_erp.patches.v16.zoho_deal_stages
 alantech_erp.patches.v16.enable_rfq_before_po
 alantech_erp.patches.v16.more_zoho_deal_stages
 alantech_erp.patches.v16.one_lead_source_list
+alantech_erp.patches.v16.employee_handover_create

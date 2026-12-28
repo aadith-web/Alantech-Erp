@@ -1349,7 +1349,7 @@ after_migrate = [
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
-    "alantech_erp.setup.asset_handover.allow_employees_to_read_handover",
+    "alantech_erp.setup.asset_handover.allow_employee_handovers",
    
 
 ]
