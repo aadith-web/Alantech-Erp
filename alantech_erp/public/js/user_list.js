@@ -66,7 +66,7 @@
 		const number = doc.alt_employee_number === undefined ? known_numbers[doc.name] : doc.alt_employee_number;
 		if (number === undefined) return "…"; // being fetched, see load_missing_numbers
 		if (!number) return '<span class="alt-dash">—</span>';
-		// same markup as Frappe's own Data column: a click filters the list by the value
+		// same markup as Frappe's own Data column (plain text, a click does nothing)
 		const text = frappe.utils.escape_html(number);
 		return `<span class="ellipsis" title="${__(df.label)}: ${text}">
 			<a class="filterable ellipsis" data-filter="alt_employee_number,=,${text}">${text}</a></span>`;
