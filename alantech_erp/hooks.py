@@ -324,6 +324,8 @@ permission_query_conditions = {
     "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.get_permission_query_conditions",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
     "Employee": "alantech_erp.setup.employee_access.get_permission_query_conditions",
+    # User list: own record only, unless a role reads User (setup/user_management.py)
+    "User": "alantech_erp.setup.user_management.user_query_conditions",
     # Salary Adjustment: HR and the employee's reporting manager only (ClickUp 14yr2e58rx8)
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.get_permission_query_conditions",
     "Document": "alantech_erp.alantech.doctype.document.document.get_permission_query_conditions",

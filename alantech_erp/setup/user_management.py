@@ -20,6 +20,9 @@ so "may read User" is true for everyone. A user without a role that reads User (
 gets no Users module sidebar and no home / Settings menu link to these DocTypes. The same for
 HR & Payroll > Users & Roles (User Management, Role Management; hr_and_payroll/sidebar).
 
+User list (user_query_conditions, permission_query_conditions in hooks.py): user managers see every
+user, everyone else only their own record. Link fields to User still find every user.
+
 Guards (doc_events validate; a System Manager or Administrator is not checked):
     User          admin roles (ADMIN_ROLES) cannot be given or taken away, and another user who
                   holds one cannot be changed
@@ -177,6 +180,34 @@ def is_user_manager(user=None):
 	from frappe.permissions import get_role_permissions
 
 	return bool(get_role_permissions(frappe.get_meta("User"), user=user).get("read"))
+
+
+# Link field search and validation: every employee may still pick another user (Assign To, Lead Owner,
+# approvers). Matched on the request path, which decides what runs; a "cmd" parameter could be faked.
+USER_PICKER_PATHS = {
+	f"/api/method/{method}"
+	for method in (
+		"frappe.desk.search.search_link",
+		"frappe.desk.search.search_widget",
+		"frappe.client.validate_link_and_fetch",
+	)
+}
+
+
+def _is_user_picker():
+	request = getattr(frappe.local, "request", None)
+	return bool(request) and request.path in USER_PICKER_PATHS
+
+
+def user_query_conditions(user=None):
+	"""User list, count, report and export: a user who is not a user manager gets only their own record.
+
+	Desk User and Employee Self Service have "select" on User for the Link fields, and "select" also
+	opens the list, so any employee could list every user."""
+	user = user or frappe.session.user
+	if is_user_manager(user) or _is_user_picker():
+		return ""
+	return f"`tabUser`.`name` = {frappe.db.escape(user)}"
 
 
 HR_SIDEBAR = "HR & Payroll"
