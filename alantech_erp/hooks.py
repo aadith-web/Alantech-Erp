@@ -586,8 +586,15 @@ doc_events = {
     # a Damaged return goes to Asset Repair on approval, and the asset is taken back on approval
     # (Receipt handover, ClickUp 14yr2e58tav); its draft repair goes on cancel
     "Asset Request": {
-        "validate": "alantech_erp.setup.asset_request_return.validate",
-        "on_submit": "alantech_erp.setup.asset_request_return.on_submit",
+        # an approved request for an asset hands it over at once (setup/asset_request_issue.py)
+        "validate": [
+            "alantech_erp.setup.asset_request_return.validate",
+            "alantech_erp.setup.asset_request_issue.validate",
+        ],
+        "on_submit": [
+            "alantech_erp.setup.asset_request_return.on_submit",
+            "alantech_erp.setup.asset_request_issue.on_submit",
+        ],
         "before_cancel": "alantech_erp.setup.asset_request_return.before_cancel",
         "on_cancel": "alantech_erp.setup.asset_request_return.on_cancel",
     },
@@ -1260,6 +1267,7 @@ after_migrate = [
     "alantech_erp.setup.asset_handover.execute",
     # Asset Request > Asset Inspection fields for returns (ClickUp 14yr2e58th7)
     "alantech_erp.setup.asset_request_return.execute",
+    "alantech_erp.setup.asset_request_issue.execute",
     # HR (and Employee for the category) may pick Asset Category / Asset on an Asset Request
     # (SELECT only, ClickUp 14yr2e58tdm)
     "alantech_erp.setup.asset_request_permissions.execute",
@@ -1360,6 +1368,12 @@ after_migrate = [
    
 
 ]
+
+setup_wizard_complete = [
+    "alantech_erp.setup.petty_cash.create_petty_cash_account",
+    "alantech_erp.setup.accounting_dimension.create_location_dimension",
+]
+
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
 on_login = ["alantech_erp.setup.employee_exit.block_exited_login"]
 # the standard logout ends a mobile app access token too

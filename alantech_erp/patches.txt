@@ -68,5 +68,6 @@ alantech_erp.patches.v16.zoho_deal_stages
 alantech_erp.patches.v16.enable_rfq_before_po
 alantech_erp.patches.v16.more_zoho_deal_stages
 alantech_erp.patches.v16.one_lead_source_list
-alantech_erp.patches.v16.employee_handover_create
-alantech_erp.patches.v16.leave_read_since
+alantech_erp.patches.v16.zoho_source_industry_lists
+alantech_erp.patches.v16.erpnext_deal_stages_to_zoho
+alantech_erp.patches.v16.zoho_stage_probability
