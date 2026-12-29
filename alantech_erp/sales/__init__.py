@@ -98,6 +98,18 @@ SALES_STAGES = (
 	STAGE_WON,
 	*LOST_STAGES,
 )
+# The dashboard funnel, in the order of Zoho CRM's "Deals by Stages" (api/sales_dashboard.py _funnel)
+FUNNEL_STAGES = (
+	STAGE_DRAFT,
+	STAGE_REVISION,
+	STAGE_CANCELLED,
+	STAGE_DECISION,
+	STAGE_PROPOSAL,
+	STAGE_SENT,
+	STAGE_WON,
+	STAGE_LOST,
+	STAGE_COMPETITION,
+)
 
 # quotation workflow state -> Deal sales stage (a draft amended from a revision: STAGE_REVISION)
 STAGE_BY_STATE = {
