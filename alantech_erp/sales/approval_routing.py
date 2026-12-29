@@ -74,6 +74,7 @@ DEFAULT_FLOWS = {  # seed for the workflow's Approval Steps (default_steps); rou
 
 
 DEFAULT_SUBMITTER = {"Purchase Order": "Purchase User", "Quotation": "Sales User"}
+DEFAULT_SUBMITTER_2 = {"Quotation": "Sales Manager"}  # makes quotations too; another Sales Manager approves
 
 # Bands (above, up to) per pending state for the seed; 0 = no limit. Purchase Order: approval matrix.
 DEFAULT_BANDS = {
@@ -192,6 +193,23 @@ def effective_approver(user, doctype=None, role=None):
 	return active_delegate(user, doctype, role) or user
 
 
+def other_approver(role, owner):
+	"""The only other enabled user with `role`, or None when there are several (the maker picks) or nobody."""
+	users = [u for u in _holders(role) if u != owner]
+	return users[0] if len(users) == 1 else None
+
+
+def _holders(role):
+	return frappe.db.sql_list(
+		"""
+		select distinct u.name from `tabUser` u
+		join `tabHas Role` hr on hr.parent = u.name and hr.parenttype = 'User' and hr.role = %s
+		where u.enabled = 1 and u.user_type = 'System User' and u.name not in ('Administrator', 'Guest')
+		""",
+		role,
+	)
+
+
 def cover_for(doc, approver, role):
 	"""The user who acts for `approver` on this document: their cover person while covered, unless that
 	person cannot approve it (made the document, or approved an earlier level of it)."""
@@ -282,11 +300,14 @@ def next_picker(doctype, name, action):
 	step = _picker_for_action(doc, action)
 	if not step:
 		return None
+	default = doc.get(step["picked"])
 	return {
 		"fieldname": step["picked"],
 		"label": doc.meta.get_label(step["picked"]),
 		"role": step["role"],
-		"default": doc.get(step["picked"]),
+		"default": default if default != doc.owner else None,
+		"exclude": doc.owner,  # nobody approves their own document
+		"another": step["role"] in frappe.get_roles(doc.owner),
 	}
 
 
@@ -316,6 +337,7 @@ def pending_approver(doctype, name):
 		"acting": doc.get(step["acting"]),
 		"role": step["role"],
 		"level": step.get("level") or step["role"],
+		"exclude": doc.owner,
 	}
 
 
@@ -428,6 +450,7 @@ def sweep_leave_reassignments():
 def approver_query(doctype, txt, searchfield, start, page_len, filters=None):
 	"""Link search for approvers: enabled system users holding the role in `filters.role`."""
 	role = (filters or {}).get("role")
+	exclude = cstr((filters or {}).get("exclude"))  # the maker of the document
 	if not role:
 		return []
 	return frappe.db.sql(
@@ -437,6 +460,7 @@ def approver_query(doctype, txt, searchfield, start, page_len, filters=None):
 		where u.enabled = 1
 			and u.user_type = 'System User'
 			and u.name not in ('Administrator', 'Guest')
+			and u.name != %(exclude)s
 			and exists (select 1 from `tabHas Role` hr where hr.parent = u.name and hr.role = %(role)s)
 			and (u.name like %(txt)s or u.first_name like %(txt)s or u.last_name like %(txt)s)
 		order by u.first_name, u.last_name
@@ -444,6 +468,7 @@ def approver_query(doctype, txt, searchfield, start, page_len, filters=None):
 		""",
 		{
 			"role": role,
+			"exclude": exclude,
 			"txt": f"%{cstr(txt)}%",
 			"start": int(start or 0),
 			"page_len": int(page_len or 20),

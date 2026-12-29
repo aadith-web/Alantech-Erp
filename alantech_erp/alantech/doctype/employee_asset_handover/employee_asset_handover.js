@@ -3,7 +3,6 @@
 
 frappe.ui.form.on("Employee Asset Handover", {
 	setup(frm) {
-		if (alt_self_service()) alt_self_service_fields();
 		// created by this document and cancelled/removed by it, so skip the "cancel all linked" prompt
 		frm.ignore_doctypes_on_cancel_all = ["Asset Movement", "Asset Repair", "Asset Salary Deduction"];
 
@@ -26,16 +25,6 @@ frappe.ui.form.on("Employee Asset Handover", {
 	},
 
 	refresh(frm) {
-		if (alt_self_service()) {
-			// employees only return assets; HR issues them. An Issue draft saved earlier can still be
-			// changed to a Receipt
-			if (frm.is_new() && frm.doc.transaction_type !== "Receipt") frm.set_value("transaction_type", "Receipt");
-			frm.set_df_property("transaction_type", "read_only", frm.is_new() || frm.doc.transaction_type === "Receipt" ? 1 : 0);
-			if (frm.is_new() && !frm.doc.employee) frm.set_value("employee", frappe.boot.alantech_employee);
-			frm.set_df_property("employee", "read_only", 1);
-			frm.toggle_display(["inspection_section", "inspection_required"], false);
-			if (frm.doc.docstatus === 0) frm.set_intro(__("Save this as a draft. HR checks and submits it."), "blue");
-		}
 		// the server refuses a handover with no asset: listed in the "Required" banner, while the
 		// table itself stays not mandatory (no red border on a new form, ClickUp 14yr2e58jwx)
 		frm.set_df_property("items", "alt_banner_reqd", 1);
@@ -43,14 +32,13 @@ frappe.ui.form.on("Employee Asset Handover", {
 		alt_total_assets(frm);
 		// add form: the total is already under the asset cards; still set and saved (list column)
 		frm.toggle_display("total_assets", !frm.is_new());
-		// each View button only for those who may open what it shows: not employees on their own handover
-		if (frm.doc.docstatus === 1 && frm.doc.asset_movement && frappe.model.can_read("Asset Movement")) {
+		if (frm.doc.docstatus === 1 && frm.doc.asset_movement) {
 			frm.add_custom_button(__("Asset Movement"), () => frappe.set_route("Form", "Asset Movement", frm.doc.asset_movement), __("View"));
 		}
-		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction) && frappe.model.can_read("Asset Salary Deduction")) {
+		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction)) {
 			frm.add_custom_button(__("Salary Deductions"), () => frappe.set_route("List", "Asset Salary Deduction", { employee_asset_handover: frm.doc.name }), __("View"));
 		}
-		if (!frm.is_new() && frappe.model.can_read("Asset Repair")) {
+		if (!frm.is_new()) {
 			frm.add_custom_button(__("Asset Repairs"), () => frappe.set_route("List", "Asset Repair", { alt_responsible_employee: frm.doc.employee }), __("View"));
 		}
 	},
@@ -136,19 +124,6 @@ frappe.ui.form.on("Employee Asset Handover", {
 			});
 	},
 });
-
-// An employee adding their own handover: they save a draft, HR submits it. The server enforces the same
-// (restrict_self_service, has_permission); this only hides what is HR's.
-function alt_self_service() {
-	return !frappe.model.can_submit("Employee Asset Handover");
-}
-
-function alt_self_service_fields() {
-	const field = (name) => frappe.meta.get_docfield("Employee Asset Handover Item", name) || {};
-	["recover_from_salary", "deduction_amount"].forEach((name) => (field(name).hidden = 1));
-	// filled by Add Asset; employees cannot search Asset or Location
-	["asset", "return_location"].forEach((name) => (field(name).read_only = 1));
-}
 
 // Assets table columns that only apply to some handovers are shown only then, so the table never
 // shows empty columns that cannot be edited: Return To Location on a Receipt; Damage Details while a
@@ -426,7 +401,6 @@ frappe.ui.form.on("Employee Asset Handover Item", {
 // filled when Recover From Salary is ticked on a Damaged return; HR can change it (ClickUp 14yr2e58x82).
 // refresh: the Quantity changed, so the value changes with it.
 function alt_deduction_amount(frm, cdt, cdn, refresh) {
-	if (alt_self_service()) return; // the server fills it for HR
 	const row = locals[cdt][cdn];
 	if (!row.asset || !cint(row.recover_from_salary) || row.condition !== "Damaged" || frm.doc.transaction_type !== "Receipt") return;
 	if (!refresh && flt(row.deduction_amount) > 0) return;

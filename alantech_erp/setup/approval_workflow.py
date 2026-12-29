@@ -24,6 +24,11 @@ Limits: every band must start at the same pending state, and the Draft/Rejected 
 to the submitter role. Edit the Approval Steps, not the States / Transitions tables: those are
 overwritten (email template and other settings of a state that stays are kept).
 
+Also Submitted By (Role) (`alt_submitter_role_2`, optional): a second role that makes the document, submits it
+and goes on with it after approval, only for documents they made themselves (Quotation: Sales User, and Sales
+Manager). When the maker holds the approver role too, another user of that role approves
+(sales/approval_routing.py).
+
 These workflows are not in fixtures/workflow.json (hooks.py): a fixture is deleted and imported
 again on every migrate, which would reset the steps changed on the site.
 """
@@ -41,6 +46,7 @@ CLOSED_EDIT_ROLE = "System Manager"  # who may edit an approved (submitted) docu
 BAND_FIELD = "alt_approval_band"
 STEPS_FIELD = "alt_approval_steps"
 SUBMITTER_FIELD = "alt_submitter_role"
+SUBMITTER_2_FIELD = "alt_submitter_role_2"
 FULL_APPROVER_FIELD = "alt_full_approver_role"
 STEP_DOCTYPE = "Approval Flow Step"
 BUILT_FIELD = "alt_built_from_steps"  # the workflow's states and transitions come from its steps
@@ -71,11 +77,19 @@ WORKFLOW_FIELDS = {
 			"description": "Role that submits the document for approval and resubmits it after a rejection",
 		},
 		{
+			"fieldname": SUBMITTER_2_FIELD,
+			"label": "Also Submitted By (Role)",
+			"fieldtype": "Link",
+			"options": "Role",
+			"insert_after": SUBMITTER_FIELD,
+			"description": "Optional. A second role that can create and submit its own documents. If the same role approves, another user of that role must approve.",
+		},
+		{
 			"fieldname": FULL_APPROVER_FIELD,
 			"label": "All Levels Approved By (Role)",
 			"fieldtype": "Link",
 			"options": "Role",
-			"insert_after": SUBMITTER_FIELD,
+			"insert_after": SUBMITTER_2_FIELD,
 			"description": "Optional. A user with this role can approve all levels at once with \"Approve All Levels\", at any step. Leave empty to need every level.",
 		},
 		{
@@ -240,6 +254,25 @@ def build(rows, submitter_role, approved=None, full_role=None):
 		 "self_approval": 1, "condition": None}
 	)
 	return states, transitions
+
+
+def add_second_submitter(states, transitions, role, second):
+	"""What `role` may edit and do, `second` may too, on documents they made. A user with both roles keeps the
+	first role's buttons only (no second Submit)."""
+	if not second or second == role:
+		return states, transitions
+	own = f"doc.owner == frappe.session.user and {_has_role(second)} and not {_has_role(role)}"
+	all_states, all_transitions = [], []
+	for state in states:
+		all_states.append(state)
+		if state[2] == role:
+			all_states.append((state[0], state[1], second))
+	for t in transitions:
+		all_transitions.append(t)
+		if t["allowed"] == role:
+			condition = f"{own} and ({t['condition']})" if t.get("condition") else own
+			all_transitions.append({**t, "allowed": second, "condition": condition})
+	return all_states, all_transitions
 
 
 # --------------------------------------------------------------------------- steps on the Workflow
@@ -415,19 +448,27 @@ def generate(workflow, method=None, preview=False):
 	states, transitions = build(plain, workflow.get(SUBMITTER_FIELD), extras.get("approved"), workflow.get(FULL_APPROVER_FIELD))
 	states += extras.get("states", [])
 	transitions += extras.get("transitions", [])
+	states, transitions = add_second_submitter(
+		states, transitions, workflow.get(SUBMITTER_FIELD), workflow.get(SUBMITTER_2_FIELD)
+	)
 	if not preview:
 		_check_waiting(workflow, {s[0] for s in states})
 	_create_masters(states, transitions)  # in the preview too: the rows link to them when the form is saved
 
 	# rows that stay are reused, so their email template, message and builder position are kept
-	old_states = {row.state: row for row in workflow.get("states") or []}
+	old_states = {(row.state, row.allow_edit): row for row in workflow.get("states") or []}
 	template = next((r.next_action_email_template for r in old_states.values() if r.next_action_email_template), None)
 	old_transitions = {(r.state, r.action, r.next_state, r.allowed): r for r in workflow.get("transitions") or []}
 
+	wanted = {(state, allow_edit) for state, _doc_status, allow_edit in states}
 	workflow.set("states", [])
 	for state, doc_status, allow_edit in states:
 		values = {"state": state, "doc_status": doc_status, "allow_edit": allow_edit or None}
-		_put(workflow, "states", old_states.get(state), values, {"next_action_email_template": template})
+		old = old_states.pop((state, allow_edit), None)
+		if not old:  # the state's row when only its role was changed
+			key = next((k for k in old_states if k[0] == state and k not in wanted), None)
+			old = old_states.pop(key) if key else None
+		_put(workflow, "states", old, values, {"next_action_email_template": template})
 	workflow.set("transitions", [])
 	for t in transitions:
 		values = {
@@ -493,7 +534,7 @@ def new_workflow(doctype):
 def sync_workflow(doctype):
 	"""Create the workflow of `doctype` with its default steps, or rebuild it from the steps it has.
 	Safe to re-run: steps changed on the site are kept, and a workflow switched off stays off."""
-	from alantech_erp.sales.approval_routing import default_steps
+	from alantech_erp.sales.approval_routing import DEFAULT_SUBMITTER_2, default_steps
 
 	ensure_workflow_fields()
 	name = workflow_name(doctype)
@@ -510,4 +551,10 @@ def sync_workflow(doctype):
 		submitter, rows = default_steps(doctype)
 		workflow.set(SUBMITTER_FIELD, submitter)
 		workflow.set(STEPS_FIELD, rows)
+	# set once: a role taken out on the site stays out
+	flag = f"alt_second_submitter_{frappe.scrub(doctype)}"
+	if doctype in DEFAULT_SUBMITTER_2 and (workflow.is_new() or not frappe.db.get_default(flag)):
+		if not workflow.get(SUBMITTER_2_FIELD):
+			workflow.set(SUBMITTER_2_FIELD, DEFAULT_SUBMITTER_2[doctype])
+		frappe.db.set_default(flag, "1")
 	workflow.save(ignore_permissions=True)  # generate() builds the states and transitions

@@ -88,7 +88,9 @@
 				frm.get_perm(df.permlevel || 0, "read")
 			) all.push({ df, section });
 		}
-		const listed = all.map(({ df }) => df).filter((df) => in_list(df, grid));
+		// and the text boxes a script asks for (zoho_items.js: the item description)
+		const text = frappe.ui.form.alt_card_text?.[grid.df.options] || [];
+		const listed = all.map(({ df }) => df).filter((df) => in_list(df, grid) || text.includes(df.fieldname));
 		const main_link = listed.find((df) => df.fieldtype === "Link" && df.reqd) || listed.find((df) => df.fieldtype === "Link");
 		const title = listed.find((df) => df.read_only && ["Data", "Read Only"].includes(df.fieldtype) && /(_name|title)$/.test(df.fieldname));
 		const meta = [], cells = [];
@@ -390,6 +392,8 @@
 		}
 		const is_button = df.fieldtype === "Button"; // its label is on the button
 		el.innerHTML = is_button ? "" : label;
+		const as_text = frappe.ui.form.alt_card_text?.[row.doctype]?.includes(df.fieldname);
+		if (as_text) df = { ...df, fieldtype: "Small Text" };
 		const body = document.createElement("div");
 		body.className = "alt-tc__input";
 		el.appendChild(body);
@@ -409,6 +413,10 @@
 		// filters set by the form script (frm.set_query), as Frappe's own table cells take them
 		const get_query = grid.get_field(df.fieldname).get_query;
 		if (get_query) control.get_query = get_query;
+		if (as_text) {
+			const show = control.set_formatted_input;
+			control.set_formatted_input = (value) => show.call(control, frappe.ui.form.alt_plain_text(value));
+		}
 		control.refresh();
 		// numbers: − / + around the input
 		if (["Int", "Float"].includes(df.fieldtype)) {

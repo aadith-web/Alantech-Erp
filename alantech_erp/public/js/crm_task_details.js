@@ -1,7 +1,6 @@
 // Open Tasks and Open Events on the Activities tab (erpnext crm_activities):
 //   - each item is a card: title (opens the details popup), date/time, assignee or category, Status row
 //   - tasks also show a Priority row (ToDo priority)
-//   - on a Lead: New Task and New Event sit in the heading of their own section, and the lists show once
 //   - Status is Open, Due today or Overdue (from the date); Edit in the popup opens editable fields
 // The core template is reused; only the open task and event cards change here. Saves go through
 // frappe.client.save, so the user's permissions decide what can be edited.
@@ -24,7 +23,6 @@
 			.alt-task-status.due-today { background: var(--bg-orange); color: var(--orange-600, #f56b2a); }
 			.alt-task-status.overdue { background: var(--bg-red); color: var(--red-600, #e24c4c); }
 			.open-tasks .single-activity a, .open-events .single-activity a { cursor: pointer; }
-			.alt-section-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 		`;
 		document.head.appendChild(style);
 	}
@@ -160,52 +158,14 @@
 			});
 		});
 		// own cache name: frappe caches compiled templates by name
-		const html = frappe.render(activities_template(), data, "crm_activities_task_status");
-		return rendering_lead ? buttons_in_sections(html) : html;
+		return frappe.render(activities_template(), data, "crm_activities_task_status");
 	};
-
-	// New Task in the Open Tasks heading, New Event in the Open Events heading. The buttons keep their
-	// classes: ERPNext binds the clicks by class after the markup is on the page.
-	function buttons_in_sections(html) {
-		const $root = $("<div>").html(html);
-		[["tasks", "task"], ["events", "event"]].forEach(([section, button]) => {
-			$root
-				.find(`.open-${section} .open-section-head`)
-				.first() // the next one is Completed Tasks / Past Events
-				.addClass("alt-section-actions")
-				.append($root.find(`.new-${button}-btn`).removeClass("mr-1"));
-		});
-		$root.find(".new-btn").remove();
-		return $root.html();
-	}
-
-	// ERPNext empties the lists when the form refreshes but adds them when the server answers, so two
-	// refreshes in a row (as after saving a new Lead) added them twice. On a Lead only the answer to the
-	// last request is rendered, and only while that Lead is still the one on the form.
-	let rendering_lead = false;
-	let last_lead_request = null;
-
-	function render_lead_once(callback, lead) {
-		const request = (last_lead_request = {});
-		return (r) => {
-			if (request !== last_lead_request) return;
-			if (window.cur_frm && cur_frm.doctype === "Lead" && cur_frm.docname !== lead) return;
-			last_lead_request = null;
-			rendering_lead = true;
-			try {
-				callback(r);
-			} finally {
-				rendering_lead = false;
-			}
-		};
-	}
 
 	// Priority is not in the activities list, so it is read from the ToDos before the list renders
 	const original_call = frappe.call;
 	frappe.call = function (opts) {
 		if (opts && opts.method === "erpnext.crm.utils.get_open_activities" && opts.callback) {
-			const { ref_doctype, ref_docname } = opts.args || {};
-			const callback = ref_doctype === "Lead" ? render_lead_once(opts.callback, ref_docname) : opts.callback;
+			const callback = opts.callback;
 			opts = Object.assign({}, opts, {
 				callback: (r) => {
 					const msg = r && r.message;

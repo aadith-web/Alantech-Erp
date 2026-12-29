@@ -1,6 +1,13 @@
 // Sales Order: with the Order Types of sales/order_type.py the Delivery Date of the items is mandatory as
 // for ERPNext's "Sales" (which its own script checks by that name).
 frappe.ui.form.on("Sales Order", {
+	onload(frm) {
+		// Zoho's defaults on a new order (setup/zoho_sales_order.py, sales/order_status.py)
+		if (!frm.is_new() || frm.doc.amended_from) return;
+		if (!frm.doc.alt_carrier) frm.doc.alt_carrier = "Air Freight";
+		if (!frm.doc.alt_order_status) frm.doc.alt_order_status = "Created";
+	},
+
 	setup(frm) {
 		if (!frm.cscript.toggle_delivery_date) return;
 		frm.cscript.toggle_delivery_date = () => {
