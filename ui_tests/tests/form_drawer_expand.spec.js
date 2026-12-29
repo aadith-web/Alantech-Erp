@@ -7,6 +7,7 @@
 //   DE-02  Close from full screen; the next drawer opens at its normal size
 //   DE-03  Save from full screen: the saved record is the normal full page, without the drawer's buttons
 //   DE-04  Not shown on screens the drawer already fills
+//   DE-05  4 fields per row when expanded, 3 / 2 / 1 on narrower screens; the side panel keeps 3
 const { test, expect } = require("@playwright/test");
 const { execFileSync } = require("child_process");
 const path = require("path");
@@ -119,6 +120,23 @@ test.describe("New-record drawer: Expand / Restore", () => {
 		await expect(drawer()).toHaveCount(0);
 		await expect(expand()).toHaveCount(0);
 	});
+
+	for (const doctype of ["Employee", "Leave Application", "Employee Grade"]) {
+		test(`DE-05 ${doctype} fields per row`, async () => {
+			await open_new(doctype);
+			const columns = () => drawer().locator(".std-form-layout .form-section:not(.form-dashboard-section) > .section-body:visible").first()
+				.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+			expect(await columns()).toBe(3);
+			await expand().click();
+			for (const [width, count] of [[1400, 4], [1200, 3], [1000, 2], [650, 1]]) {
+				await page.setViewportSize({ width, height: 900 });
+				await expect.poll(columns).toBe(count);
+			}
+			await page.setViewportSize({ width: 1400, height: 900 });
+			await expand().click();
+			expect(await columns()).toBe(3);
+		});
+	}
 
 	test("DE-04 small screen", async () => {
 		await open_new("Employee Category");

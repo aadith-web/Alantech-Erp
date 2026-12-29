@@ -594,6 +594,81 @@ html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer {
 	box-shadow: none;
 }
 
+/* Expanded, every form: four fields per row. Below 1280px the form grid's own steps apply: 3, then
+   2 (1100px) and 1 (700px), alantech_add_edit.css --at-form-cols. The side panel keeps its layout.
+   Child table rows (drawer_table_cards.js) follow the same steps; Frappe's own row form keeps 3 columns. */
+@media (min-width: 1280px) {
+	html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer .std-form-layout .form-layout {
+		--at-form-cols: 4;
+	}
+
+	html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer .std-form-layout .form-in-grid {
+		--at-form-cols: 3;
+	}
+}
+
+html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer .std-form-layout .alt-tc__grid {
+	grid-template-columns: repeat(var(--at-form-cols), minmax(0, 1fr));
+}
+
+/* Text areas, attachments and multi-selects: one cell, like the fields beside them. Rich text, code,
+   tables and HTML keep the full row. Not !important: a form's own width for a field still wins. */
+html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer .std-form-layout .form-section:not(.form-dashboard-section)>.section-body :is(.form-column, .form-column > form)>.frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Table MultiSelect"], [data-fieldtype="Attach"], [data-fieldtype="Attach Image"]) {
+	grid-column: auto;
+}
+
+/* Sections with an HTML field are not on the form grid (alantech_add_edit.css stacks their columns):
+   here they are, with the HTML on a row of its own and the same label and input tracks */
+html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer .std-form-layout .form-section:not(.form-dashboard-section)>.section-body:has(.frappe-control[data-fieldtype="HTML"]):not([data-fieldname="address_section"] > *) {
+	display: grid;
+	grid-template-columns: repeat(var(--at-form-cols), minmax(0, 1fr));
+	gap: 20px;
+	align-items: start;
+
+	&>.form-column:not(.hide-control),
+	&>.form-column:not(.hide-control)>form {
+		display: contents;
+	}
+
+	&>.form-column>form>.frappe-control {
+		grid-row: span 2;
+
+		&:has(> .form-group > .clearfix + .control-input-wrapper:last-child):not([data-fieldtype="Check"], .hide-control) {
+			display: grid;
+			grid-template-rows: subgrid;
+			row-gap: 0;
+
+			&>.form-group {
+				display: grid;
+				grid-row: 1 / -1;
+				grid-template-rows: subgrid;
+				row-gap: 0;
+			}
+
+			&>.form-group>.clearfix {
+				grid-row: 1;
+			}
+
+			&>.form-group>.control-input-wrapper {
+				grid-row: 2 / -1;
+			}
+		}
+	}
+
+	&>.form-column>form>.frappe-control[data-fieldtype="HTML"] {
+		grid-row: auto;
+	}
+}
+
+/* Employee > Address: the two addresses hold two fields per row each, four in all: one each where the grid
+   has 2 columns, and one where it has 1 (up to 768px they are one under the other) */
+@media (min-width: 769px) and (max-width: 1100px),
+(max-width: 700px) {
+	html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section)>.section-body>.form-column:not(.hide-control)>form {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 body.alt-drawer-open .alt-drawer .page-head {
 	top: 0 !important;
 }
