@@ -263,4 +263,5 @@ class IntegrationTestReturnRequest(IntegrationTestCase):
 		doc.status = "Approved"
 		doc.save()
 		doc.submit()
+		# made by the approval when the asset is known (setup/asset_request_issue.py), else by HRMS's Create
 		self.assertEqual(make_asset_movement(doc.name).doctype, "Asset Movement")
