@@ -152,7 +152,7 @@ def setup_notifications():
 				"channel": channel,
 				"condition_type": "Python",
 				"condition": "doc.auto_created_via_reorder == 1",
-				"message": "{% for d in doc.items %}<p>{{ d.item_code }}: {{ d.qty }} {{ d.uom }} for {{ d.warehouse }}</p>{% endfor %}",
+				"message": "{% for d in doc.items %}<p>{{ d.item_code }}: {{ d.qty }} {{ d.uom }} for {{ d.warehouse }}</p>{% endfor %}<p><a href='{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}'>Open {{ doc.name }}</a></p>",
 				"recipients": [{"receiver_by_role": NOTIFY_ROLE}],
 				"enabled": 1,
 			}
