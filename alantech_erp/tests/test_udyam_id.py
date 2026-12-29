@@ -34,3 +34,26 @@ class TestUdyamID(IntegrationTestCase):
             doc.flags.ignore_mandatory = True
             doc.save(ignore_permissions=True)
             self.assertFalse(frappe.db.get_value(doctype, doc.name, "alt_udyam_id"))
+
+    def test_list_column_and_filter(self):
+        for doctype in DEPENDS_ON:
+            field = frappe.get_meta(doctype).get_field("alt_udyam_id")
+            self.assertTrue(field.in_list_view, doctype)
+            self.assertTrue(field.in_standard_filter, doctype)
+
+            names = []
+            for value in (UDYAM_ID, ""):
+                doc = frappe.new_doc(doctype)
+                doc.set(f"{doctype.lower()}_name", f"Udyam Test {frappe.generate_hash(length=8)}")
+                doc.alt_udyam_id = value
+                doc.flags.ignore_validate = True
+                doc.flags.ignore_mandatory = True
+                doc.insert(ignore_permissions=True)
+                names.append(doc.name)
+
+            found = frappe.get_all(
+                doctype,
+                filters=[["name", "in", names], ["alt_udyam_id", "is", "set"]],
+                pluck="name",
+            )
+            self.assertEqual(found, [names[0]])

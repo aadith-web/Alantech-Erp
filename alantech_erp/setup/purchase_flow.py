@@ -28,6 +28,8 @@ CUSTOM_FIELDS = {
 	"Supplier": [
 		{
 			"fieldname": "alt_udyam_id",
+			"in_list_view": 1,
+			"in_standard_filter": 1,
 			"label": "Udyam ID",
 			"fieldtype": "Data",
 			"insert_after": "gst_category",
