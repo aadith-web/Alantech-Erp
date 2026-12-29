@@ -16,7 +16,7 @@ could be issued again as if it were good. Now:
   employee and the asset, with the inspection carried over, instead of an Asset Movement. Its
   submit makes the Asset Movement and, for a Damaged asset, the Asset Repair (Pending, Responsible
   Employee), which puts the asset Out of Order and blocks re-issue. A second click opens the same
-  handover. Issue requests keep HRMS's Asset Movement.
+  handover. Issue requests: setup/asset_request_issue.py.
 - The handover keeps the request in its Asset Request field: one handover per request, for the
   same employee and with the request's asset; an asset inspected Damaged cannot be received as Good.
 - Employee profile: an approved return is done once its handover is submitted (HRMS looks only for
@@ -266,6 +266,13 @@ def before_cancel(doc, method=None):
 	"""doc_events Asset Request before_cancel: the asset was taken back with a handover on approval;
 	that is undone first (it gives the asset back to the employee)."""
 	handover = get_handover(doc.name, submitted_only=True)
+	if handover and doc.request_type == "Issue":
+		frappe.throw(
+			_("Cancel {0} first: it gave the asset to {1}.").format(
+				get_link_to_form(HANDOVER, handover), frappe.bold(doc.employee_name or doc.employee)
+			),
+			title=_("Asset Already Given"),
+		)
 	if handover:
 		frappe.throw(
 			_("Cancel {0} first: it took asset {1} back from {2}.").format(
@@ -372,6 +379,13 @@ def validate_handover(handover):
 		as_dict=True,
 	)
 	link = get_link_to_form(REQUEST, handover.asset_request)
+	if request and request.request_type == "Issue":
+		# a grouped asset given on approval (setup/asset_request_issue.py)
+		if request.docstatus != 1 or request.status != "Approved":
+			frappe.throw(_("{0} is not an approved request.").format(link))
+		if handover.transaction_type != "Issue" or handover.employee != request.employee:
+			frappe.throw(_("{0} asks for an asset for {1}: make an Issue for that employee.").format(link, frappe.bold(request.employee)))
+		return
 	if not request or request.request_type != "Return" or request.docstatus != 1 or request.status != "Approved":
 		frappe.throw(_("{0} is not an approved return request.").format(link))
 	if handover.transaction_type != "Receipt" or handover.employee != request.employee:
@@ -409,12 +423,12 @@ def validate_handover(handover):
 
 # --- Employee profile page ----------------------------------------------------------------
 def drop_received_returns(private: dict) -> dict:
-	"""Approved returns whose handover is submitted are done, like HRMS's requests whose Asset
+	"""Approved requests whose handover is submitted are done (returns, grouped assets given), like HRMS's requests whose Asset
 	Movement is submitted."""
 	requests = (private or {}).get("asset_requests")
 	if not requests:
 		return private
-	approved = [r.get("name") for r in requests if r.get("request_type") == "Return" and r.get("status") == "Approved"]
+	approved = [r.get("name") for r in requests if r.get("status") == "Approved"]
 	if not approved:
 		return private
 	received = set(

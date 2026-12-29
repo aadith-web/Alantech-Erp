@@ -513,12 +513,12 @@ def sync_deal(doc):
 	Sales Stage follows the quotation's state (sales/deal.py sales_stage_for)."""
 	if not doc.opportunity or not frappe.get_meta("Opportunity").has_field("alt_quotation"):
 		return
-	from alantech_erp.sales.deal import keeps_stage, sales_stage_for, stage_exists
+	from alantech_erp.sales.deal import awaits_revision, keeps_stage, sales_stage_for, stage_exists
 
 	deal = frappe.db.get_value(
 		"Opportunity",
 		doc.opportunity,
-		["opportunity_amount", "alt_quotation", "status", "sales_stage"],
+		["name", "opportunity_amount", "alt_quotation", "status", "sales_stage"],
 		as_dict=True,
 	)
 	if not deal or deal.status == "Closed":
@@ -530,7 +530,7 @@ def sync_deal(doc):
 		values["sales_stage"] = stage
 
 	# a cancelled version (revision requested) or a lost deal only moves the stage
-	if doc.docstatus != 2 and deal.status != "Lost":
+	if doc.docstatus != 2 and (deal.status != "Lost" or awaits_revision(deal)):
 		if flt(deal.opportunity_amount) != flt(doc.grand_total):
 			values["opportunity_amount"] = doc.grand_total
 			values["base_opportunity_amount"] = doc.base_grand_total
@@ -547,7 +547,10 @@ def sync_deal(doc):
 		won = frappe.get_meta("Opportunity").has_field("alt_won_date") and frappe.db.get_value(
 			"Opportunity", doc.opportunity, "alt_won_date"
 		)
-		values.update(stage_values(values["sales_stage"], deal.status, won=bool(won)))
+		reopened = deal.status == "Lost" and values["status"] != "Lost"
+		if reopened:
+			values["lost_on"] = None
+		values.update(stage_values(values["sales_stage"], None if reopened else deal.status, won=bool(won)))
 	if values:
 		from alantech_erp.setup.change_log import set_value
 

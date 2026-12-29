@@ -197,19 +197,19 @@ class TestForecast(SalesPerformanceCase):
 			frappe.db.set_value(
 				"Sales Stage",
 				stage,
-				{forecast.CATEGORY_FIELD: forecast.COMMIT, forecast.STAGE_PROBABILITY_FIELD: 90},
+				{forecast.CATEGORY_FIELD: forecast.COMMIT, forecast.STAGE_PROBABILITY_FIELD: 100},
 			)
 		opp = frappe.new_doc("Opportunity")
 		opp.sales_stage = stage
 		opp.status = "Open"
 		forecast.opportunity_validate(opp)
-		self.assertEqual((opp.get(forecast.CATEGORY_FIELD), opp.probability), (forecast.COMMIT, 90))
+		self.assertEqual((opp.get(forecast.CATEGORY_FIELD), opp.probability), (forecast.COMMIT, 100))
 		opp.status = "Lost"
 		forecast.opportunity_validate(opp)
 		self.assertEqual(opp.get(forecast.CATEGORY_FIELD), forecast.OMITTED)
 		self.assertEqual(
 			forecast.stage_values(stage, "Open"),
-			{forecast.CATEGORY_FIELD: forecast.COMMIT, "probability": 90},
+			{forecast.CATEGORY_FIELD: forecast.COMMIT, "probability": 100},
 		)
 
 

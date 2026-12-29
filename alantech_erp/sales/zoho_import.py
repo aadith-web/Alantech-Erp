@@ -502,7 +502,7 @@ def import_deal(record, ctx):
 
 # --------------------------------------------------------------------------- master data
 SALES_PERSON_ROOT = "Sales Team"
-DEFAULT_INDUSTRY = "Other"
+DEFAULT_INDUSTRY = "Others"  # Zoho's name (patches/v16/zoho_source_industry_lists.py)
 
 
 def create_master_data(files):
@@ -510,7 +510,7 @@ def create_master_data(files):
 	  Lead Source   from the leads file (Lead Source column)
 	  Sales Person  one per lead and deal owner, under "Sales Team" (owner names with no User stay as Sales Persons)
 	  Sales Stage   every stage the deal mapping uses
-	  Industry Type "Other"  for Company customers (Zoho has no industry)
+	  Industry Type "Others" for Company customers (Zoho has no industry)
 	Owners that are not Users are listed, not created: a User needs an email the export does not have.
 	Returns {"lead_sources", "sales_persons", "sales_stages", "owners_without_user", "errors"}.
 	"""
@@ -549,7 +549,7 @@ def create_master_data(files):
 		if not _user_by_full_name(owner):
 			report["owners_without_user"].append(owner)
 
-	# Zoho has no industry: every Company customer gets the "Other" Industry Type (required on a Company)
+	# Zoho has no industry: every Company customer gets the "Others" Industry Type (required on a Company)
 	if ensure("Industry Type", "industry", DEFAULT_INDUSTRY):
 		report["industry_types"] = [DEFAULT_INDUSTRY]
 

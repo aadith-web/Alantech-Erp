@@ -49,7 +49,32 @@ class TestDealStageFollowsQuotation(IntegrationTestCase):
 			("Sent to Client", 1, "Negotiation/Review"),
 			("Client Approved", 1, "Closed Won"),
 		):
-			self.assertEqual(self.after(state, docstatus), (stage, stage, "Open"), state)
+			status = "Lost" if stage == "Revised required" else "Open"  # Zoho CRM's mapping
+			self.assertEqual(self.after(state, docstatus), (stage, stage, status), state)
+
+	def test_revision_is_lost_until_it_moves_on(self):
+		self.set_deal("Negotiation/Review")
+		values = lambda: frappe.db.get_value("Opportunity", DEAL, ["status", "probability", "alt_forecast_category", "opportunity_amount"])
+		self.after("Revision Requested", 2)
+		self.assertEqual(values(), ("Lost", 0, "Omitted", 100))
+		self.after("Draft", 0, amended_from="X", grand_total=150, base_grand_total=150)  # the new version: its amount
+		self.assertEqual(values(), ("Lost", 0, "Omitted", 150))
+		self.after("Pending Manager Approval", 0, amended_from="X", grand_total=150, base_grand_total=150)
+		self.assertEqual(values(), ("Open", 75, "Pipeline", 150))
+		# Set as Lost on the Deal itself, with a reason: stays lost
+		self.set_deal("Revised required", "Lost")
+		reason = frappe.get_doc({"doctype": "Opportunity Lost Reason Detail", "parent": DEAL, "parenttype": "Opportunity", "parentfield": "lost_reasons", "idx": 1})
+		reason.db_insert()
+		self.addCleanup(frappe.db.delete, "Opportunity Lost Reason Detail", {"parent": DEAL})
+		self.assertEqual(self.after("Pending Manager Approval", 0)[2], "Lost")
+
+	def test_zoho_mapping(self):
+		from alantech_erp.sales.forecast import stage_defaults, stage_status
+
+		self.assertEqual({s: (stage_defaults(s)[1], stage_status(s)) for s in SALES_STAGES}, {
+			"Qualification": (10, "Open"), "Revised required": (0, "Lost"), "Cancelled": (0, "Lost"),
+			"Identify Decision Makers": (60, "Open"), "Proposal/Price Quote": (75, "Open"), "Negotiation/Review": (90, "Open"),
+			"Closed Won": (100, "Open"), "Closed Lost": (0, "Lost"), "Closed-Lost to Competition": (0, "Lost")})
 
 	def test_lost_as(self):
 		for lost_as in LOST_STAGES:

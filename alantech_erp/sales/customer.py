@@ -72,6 +72,7 @@ def before_validate(doc, method=None):
 	"""Line the GST Category up with the tax type before India Compliance validates the GSTIN."""
 	_keep_stage(doc)
 	classify_from_lead(doc)
+	industry_from_lead(doc)
 	fill_individual_name(doc)
 	# Billing Currency defaults to the system currency (Overseas needs it; the form fills it too)
 	if doc.meta.has_field("default_currency") and not doc.get("default_currency"):
@@ -110,6 +111,13 @@ def classify_from_lead(doc, chosen=True):
 		doc.gstin = None
 
 
+def industry_from_lead(doc):
+	"""A new Company customer takes the Industry of its Lead when none is chosen."""
+	if not doc.is_new() or is_individual(doc) or not doc.get("lead_name") or doc.get("industry"):
+		return
+	doc.industry = frappe.db.get_value("Lead", doc.lead_name, "industry")
+
+
 @frappe.whitelist()
 def make_customer_from_lead(source_name: str, target_doc: str | None = None):
 	"""Lead > Create > Customer, with the classification filled in on the form."""
@@ -117,6 +125,7 @@ def make_customer_from_lead(source_name: str, target_doc: str | None = None):
 
 	customer = make_customer(source_name, target_doc)
 	classify_from_lead(customer, chosen=False)
+	industry_from_lead(customer)
 	return customer
 
 
@@ -127,6 +136,7 @@ def make_customer_from_opportunity(source_name: str, target_doc: str | None = No
 
 	customer = make_customer(source_name, target_doc)
 	classify_from_lead(customer, chosen=False)
+	industry_from_lead(customer)
 	return customer
 
 
