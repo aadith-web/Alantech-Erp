@@ -25,6 +25,17 @@ DOCTYPE = "Purchase Order"
 _LOCKED_WHILE_WAITING = "[" + ", ".join(f"'{s}'" for s in DEFAULT_FLOWS[DOCTYPE]) + "].includes(doc.workflow_state)"
 
 CUSTOM_FIELDS = {
+	"Supplier": [
+		{
+			"fieldname": "alt_udyam_id",
+			"label": "Udyam ID",
+			"fieldtype": "Data",
+			"insert_after": "gst_category",
+			"depends_on": "eval:doc.gst_category!='Overseas'",
+			"description": "Udyam Registration Number (MSME), e.g. UDYAM-XX-00-0000000. Not for overseas suppliers.",
+			"placeholder": "Enter Udyam ID",
+		},
+	],
 	# RFQ mandatory before PO (purchase/rfq_rule.py)
 	"Company": [
 		{
