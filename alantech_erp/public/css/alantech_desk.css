@@ -588,6 +588,12 @@ body.alt-drawer-open .page-container.alt-drawer {
 	animation: alt-drawer-slide 0.22s ease-out;
 }
 
+/* Expand: the whole screen (outweighs the width in alantech_branding alantech_form_drawer.css) */
+html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer {
+	width: 100% !important;
+	box-shadow: none;
+}
+
 body.alt-drawer-open .alt-drawer .page-head {
 	top: 0 !important;
 }
@@ -647,6 +653,53 @@ html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead .navbar-breadcrumbs:no
 
 html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead .at-pa__pill:not(#alt-a) {
 	align-self: flex-start;
+}
+
+/* Expand / Restore: an icon at the left of the title, level with it; the status stays below the title */
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead:has(> .alt-drawer-expand):not(#alt-a) {
+	position: relative;
+	padding-inline-start: 38px;
+}
+
+html body.alt-drawer-open .alt-drawer .alt-drawer-expand.alt-drawer-expand:not(#alt-a):not(#alt-b) {
+	position: absolute;
+	top: 0;
+	inset-inline-start: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 28px !important;
+	min-width: 0 !important;
+	height: 28px !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 1px solid var(--border-color, #e5e7eb) !important;
+	border-radius: 8px !important;
+	background: var(--fg-color, #fff) !important;
+	color: var(--text-color) !important;
+	box-shadow: none !important;
+}
+
+html body.alt-drawer-open .alt-drawer .alt-drawer-expand.alt-drawer-expand:not(#alt-a):not(#alt-b):hover {
+	background: var(--bg-light-gray, #f3f4f6) !important;
+}
+
+html body.alt-drawer-open .alt-drawer .alt-drawer-expand.alt-drawer-expand:not(#alt-a):not(#alt-b):focus-visible {
+	outline: 2px solid var(--al-blue, #1a6f9e);
+	outline-offset: 2px;
+}
+
+/* the drawer (820px) already fills the screen */
+@media (max-width: 820px) {
+	html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead:has(> .alt-drawer-expand):not(#alt-a) {
+		padding-inline-start: 0;
+	}
+
+	html body.alt-drawer-open .alt-drawer .alt-drawer-expand.alt-drawer-expand:not(#alt-a):not(#alt-b) {
+		display: none !important;
+	}
 }
 
 /* Close: right after Save, after a divider. Same height, corners, padding and type size as Save, so
