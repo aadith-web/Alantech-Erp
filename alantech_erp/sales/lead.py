@@ -31,8 +31,37 @@ SET_BY_DOCUMENT = {
 	"Opportunity": ("has_opportunity", "It is set when a Deal is created for this Lead."),
 	"Quotation": ("has_quotation", "It is set when a Quotation is created for this Lead."),
 	"Lost Quotation": ("has_lost_quotation", "It is set when a Quotation of this Lead is lost."),
-	"Converted": ("has_customer", "It is set when a Customer is created from this Lead: use Create > Customer."),
+	"Converted": ("has_customer", "It is set when a Customer is created from this Lead: use the Create Customer button."),
 }
+
+
+@frappe.whitelist()
+def delete_all_linked_docs(
+	docs: str | list | None = None, root_doctype: str | None = None, root_name: str | None = None
+) -> dict | None:
+	"""Frappe's "Delete All" (the record and everything linked to it), but not for a Lead that became business:
+	Administrator would delete its Customer, and what is linked to that, with it. Its own Contact, Address and
+	activities still go with the Lead."""
+	from frappe.desk.form import linked_with
+
+	if root_doctype == "Lead" and root_name:
+		made = [
+			f"{_(doctype)} {frappe.bold(escape_html(name))}"
+			for doctype, filters in (
+				("Customer", {"lead_name": root_name}),
+				("Opportunity", {"opportunity_from": "Lead", "party_name": root_name}),
+				("Quotation", {"quotation_to": "Lead", "party_name": root_name}),
+			)
+			for name in frappe.get_all(doctype, filters=filters, pluck="name", limit=5)
+		]
+		if made:
+			frappe.throw(
+				_("Lead {0} cannot be deleted. These were made from it: {1}.").format(
+					frappe.bold(escape_html(root_name)), ", ".join(made)
+				),
+				title=_("Lead In Use"),
+			)
+	return linked_with.delete_all_linked_docs(docs=docs, root_doctype=root_doctype, root_name=root_name)
 
 
 def validate(doc, method=None):
@@ -294,6 +323,7 @@ def address_on_update(doc, method=None):
 		if values:
 			address = frappe.get_doc("Address", name)
 			address.update(values)
+			_set_gst_category(address)
 			_save_address(address)
 	elif not missing:
 		# a deleted Address comes back only when the address fields are edited again
@@ -320,7 +350,21 @@ def _new_address(doc, fields):
 		}
 	)
 	address.append("links", {"link_doctype": "Lead", "link_name": doc.name, "link_title": doc.title or doc.lead_name})
+	_set_gst_category(address)
 	return address
+
+
+def _set_gst_category(address):
+	"""India Compliance refuses an Address outside India whose GST Category is not Overseas."""
+	from alantech_erp.sales.customer import INDIA, OVERSEAS_CATEGORY, UNREGISTERED_CATEGORY
+
+	if not address.meta.has_field("gst_category"):
+		return
+	if address.country != INDIA:
+		address.gst_category = OVERSEAS_CATEGORY
+		address.gstin = None
+	elif address.gst_category == OVERSEAS_CATEGORY:  # the country was corrected to India
+		address.gst_category = UNREGISTERED_CATEGORY
 
 
 def _save_address(address):

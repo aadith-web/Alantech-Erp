@@ -129,3 +129,75 @@
 		});
 	});
 })();
+
+// Login page: the desk loading indicator (public/js/page_loading.js, same markup and look) is shown
+// while the login request runs and stays up after a successful login until /desk opens. Frappe's
+// success handler replaces the whole page body with a bare splash, which showed as a blank screen.
+// A watcher on <body> puts the indicator back whenever the body is replaced, so it does not depend
+// on jQuery's ajaxComplete (it does not run once Frappe has swapped the page). A failed login hides it.
+(() => {
+	if (!location.pathname.startsWith("/login")) return;
+
+	const MARKUP =
+		'<div class="alt-page-loading-card">' +
+		'<img src="/assets/alantech_erp/images/alantech-logo.png" alt="">' +
+		'<div class="alt-page-loading-spinner"></div></div>';
+
+	let active = false;
+	let overlay = null;
+
+	function attach() {
+		if (!overlay) {
+			overlay = document.createElement("div");
+			overlay.className = "alt-page-loading";
+			overlay.setAttribute("aria-hidden", "true");
+			overlay.innerHTML = MARKUP;
+		}
+		if (!overlay.isConnected) document.body.appendChild(overlay);
+		overlay.classList.add("show");
+		document.body.classList.add("alt-login-loading");
+	}
+
+	function show() {
+		active = true;
+		attach();
+	}
+
+	function hide() {
+		active = false;
+		if (overlay) overlay.classList.remove("show");
+		document.body.classList.remove("alt-login-loading");
+	}
+
+	function is_login_request(settings) {
+		if (String(settings.url || "").includes("/api/method/login")) return true;
+		return typeof settings.data === "string" && new URLSearchParams(settings.data).get("cmd") === "login";
+	}
+
+	function start_watch() {
+		// Frappe's success handler sets body.innerHTML to its splash: show the indicator over it
+		new MutationObserver(() => {
+			if (document.body.querySelector(":scope > .splash")) active = true;
+			if (active && (!overlay || !overlay.isConnected)) attach();
+		}).observe(document.body, { childList: true });
+	}
+
+	if (document.body) start_watch();
+	else document.addEventListener("DOMContentLoaded", start_watch);
+
+	if (window.jQuery) {
+		const $ = window.jQuery;
+		$(document).on("ajaxSend", (e, xhr, settings) => {
+			if (is_login_request(settings)) show();
+		});
+		$(document).on("ajaxComplete", (e, xhr, settings) => {
+			if (!is_login_request(settings)) return;
+			const msg = xhr.responseJSON && xhr.responseJSON.message;
+			if (xhr.status === 200 && (msg === "Logged In" || msg === "No App")) show();
+			else hide();
+		});
+	}
+
+	// back button from the desk restores this page from cache: no stuck indicator
+	window.addEventListener("pageshow", (e) => { if (e.persisted) hide(); });
+})();

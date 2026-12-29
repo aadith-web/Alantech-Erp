@@ -62,8 +62,11 @@ frappe.ui.form.on("Customer", {
 		alt_join_name(frm);
 	},
 
+	lead_name: (frm) => alt_industry_from_lead(frm),
+
 	customer_type(frm) {
 		alt_apply_customer_type(frm);
+		alt_industry_from_lead(frm);
 		alt_join_name(frm);
 		alt_apply_tax_type(frm);
 		if (frm.doc.customer_type === ALT_INDIVIDUAL && frm.doc.alt_tax_type === ALT_LOCAL && !frm.doc.gstin && frm.fields_dict.gst_category) {
@@ -170,6 +173,16 @@ function alt_apply_customer_type(frm) {
 			if (frm.fields_dict[field]) frm.toggle_reqd(field, true);
 		}
 	}
+}
+
+// a new Company customer: the Industry of its Lead, unless one is chosen (sales/customer.py industry_from_lead)
+function alt_industry_from_lead(frm) {
+	const lead = frm.doc.lead_name;
+	const wanted = () => frm.is_new() && frm.doc.lead_name === lead && !frm.doc.industry && frm.doc.customer_type !== ALT_INDIVIDUAL;
+	if (!lead || !wanted()) return;
+	frappe.db.get_value("Lead", lead, "industry").then(({ message }) => {
+		if (message?.industry && wanted()) frm.set_value("industry", message.industry);
+	});
 }
 
 // a submitted Sales Invoice fixes the name (sales/customer.py validate_name_lock)

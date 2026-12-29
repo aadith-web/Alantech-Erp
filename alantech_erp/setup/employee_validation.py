@@ -96,6 +96,43 @@ def _check_unique_employee(doc):
         )
 
 
+# First Name and Last Name: letters of any language, and spaces between names. Same rule in employee.js.
+NAME_FIELDS = ("first_name", "last_name")
+
+
+def is_letters_only(name):
+    import unicodedata
+
+    # marks: vowel signs of Malayalam, Hindi, Arabic...; the two joiners are typed inside such words
+    return all(c in " \u200c\u200d" or unicodedata.category(c)[0] in "LM" for c in name)
+
+
+def validate_employee_name(doc, method=None):
+    """Employee.validate: no numbers or symbols in First Name / Last Name. New employees and changed
+    names only, so older records can still be saved. A new employee is refused; on a saved one the
+    name goes back and the other changes are saved (keep_saving_on_error)."""
+    # tests create employees with numbered names; a test of this rule sets the flag
+    if frappe.flags.in_test and not frappe.flags.alt_check_employee_name:
+        return
+    if doc.is_new():
+        return _check_employee_name(doc, NAME_FIELDS)
+    for field in NAME_FIELDS:
+        if doc.has_value_changed(field):
+            keep_saving_on_error(doc, lambda: _check_employee_name(doc, [field]), [field])
+
+
+def _check_employee_name(doc, fields):
+    wrong = [
+        f"{_(doc.meta.get_label(field))} {frappe.bold(frappe.utils.escape_html(doc.get(field)))}"
+        for field in fields
+        if doc.get(field) and not is_letters_only(doc.get(field).strip())
+    ]
+    if wrong:
+        frappe.throw(
+            _("{0}: use letters only, no numbers or symbols.").format(", ".join(wrong)), title=_("Invalid Name")
+        )
+
+
 EMAIL_FIELDS = ("company_email", "personal_email")
 
 

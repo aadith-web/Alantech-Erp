@@ -60,12 +60,17 @@ and Final Statement.
 
 ClickUp 14yr2e595ga: no Issue until the employee's payroll fields and Salary Structure Assignment are in
 place ("Cannot issue - Payroll / Salary Structure not completed", setup/issue_payroll_check.py).
+
+Employees (user request 2026-12-28): an employee can add a handover for themselves. It stays a draft,
+HR is notified, and HR checks and submits it. The inspection and the salary deduction are HR's.
 """
 
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt, formatdate, get_datetime, get_link_to_form, getdate, nowdate
+from frappe.utils import cint, escape_html, flt, formatdate, get_datetime, get_link_to_form, getdate, nowdate
+
+from hrms.hr.utils import notify_hr
 
 from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import (
 	asset_value,
@@ -79,6 +84,7 @@ from alantech_erp.setup.asset_request_return import validate_handover as validat
 ISSUE, RECEIPT = "Issue", "Receipt"
 GOOD, DAMAGED = "Good", "Damaged"
 CLOSED_ASSET_STATUSES = ("Sold", "Scrapped")
+DOCTYPE = "Employee Asset Handover"
 HANDOVER_ROLES = {"System Manager", "HR Manager", "HR User"}
 
 
@@ -111,12 +117,18 @@ def check_can_receive_asset(employee, date=None, employee_name=None):
 
 class EmployeeAssetHandover(Document):
 	def validate(self):
+		self.restrict_self_service()
 		self.validate_employee()
 		self.clear_fields_for_type()
 		self.validate_items()
 		self.validate_inspection()
 		validate_asset_request(self)
 		self.total_assets = total_assets(self.items)
+
+	def after_insert(self):
+		if self.is_self_service():
+			notify_hr(self, _("{0} added an asset handover ({1}) for HR to submit").format(
+				escape_html(self.employee_name or self.employee), _(self.transaction_type)))
 
 	def on_submit(self):
 		self.make_asset_movement()
@@ -145,6 +157,31 @@ class EmployeeAssetHandover(Document):
 		self.cancel_asset_movement()
 
 	# --- validation ------------------------------------------------------
+	def is_self_service(self):
+		"""Saved by an employee, not by HR or by code acting for HR."""
+		return not self.flags.ignore_permissions and not _sees_all(frappe.session.user)
+
+	def restrict_self_service(self):
+		"""An employee's draft is for themselves, and HR's fields are not taken from the browser."""
+		if not self.is_self_service():
+			return
+		employee = _own_employee(frappe.session.user)
+		if not employee or self.employee != employee:
+			frappe.throw(_("You can add an asset handover only for yourself."), frappe.PermissionError)
+		# employees only return assets. An Issue draft they saved before this rule can still be saved
+		if self.transaction_type == ISSUE and (self.is_new() or self.has_value_changed("transaction_type")):
+			frappe.throw(_("Only HR can issue assets. Set Type to Receipt to return an asset."), frappe.PermissionError)
+		self.asset_request = self.asset_movement = None
+		self.inspection_required = 0
+		for row in self.items:
+			row.asset_repair = row.asset_salary_deduction = None
+			row.deduction_amount = 0
+			row.recover_from_salary = 0
+			if row.asset and self.transaction_type == RECEIPT and row.condition == DAMAGED:
+				# as on HR's own form: ticked, with the asset's value; HR can change it before submitting
+				row.deduction_amount = flt(asset_value(row.asset, cint(row.qty) or 1))
+				row.recover_from_salary = 1 if row.deduction_amount > 0 else 0
+
 	def validate_employee(self):
 		if self.transaction_type != ISSUE:
 			return
@@ -533,7 +570,7 @@ def available_qty(name, transaction_type=ISSUE, employee=None, asset=None):
 @frappe.whitelist()
 def get_asset_details(asset, transaction_type=ISSUE, employee=None):
 	"""For the row as soon as an asset is picked: name, location, Available Qty, grouped or not."""
-	check_handover_access()
+	check_own_or_handover_access(employee)
 	details = frappe.db.get_value("Asset", asset, ["asset_name", "location", "asset_quantity", "custodian", "status",
 	                                               "alt_warranty", "alt_warranty_expiry_date"], as_dict=True)
 	if not details:
@@ -553,6 +590,15 @@ def get_asset_details(asset, transaction_type=ISSUE, employee=None):
 # --- helpers used by the form, the Employee form, the report and the exit alerts ---------
 def check_handover_access():
 	if not (HANDOVER_ROLES & set(frappe.get_roles())) and frappe.session.user != "Administrator":
+		frappe.throw(_("Not permitted"), frappe.PermissionError)
+
+
+def check_own_or_handover_access(employee=None):
+	"""HR: any employee. Someone who may add their own handover: only themselves."""
+	if HANDOVER_ROLES & set(frappe.get_roles()) or frappe.session.user == "Administrator":
+		return
+	own = _own_employee(frappe.session.user)
+	if not own or (employee and employee != own) or not frappe.has_permission(DOCTYPE, "create"):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 
@@ -585,7 +631,7 @@ def get_assets_held(employee):
 
 @frappe.whitelist()
 def get_employee_assets(employee):
-	check_handover_access()
+	check_own_or_handover_access(employee)
 	return get_assets_held(employee)
 
 
@@ -640,7 +686,7 @@ def pickable_assets(filters, txt=""):
 def asset_query(doctype, txt, searchfield, start, page_len, filters):
 	"""Asset picker of a row: each asset with its Asset ID, Asset Name and Available Qty. Works for HR
 	users who have no read access on Asset."""
-	check_handover_access()
+	check_own_or_handover_access(frappe._dict(filters or {}).employee)
 	receipt = frappe._dict(filters or {}).transaction_type == RECEIPT
 	label = _("Held: {0}") if receipt else _("Available: {0}")
 	result = [[a.name, a.asset_name, label.format(a.qty), a.location] for a in pickable_assets(filters, txt or "")]
@@ -652,7 +698,7 @@ def asset_query(doctype, txt, searchfield, start, page_len, filters):
 def get_pickable_assets(transaction_type=ISSUE, employee=None, company=None):
 	"""Add Asset (the stacked cards of the drawer): every asset that can be picked, with its
 	category, location, item and quantity, for the dialog to filter in the browser."""
-	check_handover_access()
+	check_own_or_handover_access(employee)
 	return [
 		{
 			"asset": a.name, "asset_name": a.asset_name, "asset_category": a.asset_category,
@@ -674,33 +720,49 @@ def location_query(doctype, txt, searchfield, start, page_len, filters):
 		limit_start=start, limit_page_length=page_len, as_list=True,
 	)
 
+
+# --- who sees and changes what --------------------------------------------------------------
+# HR and the other roles given the DocType: every record. An employee: their own records, and only a
+# draft they made themselves can be changed. HR submits it (the Employee role has no submit right),
+# because submitting moves the asset.
 def _sees_all(user):
-    if user == "Administrator":
-        return True
-    roles = set(frappe.get_roles(user))
-    return any(
-        p.role in roles and p.role != "Employee" and p.read and not p.permlevel
-        for p in frappe.get_meta("Employee Asset Handover").permissions
-    )
+	if user == "Administrator":
+		return True
+	roles = set(frappe.get_roles(user))
+	return any(
+		p.role in roles and p.role != "Employee" and p.read and not p.permlevel
+		for p in frappe.get_meta(DOCTYPE).permissions
+	)
 
 
 def _own_employee(user):
-    return frappe.db.get_value("Employee", {"user_id": user}, "name")
+	return frappe.db.get_value("Employee", {"user_id": user}, "name")
 
 
 def get_permission_query_conditions(user=None):
-    user = user or frappe.session.user
-    if _sees_all(user):
-        return ""
-    employee = _own_employee(user)
-    if not employee:
-        return "1=0"
-    return f"`tabEmployee Asset Handover`.employee = {frappe.db.escape(employee)}"
+	user = user or frappe.session.user
+	if _sees_all(user):
+		return ""
+	employee = _own_employee(user)
+	if not employee:
+		return "1=0"
+	return f"`tabEmployee Asset Handover`.employee = {frappe.db.escape(employee)}"
 
 
 def has_permission(doc, ptype=None, user=None):
-    user = user or frappe.session.user
-    if _sees_all(user):
-        return True
-    employee = _own_employee(user)
-    return bool(employee) and doc.employee == employee
+	user = user or frappe.session.user
+	if _sees_all(user):
+		return True
+	employee = _own_employee(user)
+	if not employee:
+		return False
+	# the saved values decide, not the ones sent by the browser
+	saved = frappe.db.get_value(DOCTYPE, doc.get("name"), ["employee", "owner", "docstatus"], as_dict=True) \
+		if doc.get("name") else None
+	if not saved:  # a new handover, before or after the employee is filled
+		return not doc.get("employee") or doc.get("employee") == employee
+	if saved.employee != employee:
+		return False
+	if ptype in ("write", "delete", "submit", "cancel", "amend"):
+		return saved.owner == user and saved.docstatus == 0
+	return True

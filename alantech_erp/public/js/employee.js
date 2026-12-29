@@ -40,7 +40,8 @@ frappe.ui.form.on("Employee", {
 			const handover = "Employee Asset Handover";
 
 			if (frappe.model.can_create(handover)) {
-				if (frm.doc.status === "Active") {
+				// only HR issues assets; an employee's own handover is a Receipt
+				if (frm.doc.status === "Active" && frappe.model.can_submit(handover)) {
 					frm.add_custom_button(__("Issue Asset"), () =>
 						frappe.new_doc(handover, { transaction_type: "Issue", employee: frm.doc.name }), __("Assets"));
 				}
@@ -88,6 +89,8 @@ frappe.ui.form.on("Employee", {
 	onload(frm) {
 		frm.set_df_property("cell_number", "description", __("Select the country code, then enter the number"));
 	},
+	first_name: (frm) => alt_check_name(frm, "first_name"),
+	last_name: (frm) => alt_check_name(frm, "last_name"),
 	cell_number(frm) {
 		// The Phone field sets the typed digits first and adds the country code ("+91-...") right
 		// after: only the value with the code is checked (a number left without one fails on save)
@@ -122,6 +125,19 @@ frappe.ui.form.on("Employee", {
 		alt_mobile_code_for_nationality(frm);
 	},
 });
+
+// First Name / Last Name: letters and spaces only, said under the field as soon as it is typed. The save
+// checks it too (setup/employee_validation.py validate_employee_name).
+function alt_check_name(frm, fieldname) {
+	const field = frm.fields_dict[fieldname];
+	if (!field) return;
+	const invalid = !/^[\p{L}\p{M}\u200c\u200d ]*$/u.test((frm.doc[fieldname] || "").trim());
+	field.df.invalid = invalid;
+	field.set_invalid();
+	field.set_description(
+		invalid ? `<span class="text-danger">${__("Letters only, no numbers or symbols.")}</span>` : ""
+	);
+}
 
 // Mobile dial code follows the Nationality (Frappe country data: "+971"). The typed digits are kept
 // ("+91-9876543210" -> "+971-9876543210"). With no mobile number yet, nothing is stored.

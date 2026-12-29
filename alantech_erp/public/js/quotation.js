@@ -19,6 +19,9 @@ const ALT_ACTING_FIELD = {
 const ALT_REJECT_ACTION = "Reject";
 const ALT_APPROVE_ACTION = "Approve";
 const ALT_APPROVE_ALL_ACTION = "Approve All Levels"; // the workflow's All Levels Approved By (Role)
+const ALT_CLIENT_REJECTED_ACTION = "Client Rejected";
+// how a quotation is lost = the Sales Stage its Deal gets (alantech_erp/sales/__init__.py LOST_STAGES)
+const ALT_LOST_STAGES = ["Closed Lost", "Closed-Lost to Competition", "Cancelled"];
 const ALT_APPROVED = "Approved";
 const ALT_SENT_TO_CLIENT = "Sent to Client";
 const ALT_SEND_ACTION = "Send to Client";
@@ -71,6 +74,7 @@ frappe.ui.form.on("Quotation", {
 	},
 
 	refresh(frm) {
+		alt_show_estimations(frm);
 		alt_add_deal_button(frm);
 		alt_add_email_button(frm);
 		if (!frm.doc.workflow_state) return; // workflow not active on this site
@@ -94,7 +98,11 @@ frappe.ui.form.on("Quotation", {
 	party_name(frm) {
 		if (frm.doc.alt_estimation) frm.set_value("alt_estimation", null);
 		if (frm.doc.alt_technical_offer) frm.set_value("alt_technical_offer", null);
+		alt_show_estimations(frm);
 	},
+
+	quotation_to: (frm) => alt_show_estimations(frm),
+	alt_estimation: (frm) => alt_show_estimations(frm),
 
 	// Reject needs remarks; Approve asks for optional remarks (changes to make before sending).
 	// Ask for them, store them, then let the workflow action run.
@@ -111,6 +119,7 @@ frappe.ui.form.on("Quotation", {
 		if (frm.selected_workflow_action === ALT_APPROVE_ALL_ACTION) {
 			return alt_ask_approval_remarks(frm, true);
 		}
+		if (frm.selected_workflow_action === ALT_CLIENT_REJECTED_ACTION) return alt_ask_lost_as(frm);
 		// Submit / Resubmit: popup to pick the Sales Manager
 		if (frm.selected_workflow_action !== ALT_REJECT_ACTION) {
 			return alantech.approval.pick_next(frm, frm.selected_workflow_action);
@@ -154,6 +163,53 @@ frappe.ui.form.on("Quotation", {
 			dialog.show();
 		});
 	},
+});
+
+// The Estimation this quotation was made from, or without one the customer's Estimations, also those made
+// after the quotation (submitted ones too): amount, and the number that opens its print in a new tab
+// (sales/quotation.py get_estimations)
+function alt_show_estimations(frm) {
+	const clear = () => {
+		frm.__alt_est_msg?.remove();
+		frm.__alt_est_msg = null;
+	};
+	const estimation = frm.doc.alt_estimation;
+	const party = frm.doc.docstatus < 2 ? frm.doc.party_name : null;
+	const customer = frm.doc.quotation_to === "Customer" ? party : null;
+	const lead = frm.doc.quotation_to === "Lead" ? party : null;
+	const seq = (frm.__alt_est_seq = (frm.__alt_est_seq || 0) + 1);
+	if (!estimation && !customer && !lead) return clear();
+	const docname = frm.docname;
+	frappe
+		.xcall("alantech_erp.sales.quotation.get_estimations", { estimation, customer, lead })
+		.then(({ rows, more, can_print }) => {
+			if (seq !== frm.__alt_est_seq || docname !== frm.docname) return; // another customer or document by now
+			clear();
+			if (!rows.length) return;
+			const esc = frappe.utils.escape_html;
+			const status = [__("Draft"), __("Submitted"), __("Cancelled")];
+			const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+			const form = (r) => frappe.utils.get_form_link("Estimation", r.name);
+			const print = (r) => `/desk/print/Estimation/${encodeURIComponent(r.name)}`;
+			const line = (r) =>
+				link(can_print ? print(r) : form(r), `<b>${esc(r.name)}</b>`) +
+				` &nbsp;·&nbsp; ${__("Amount")}: <b>${esc(format_currency(r.grand_selling_price, r.currency))}</b>` +
+				` &nbsp;·&nbsp; ${status[r.docstatus]}, ${frappe.datetime.str_to_user(r.estimation_date) || ""}` +
+				(can_print ? ` &nbsp;·&nbsp; ${link(form(r), __("Open"))}` : "");
+			const html = estimation
+				? `${__("Estimation")} ${line(rows[0])}`
+				: `<b>${__("Estimations of this customer")}</b><ul style="margin:4px 0 0;padding-inline-start:18px">${rows
+						.map((r) => `<li>${line(r)}</li>`)
+						.join("")}${more ? `<li>${__("and {0} more", [more])}</li>` : ""}</ul>`;
+			frm.__alt_est_msg = frm.layout.show_message(`<div class="alt-estimations">${html}</div>`, "blue");
+		})
+		.catch(() => {});
+}
+
+// an Estimation made in another tab shows when the user comes back to the quotation
+document.addEventListener("visibilitychange", () => {
+	const frm = window.cur_frm;
+	if (!document.hidden && frm?.doctype === "Quotation" && frm.doc && frm.layout) alt_show_estimations(frm);
 });
 
 // Email form for the client: To, subject, message (Email Template "Quotation to Client") and the PDF are
@@ -249,6 +305,55 @@ function alt_emailed(frm) {
 	// the form's list does not say sent or received; a client's reply also means one has gone out
 	const mails = (frm.get_docinfo() || {}).communications || [];
 	return mails.some((c) => c.communication_medium === "Email");
+}
+
+// Client Rejected popup: how it was lost, then the workflow action runs.
+function alt_ask_lost_as(frm) {
+	frappe.dom.unfreeze(); // the workflow froze the page; the dialog has to be usable
+	return new Promise((resolve, reject) => {
+		let done = false;
+		const dialog = new frappe.ui.Dialog({
+			title: __("Client Rejected Quotation {0}", [frm.doc.name]),
+			fields: [
+				{
+					fieldname: "lost_as",
+					fieldtype: "Select",
+					label: __("Lost As"),
+					options: ALT_LOST_STAGES,
+					default: ALT_LOST_STAGES[0],
+					description: frm.doc.opportunity ? __("The Deal moves to this Sales Stage.") : "",
+					reqd: 1,
+				},
+				{
+					fieldname: "competitor",
+					fieldtype: "Link",
+					options: "Competitor",
+					label: __("Competitor"),
+					depends_on: `eval:doc.lost_as=="${ALT_LOST_STAGES[1]}"`,
+				},
+				{ fieldname: "reason", fieldtype: "Small Text", label: __("Reason") },
+			],
+			primary_action_label: __("Client Rejected"),
+			primary_action({ lost_as, competitor, reason }) {
+				done = true;
+				dialog.hide();
+				frappe
+					.call({
+						method: "alantech_erp.sales.quotation.set_client_rejection",
+						args: { name: frm.doc.name, lost_as, competitor: competitor || "", reason: reason || "" },
+						freeze: true,
+					})
+					.then(() => {
+						frappe.dom.freeze(); // balanced by the workflow's own unfreeze
+						resolve();
+					}, reject);
+			},
+		});
+		dialog.onhide = () => {
+			if (!done) reject(); // cancelled: no workflow action
+		};
+		dialog.show();
+	});
 }
 
 // Approve popup: remarks for the salesperson (the next approver is picked before this popup).

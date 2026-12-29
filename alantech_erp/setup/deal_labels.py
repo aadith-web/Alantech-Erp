@@ -81,6 +81,8 @@ SOURCES = (
 
 def as_deal(text):
 	"""The text with Opportunity / opportunities written as Deal / deals."""
+	if text == "Opportunity Source":
+		return "Lead Source"  # a report filter on the same list (setup/lead_source_labels.py)
 	text = re.sub(r"\b([Aa])n (?=[Oo]pportunit)", r"\1 ", text)
 	for old, new in (("Opportunities", "Deals"), ("opportunities", "deals"), ("Opportunity", "Deal"), ("opportunity", "deal")):
 		text = text.replace(old, new)

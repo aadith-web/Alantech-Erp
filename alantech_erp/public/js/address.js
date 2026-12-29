@@ -11,6 +11,7 @@ frappe.ui.form.on("Address", {
 			frm.source_frm = frm.doc.source_frm;
 			delete frm.doc.source_frm;
 		}
+		alt_fill_from_party(frm);
 	},
 	before_save(frm) {
 		if (frm.doc.source_frm) {
@@ -19,3 +20,35 @@ frappe.ui.form.on("Address", {
 		}
 	},
 });
+
+// A new Address starts with the company's country (India). Opened from a Lead it takes the Lead's country, and
+// its address too while the Lead has no Address yet; from an Overseas Customer, the country of its Lead.
+// Once per new Address, so what the user changes afterwards stays.
+async function alt_fill_from_party(frm) {
+	const link = frappe.dynamic_link;
+	if (!frm.is_new() || frm._alt_filled === frm.doc.name || !link || !link.doc) return;
+	const linked = (frm.doc.links || []).some((l) => l.link_doctype === link.doctype && l.link_name === link.doc.name);
+	if (!linked) return;
+	frm._alt_filled = frm.doc.name;
+
+	const party = link.doc;
+	let values = {};
+	if (link.doctype === "Lead") {
+		const first = !((party.__onload && party.__onload.addr_list) || []).length;
+		values = first
+			? { country: party.country, address_line1: party.address_line1, city: party.city, state: party.state }
+			: { country: party.country };
+	} else if (link.doctype === "Customer" && party.alt_tax_type === "Overseas") {
+		if (party.lead_name) {
+			const { message } = await frappe.db.get_value("Lead", party.lead_name, "country");
+			values.country = message && message.country;
+		}
+		if (values.country === "India") values.country = null;
+		// not known: empty, for the user to choose; an Overseas customer's address cannot be in India
+		if (!values.country && frm.doc.country === "India") await frm.set_value("country", "");
+	}
+	// country first: India Compliance sets GST Category and the list of states from it
+	for (const field of ["country", "address_line1", "city", "state"]) {
+		if (values[field] && (field === "country" || !frm.doc[field])) await frm.set_value(field, values[field]);
+	}
+}

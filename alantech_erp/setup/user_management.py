@@ -20,7 +20,17 @@ so "may read User" is true for everyone. A user without a role that reads User (
 gets no Users module sidebar and no home / Settings menu link to these DocTypes. The same for
 HR & Payroll > Users & Roles (User Management, Role Management; hr_and_payroll/sidebar).
 
+User list (user_query_conditions, permission_query_conditions in hooks.py): user managers see every
+user, everyone else only their own record. Link fields to User still find every user.
+
+User list Status (public/js/user_list.js): user managers get a switch, everyone else a read-only badge
+(get_user_status, because "select" alone does not return the Enabled field). Employee Number is
+User.alt_employee_number (setup/employee_fields.py keeps it equal to the linked employee's), read the
+same way for "select" only (get_user_employee_numbers).
+
 Guards (doc_events validate; a System Manager or Administrator is not checked):
+    User          Enabled is changed only by a user manager: the share on their own record would
+                  otherwise let any employee change it
     User          admin roles (ADMIN_ROLES) cannot be given or taken away, and another user who
                   holds one cannot be changed
     Role Profile  admin roles cannot be added to or removed from a profile
@@ -29,6 +39,7 @@ Guards (doc_events validate; a System Manager or Administrator is not checked):
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 ROLES = ("HR Manager", "HR User", "Managing Director")
 
@@ -136,10 +147,28 @@ def _refuse(message):
 	frappe.throw(message, AdminRoleError, title=_("Only a System Manager can do this"))
 
 
+def can_change_status(user=None):
+	"""A role (not a share of the user's own record) gives write on User."""
+	user = user or frappe.session.user
+	if is_unrestricted(user):
+		return True
+	from frappe.permissions import get_role_permissions
+
+	return bool(get_role_permissions(frappe.get_meta("User"), user=user).get("write"))
+
+
 def user_validate(doc, method=None):
 	if frappe.flags.in_install or frappe.flags.in_migrate or is_unrestricted():
 		return
 	before = doc.get_doc_before_save()
+	# system code (employee exit, ...) saves with ignore_permissions
+	if (
+		before
+		and cint(before.enabled) != cint(doc.enabled)
+		and not doc.flags.ignore_permissions
+		and not can_change_status()
+	):
+		frappe.throw(_("You are not allowed to enable or disable users."), frappe.PermissionError)
 	old, new = _roles(before), _roles(doc)
 	if before and doc.name != frappe.session.user and old & ADMIN_ROLES:
 		_refuse(_("{0} holds {1}; only a System Manager can change this user.").format(
@@ -177,6 +206,56 @@ def is_user_manager(user=None):
 	from frappe.permissions import get_role_permissions
 
 	return bool(get_role_permissions(frappe.get_meta("User"), user=user).get("read"))
+
+
+# Link field search and validation: every employee may still pick another user (Assign To, Lead Owner,
+# approvers). Matched on the request path, which decides what runs; a "cmd" parameter could be faked.
+USER_PICKER_PATHS = {
+	f"/api/method/{method}"
+	for method in (
+		"frappe.desk.search.search_link",
+		"frappe.desk.search.search_widget",
+		"frappe.client.validate_link_and_fetch",
+	)
+}
+
+
+def _is_user_picker():
+	request = getattr(frappe.local, "request", None)
+	return bool(request) and request.path in USER_PICKER_PATHS
+
+
+def user_query_conditions(user=None):
+	"""User list, count, report and export: a user who is not a user manager gets only their own record.
+
+	Desk User and Employee Self Service have "select" on User for the Link fields, and "select" also
+	opens the list, so any employee could list every user."""
+	user = user or frappe.session.user
+	if is_user_manager(user) or _is_user_picker():
+		return ""
+	return f"`tabUser`.`name` = {frappe.db.escape(user)}"
+
+
+@frappe.whitelist()
+def get_user_status(names: str | list[str]) -> dict[str, int]:
+	"""{user: enabled} for the User list of a user with only "select" on User. Only the users their
+	own list shows (user_query_conditions)."""
+	return {name: cint(value) for name, value in _visible_users_field(names, "enabled").items()}
+
+
+@frappe.whitelist()
+def get_user_employee_numbers(names: str | list[str]) -> dict[str, str]:
+	"""{user: Employee Number, "" when there is none}, for the same users as get_user_status."""
+	return {name: value or "" for name, value in _visible_users_field(names, "alt_employee_number").items()}
+
+
+def _visible_users_field(names, fieldname):
+	names = frappe.parse_json(names)
+	visible = frappe.get_list("User", filters={"name": ["in", names]}, pluck="name", limit_page_length=0)
+	if not visible:
+		return {}
+	rows = frappe.get_all("User", filters={"name": ["in", visible]}, fields=["name", fieldname])
+	return {row.name: row[fieldname] for row in rows}
 
 
 HR_SIDEBAR = "HR & Payroll"

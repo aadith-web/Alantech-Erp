@@ -116,14 +116,19 @@ function alantech_item_show_attributes(frm) {
 	const grid = frm.get_field(ALT_ATTRIBUTES_FIELD).$wrapper;
 	grid.hide();
 	if (!frm._alt_editor_attr) {
-		frm._alt_editor_attr = $('<div class="alt-item-attributes"></div>').insertAfter(grid);
+		// a full-width row in the form's field grid; hidden while empty, or the empty box takes a
+		// grid cell and pushes the next fields (HSN/SAC, Maintain Stock, ...) out of line
+		frm._alt_editor_attr = $('<div class="alt-item-attributes" style="grid-column: 1 / -1"></div>')
+			.hide()
+			.insertAfter(grid);
 	}
 	const editor = frm._alt_editor_attr;
-	editor.empty();
+	editor.empty().hide();
 	const attributes = frm._alt_setup_attrs || [];
 	if (!frm._alt_raw || !frm.doc.alt_micro_category || !attributes.length) {
 		return;
 	}
+	editor.show();
 	// Frappe's own controls, so the attributes look and behave like the other fields of the form
 	attributes.forEach((attribute) => {
 		const row = (frm.doc[ALT_ATTRIBUTES_FIELD] || []).find((r) => r.attribute === attribute.attribute);

@@ -15,7 +15,10 @@ designation, but not everything those documents take:
   items            read on Item with a form that has item rows, read on Payment Terms Template with a
                    payment schedule: ERPNext reads them when they are picked
 
-Rights are only added. Nothing here gives create or delete, and submitting or cancelling a Quotation or
+  admin delete     System Manager deletes a Lead (duplicates, test entries). Frappe offers Delete, also to
+                   Administrator, only when a role has the right, and the workbook gives it to none
+
+Rights are only added. Nothing else here gives create or delete, and submitting or cancelling a Quotation or
 Purchase Order works through the workflow's steps only (sales/workflow_guard.py). Self-service rows
 (Employee) are left alone. Recalculated on every migrate, so a changed workflow is followed.
 """
@@ -29,6 +32,8 @@ SELF_SERVICE = {"Employee", "All", "Desk User", "Guest"}
 
 # A quotation the client wants changed is cancelled by the workflow and amended by the same person
 MORE = {("Quotation", "Sales User"): {"amend"}}
+
+ADMIN_DELETES = ("Lead",)
 
 APPROVER_READS = {
 	"Quotation": ("Customer", "Item", "Item Group", "Item Price", "Price List", "Sales Taxes and Charges Template",
@@ -64,6 +69,8 @@ def collect(spec, designations):
 	_approvers(add)
 	_step_forms(add)
 	_forms(spec, designations, add)
+	for doctype in ADMIN_DELETES:
+		add(doctype, "System Manager", {"delete"})
 	return needs
 
 

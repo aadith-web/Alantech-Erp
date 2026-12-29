@@ -40,7 +40,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_months, cint, flt, get_first_day, getdate
 
-from alantech_erp.sales import STAGE_LOST
+from alantech_erp.sales import LOST_STAGES, STAGE_REVISION
 
 # --------------------------------------------------------------------------- constants
 SETTINGS = "Sales Performance Settings"
@@ -144,7 +144,7 @@ STATUS_LOST = "Lost"
 
 
 def stage_status(stage):
-	"""Deal Status for a Sales Stage: from CRM Settings > Deal Stages; Lost for the Lost stage, else Open."""
+	"""Deal Status for a Sales Stage: from CRM Settings > Deal Stages; Lost for the lost stages, else Open."""
 	if not stage:
 		return None
 	row = frappe.db.get_value(
@@ -154,7 +154,7 @@ def stage_status(stage):
 	)
 	if row:
 		return row
-	return STATUS_LOST if stage == STAGE_LOST else STATUS_OPEN
+	return STATUS_LOST if stage in (STAGE_REVISION, *LOST_STAGES) else STATUS_OPEN
 
 
 def stage_defaults(stage):
@@ -197,7 +197,7 @@ def stage_values(stage, status=None, won=False):
 	category = category_for_status(status) or category
 	if category:
 		values[CATEGORY_FIELD] = category
-	if probability is not None and category not in (CLOSED, OMITTED):
+	if probability is not None and category != CLOSED:
 		values["probability"] = flt(probability)
 	return values
 

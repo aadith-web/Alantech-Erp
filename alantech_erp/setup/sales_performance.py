@@ -14,6 +14,10 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 from alantech_erp.sales import (
 	SALES_STAGES,
+	LOST_STAGES,
+	STAGE_CANCELLED,
+	STAGE_COMPETITION,
+	STAGE_DECISION,
 	STAGE_DRAFT,
 	STAGE_LOST,
 	STAGE_PROPOSAL,
@@ -23,7 +27,6 @@ from alantech_erp.sales import (
 )
 from alantech_erp.sales.deal import STAGE_SELECT_FIELD
 from alantech_erp.sales.forecast import (
-	BEST_CASE,
 	CATEGORIES,
 	CATEGORY_FIELD,
 	CLOSED,
@@ -148,13 +151,19 @@ CUSTOM_FIELDS = {
 
 # Alantech stages: (forecast category, probability %)
 STAGE_DEFAULTS = {
+	# Zoho CRM's Stage-Probability Mapping, in its order
 	STAGE_DRAFT: (PIPELINE, 10),
-	STAGE_REVISION: (PIPELINE, 30),
-	STAGE_PROPOSAL: (BEST_CASE, 50),
-	STAGE_SENT: (BEST_CASE, 60),
-	STAGE_WON: (COMMIT, 90),  # 100 and Closed with the Sales Order (sales/forecast.py)
+	STAGE_REVISION: (OMITTED, 0),
+	STAGE_CANCELLED: (OMITTED, 0),
+	STAGE_DECISION: (PIPELINE, 60),
+	STAGE_PROPOSAL: (PIPELINE, 75),
+	STAGE_SENT: (PIPELINE, 90),
+	STAGE_WON: (COMMIT, 100),  # Closed with the Sales Order, which also credits the commission (sales/forecast.py)
 	STAGE_LOST: (OMITTED, 0),
+	STAGE_COMPETITION: (OMITTED, 0),
 }
+# Zoho's record category Closed Lost: the Deal's Status in these stages is Lost
+LOST_STATUS_STAGES = (STAGE_REVISION, *LOST_STAGES)
 
 
 def execute():
@@ -206,17 +215,23 @@ def _backfill_deal_status():
 		fields=["name", "sales_stage", "deal_status"],
 	):
 		if not row.deal_status:
-			frappe.db.set_value("Deal Stage Setting", row.name, "deal_status", "Lost" if row.sales_stage == STAGE_LOST else "Open", update_modified=False)
+			frappe.db.set_value("Deal Stage Setting", row.name, "deal_status", "Lost" if row.sales_stage in LOST_STATUS_STAGES else "Open", update_modified=False)
+	revision = frappe.db.get_value(
+		"Deal Stage Setting",
+		{"parent": "CRM Settings", "parentfield": CRM_STAGES_FIELD, "sales_stage": STAGE_REVISION},
+		"deal_status",
+	)
+	lost = LOST_STAGES if revision == "Open" else LOST_STATUS_STAGES
 	# a Deal in a stage whose status is Lost is Lost; one in any other stage is Open (not Converted / Closed by hand)
 	frappe.db.sql(
 		"""update `tabOpportunity` set `status` = 'Lost'
-		where `sales_stage` = %s and `status` = 'Open'""",
-		STAGE_LOST,
+		where `sales_stage` in %s and `status` = 'Open'""",
+		(lost,),
 	)
 	frappe.db.sql(
 		"""update `tabOpportunity` set `status` = 'Open'
-		where `sales_stage` != %s and `status` = 'Lost' and ifnull(`lost_on`, '') = ''""",
-		STAGE_LOST,
+		where `sales_stage` not in %s and `status` = 'Lost' and ifnull(`lost_on`, '') = ''""",
+		(lost,),
 	)
 
 
@@ -238,7 +253,7 @@ def _seed_crm_stages():
 				"sales_stage": stage,
 				"forecast_category": category,
 				"probability": probability,
-				"deal_status": "Lost" if stage == STAGE_LOST else "Open",
+				"deal_status": "Lost" if stage in LOST_STATUS_STAGES else "Open",
 			},
 		)
 	if crm.get(CRM_STAGES_FIELD):

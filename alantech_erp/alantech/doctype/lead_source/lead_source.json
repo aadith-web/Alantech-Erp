@@ -4,6 +4,7 @@
  "autoname": "field:source_name",
  "creation": "2026-12-15 15:00:00.000000",
  "doctype": "DocType",
+ "description": "Not used: the forms pick from UTM Source, shown as Lead Source (setup/lead_source_labels.py)",
  "engine": "InnoDB",
  "field_order": [
   "source_name",
@@ -26,8 +27,9 @@
    "label": "Enabled"
   }
  ],
+ "in_create": 1,
  "links": [],
- "modified": "2026-12-15 15:00:00.000000",
+ "modified": "2026-12-27 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlanTech",
  "name": "Lead Source",
@@ -68,6 +70,7 @@
    "share": 1
   }
  ],
+ "read_only": 1,
  "row_format": "Dynamic",
  "sort_field": "modified",
  "sort_order": "DESC",

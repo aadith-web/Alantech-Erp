@@ -267,6 +267,8 @@ class TestSidebarBoot(IntegrationTestCase):
 		rules = sp.item_rules(HR)
 		for key in shown:
 			row = rules.get(key)
+			if key in sp.SELF_SERVICE_ITEMS[HR]:
+				continue  # every employee, own records only
 			if row:
 				self.assertIn("Welder", row["designations"], key)
 			else:  # not in the workbook: only section dashboards
@@ -274,6 +276,22 @@ class TestSidebarBoot(IntegrationTestCase):
 		self.assertIn(("DocType", "Employee Checkin"), shown)
 		self.assertNotIn(("DocType", "Employee"), shown)
 		self.assertNotIn(("Workspace", "HR & Payroll"), shown)
+
+	def test_employee_gets_asset_handover_under_assets_and_uniform(self):
+		boot = self.boot_as("welder", "Welder")
+		self.assertNotIn("Welder", sp.item_rules(HR)[("DocType", "Employee Asset Handover")]["designations"])
+		current = None
+		for item in boot.module_sidebars[HR]["items"]:
+			if item.get("type") == "Section Break":
+				current = item.get("label")
+			elif item.get("link_to") == "Employee Asset Handover":
+				self.assertEqual(current, "Assets & Uniform")
+				break
+		else:
+			self.fail("Employee Asset Handover is not in the HR & Payroll sidebar")
+		# the section's HR-only items stay hidden
+		self.assertFalse({("DocType", "Asset"), ("DocType", "Asset Repair"),
+			("Report", "Employee Asset Holdings")} & self.links(boot, HR))
 
 	def test_no_crm_access_hides_the_crm_module(self):
 		boot = self.boot_as("hr", "HR Manager")

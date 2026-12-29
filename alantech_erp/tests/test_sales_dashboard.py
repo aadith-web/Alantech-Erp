@@ -266,14 +266,17 @@ class TestSalesDashboard(IntegrationTestCase):
 		self.assertAlmostEqual(k["target"]["pct"], 41.7, delta=0.1)
 		p = d["pipeline"]
 		self.assertAlmostEqual(p["weighted"], 500000 * 0.6 + 300000 * 0.9 + 200000 * 0.1 + 100000 * 0.3)
-		# a funnel: each stage includes the Deals of every later one; a stage without Deals is still a step
-		self.assertEqual([(s["stage"], s["count"], s["in_stage"], s["value"]) for s in p["stages"]], [
-			("Qualification", 5, 1, 1500000), ("Revised required", 4, 0, 1300000), ("Proposal/Price Quote", 4, 1, 1300000),
-			("Negotiation/Review", 3, 1, 1200000), ("Closed Won", 2, 2, 700000)])  # Zoho CRM's stage names
-		self.assertEqual(p["total"], 1500000)
-		self.assertEqual(p["stages"][3]["route"][2]["sales_stage"], ["in", ["Negotiation/Review", "Closed Won"]])
-		self.assertEqual(p["stages"][3]["in_stage_route"][2]["sales_stage"], "Negotiation/Review")
-		self.assertEqual(p["stages"][4]["in_stage_route"][2]["sales_stage"], "Closed Won")
+		# Zoho CRM's funnel: its stages in its order, each with the Deals in it now, also one without Deals
+		from alantech_erp.sales import FUNNEL_STAGES
+
+		self.assertEqual([s["stage"] for s in p["stages"]], list(FUNNEL_STAGES))
+		counts = {s["stage"]: (s["count"], s["value"]) for s in p["stages"]}
+		self.assertEqual((counts["Qualification"], counts["Proposal/Price Quote"], counts["Negotiation/Review"]),
+			((1, 200000), (1, 100000), (1, 500000)))
+		self.assertEqual((counts["Closed Won"][0], counts["Revised required"][0]), (2, 0))
+		self.assertEqual(p["total"], 1500000)  # open and won, not the lost ones
+		self.assertEqual(p["stages"][5]["route"][2]["sales_stage"], "Negotiation/Review")
+		self.assertEqual(p["stages"][8]["route"][2]["sales_stage"], "Closed-Lost to Competition")
 		self.assertEqual(d["bookings"][-1]["booked"], 500000)
 		self.assertAlmostEqual(d["bookings"][-1]["target"], TARGET, delta=1)
 
@@ -319,11 +322,47 @@ class TestSalesDashboard(IntegrationTestCase):
 		if other:
 			self.assertEqual(self.manager(branch=other[0])["kpis"]["open_opportunities"]["count"], 0)
 
+	def test_09_funnel_groups(self):
+		"""Lost on the Deal itself counts as Closed Lost; a stage somebody added comes last."""
+		deal = lambda stage, status="Open": frappe._dict(name="X", sales_stage=stage, status=status, base_opportunity_amount=10)
+		with patch.object(sd, "route", side_effect=lambda ctx, dt, filters, names: filters):
+			out = {s["stage"]: s for s in sd._funnel(frappe._dict(), [
+				deal("Qualification"), deal("Qualification", "Lost"), deal("Cancelled", "Lost"), deal("Own Stage"), deal(None)])}
+		self.assertEqual({k: v["count"] for k, v in out.items() if v["count"]},
+			{"Qualification": 1, "Closed Lost": 1, "Cancelled": 1, "Own Stage": 1, "No Stage": 1})
+		self.assertEqual(list(out)[-2:], ["Own Stage", "No Stage"])
+		self.assertEqual(sd._funnel(frappe._dict(), []), [])
+
+	def test_08_sales_revenue(self):
+		"""Year to date and the share of everybody's orders, the same whatever the Reporting Period."""
+		start = sd._fiscal_year(getdate(today()))[0]
+		in_year = {"docstatus": 1, "transaction_date": ["between", [str(start), today()]]}
+		before = sum(frappe.get_all("Sales Order", filters=in_year, pluck="base_net_total"))  # the 500000 of the exec, and others
+		company = _company()
+		values = dict(company=company, territory=TERRITORY, customer=f"{P} Customer W", customer_name=f"{P} Customer W",
+			transaction_date=today(), docstatus=1, status="To Deliver and Bill", currency="INR", conversion_rate=1)
+		names = [f"{P}-SO-R1", f"{P}-SO-R2"]
+		self.addCleanup(lambda: [frappe.db.delete("Sales Order", {"name": n}) or frappe.db.delete("Sales Team", {"parent": n}) for n in names])
+		# shared half and half with the manager; and one the exec only entered, sold by the manager
+		_raw("Sales Order", name=names[0], base_net_total=200000, owner=OTHER, **values)
+		_child("Sales Team", names[0], "Sales Order", "sales_team", sales_person=SP_EXEC, allocated_percentage=50)
+		_child("Sales Team", names[0], "Sales Order", "sales_team", sales_person=SP_MANAGER, allocated_percentage=50)
+		_raw("Sales Order", name=names[1], base_net_total=300000, owner=EXEC, **values)
+		_child("Sales Team", names[1], "Sales Order", "sales_team", sales_person=SP_MANAGER, allocated_percentage=100)
+		total = before + 500000
+		for period in ("this_fy", "last_fy"):
+			mine = self.executive(period=period)["kpis"]["revenue"]
+			self.assertEqual((mine["value"], mine["count"]), (600000, 3))
+			self.assertEqual(mine["pct"], round(600000 * 100 / total, 1))
+		picked = self.manager(sales_person=SP_EXEC)["kpis"]["revenue"]
+		self.assertEqual((picked["value"], picked["pct"]), (600000, mine["pct"]))
+		self.assertEqual(self.manager()["kpis"]["revenue"]["value"], 1000000)
+
 	def test_05_executive_sees_own_records_only(self):
 		d = self.executive()
 		self.assertEqual(d["kpis"]["pipeline"]["count"], 4)  # not the other user's opportunity
-		self.assertEqual([s["count"] for s in d["pipeline"]["stages"]], [5, 4, 4, 3, 2])
-		self.assertEqual(len(d["pipeline"]["stages"][3]["route"][2]["name"][1]), 3)  # the Deals counted there
+		self.assertEqual(sum(s["count"] for s in d["pipeline"]["stages"][:7]), 5)  # open and won
+		self.assertEqual(len(d["pipeline"]["stages"][5]["route"][2]["name"][1]), 1)  # the Deals counted there
 		self.assertEqual(d["kpis"]["confirmed"]["value"], 500000)
 		self.assertAlmostEqual(d["kpis"]["target"]["value"], TARGET, delta=1)
 		self.assertEqual(d["kpis"]["follow_ups"]["today"], 1)

@@ -4,18 +4,11 @@
 frappe.ui.form.on("Lead", {
   setup(frm) {
     alantech.mark_salutation_form(frm);
+    alt_lead_only_customer(frm);
   },
   refresh(frm) {
     // Salutation inside the First Name box, as on the Employee form (salutation_first_name.js)
     alantech.salutation_in_first_name(frm);
-    if (frm.is_new()) return;
-    // ERPNext adds its Create / Action buttons after this handler runs
-    setTimeout(() => {
-      frm.remove_custom_button(__("Opportunity"), __("Create"));
-      frm.remove_custom_button(__("Quotation"), __("Create"));
-      frm.remove_custom_button(__("Prospect"), __("Create"));
-      frm.remove_custom_button(__("Add to Prospect"), __("Action"));
-    }, 0);
     // Calls, meetings, tasks, notes: Activity menu and panel from public/js/sales_activity.js (CRM C10)
   },
   salutation(frm) {
@@ -28,6 +21,26 @@ frappe.ui.form.on("Lead", {
   middle_name: (frm) => alt_lead_sync_full_name(frm),
   last_name: (frm) => alt_lead_sync_full_name(frm),
 });
+
+// ERPNext's buttons on a Lead: only Customer, as a button of its own (Create Customer). The others are never
+// added; removing them after ERPNext had added them depended on timing. Same for + on the Connections tab.
+function alt_lead_only_customer(frm) {
+  const hidden = [
+    [__("Opportunity"), __("Create")],
+    [__("Quotation"), __("Create")],
+    [__("Prospect"), __("Create")],
+    [__("Add to Prospect"), __("Action")],
+  ];
+  const add = frm.add_custom_button;
+  frm.add_custom_button = function (label, action, group) {
+    if (hidden.some(([l, g]) => l === label && g === group)) return;
+    if (label === __("Customer") && group === __("Create")) {
+      return add.call(this, __("Create Customer"), action);
+    }
+    return add.apply(this, arguments);
+  };
+  frm.can_make_methods = { ...frm.can_make_methods, Opportunity: () => false, Quotation: () => false };
+}
 
 function alt_lead_sync_full_name(frm) {
   if (!frm.doc.first_name) return;

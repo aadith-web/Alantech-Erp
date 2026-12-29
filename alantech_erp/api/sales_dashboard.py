@@ -27,6 +27,9 @@ Amounts are in company currency (base_* fields). Booked = submitted Sales Orders
 split by the Sales Team allocation % when filtered by people); targets come from Sales Person >
 Sales Targets (sales/forecast.py, monthly distribution, a group's own target stands for its team).
 
+Sales Revenue (card): booked from the start of the financial year to today, not the chosen period, and its
+percentage of the Sales Orders of all salespeople (_sales_revenue).
+
 Gross profit / margin (Estimation profit on the quotation) is returned only to users whose role
 may read Estimation (can_see_margin): margins follow role permissions, not shares.
 
@@ -60,6 +63,7 @@ from alantech_erp.sales import forecast
 MANAGER_ROLES = {"Sales Manager", "System Manager"}
 OPEN_OPPORTUNITY = ["Open", "Replied", "Quotation"]
 WON_OPPORTUNITY = "Converted"
+LOST_OPPORTUNITY = "Lost"
 OPEN_LEAD_EXCLUDED = ["Converted", "Do Not Contact", "Opportunity", "Quotation", "Lost Quotation", "Inactive"]
 CONVERTED_LEAD = ["Opportunity", "Quotation", "Converted", "Lost Quotation"]
 OPEN_QUOTATION = ["Open", "Replied"]
@@ -353,69 +357,51 @@ def _open_opportunities(ctx):
 	)
 
 
-def _stage_order():
-	"""({stage: position in the pipeline}, [CRM Settings stages in that order, without Lost]).
-
-	By probability; stages with the same one in the order of the CRM Settings > Deal Stages table."""
-	from alantech_erp.sales import STAGE_LOST
-	from alantech_erp.sales.forecast import stage_settings
-
-	stages = frappe.get_all("Sales Stage", fields=["name", "alt_default_probability"]) if frappe.db.exists(
-		"DocType", "Sales Stage"
-	) else []
-	from alantech_erp.sales.forecast import stage_settings
-
-	# order = {s.name: flt(s.get("alt_default_probability")) for s in stages}
-	# order.update({stage: probability for stage, (_category, probability) in stage_settings().items()})  # CRM Settings
-	# return order
-	configured = stage_settings()
-	probability = {s.name: flt(s.get("alt_default_probability")) for s in stages}
-	probability.update({stage: value for stage, (_category, value) in configured.items()})
-	table = {stage: i for i, stage in enumerate(configured)}
-	ordered = sorted(probability, key=lambda s: (probability[s], table.get(s, len(table)), s))
-	return {stage: i for i, stage in enumerate(ordered)}, [s for s in ordered if s in table and s != STAGE_LOST]
-
-
 def _pipeline(ctx, opportunities):
-	"""Total value and funnel of the open Deals and the won ones (their Sales Order is submitted)."""
-	won = rows(ctx, "Opportunity", ["sales_stage", "status", "base_opportunity_amount"],
-		[["status", "=", WON_OPPORTUNITY], ["sales_stage", "is", "set"]])
-	deals = [*opportunities, *won]
-	return {"total": sum(flt(o.base_opportunity_amount) for o in deals), "stages": _funnel(ctx, deals)}
+	"""Total value of the open Deals and the won ones (their Sales Order is submitted), and the funnel, which has
+	the lost ones too."""
+	fields = ["sales_stage", "status", "base_opportunity_amount"]
+	over = rows(ctx, "Opportunity", fields, [["status", "in", [WON_OPPORTUNITY, LOST_OPPORTUNITY]], ["sales_stage", "is", "set"]])
+	won = [o for o in over if o.status == WON_OPPORTUNITY]
+	return {
+		"total": sum(flt(o.base_opportunity_amount) for o in [*opportunities, *won]),
+		"stages": _funnel(ctx, [*opportunities, *over]),
+	}
 
 
-def _funnel(ctx, opportunities):
-	"""Open and won Deals as a funnel: a stage's count and value are the Deals that reached it, so those now in
-	it and in every later stage. in_stage / in_stage_value: only the Deals now in it."""
-	if not opportunities:
+def _funnel(ctx, deals):
+	"""Deals by stage as Zoho CRM's funnel: its stages in its order (sales FUNNEL_STAGES), each with the Deals
+	that are in it now. A stage a user added, and Deals without one, come after them while they have Deals.
+
+	A Deal marked Lost on itself keeps the stage it was in; it counts as Closed Lost."""
+	from alantech_erp.sales import FUNNEL_STAGES, LOST_STAGES, STAGE_LOST, STAGE_REVISION
+
+	own_lost = [s for s in (STAGE_REVISION, *LOST_STAGES) if s != STAGE_LOST]  # shown in their own band
+
+	if not deals:
 		return []
-	order, configured = _stage_order()
-	no_stage = _("No Stage")
-	# every stage of the pipeline is a step, also one with no Deal in it now
-	groups = {stage: [] for stage in configured}
-	for o in opportunities:
-		groups.setdefault(o.sales_stage or no_stage, []).append(o)
+	groups = {stage: [] for stage in FUNNEL_STAGES}
+	for o in deals:
+		stage = o.sales_stage or ""
+		if o.status == LOST_OPPORTUNITY and stage not in own_lost:
+			stage = STAGE_LOST
+		groups.setdefault(stage, []).append(o)
 
-	open_deals = {"status": ["in", [*OPEN_OPPORTUNITY, WON_OPPORTUNITY]]}
-	out, reached, later = [], [], []
-	for stage in sorted(groups, key=lambda s: (order.get(s, -1), s), reverse=True):  # last stage first
-		here = groups[stage]
-		reached = here + reached
-		known = stage in order
-		later = [stage, *later]
+	out = []
+	for stage, here in groups.items():
+		if stage == STAGE_LOST:
+			filters = {"status": LOST_OPPORTUNITY, "sales_stage": ["not in", own_lost]}
+		elif stage in own_lost:
+			filters = {"status": ["!=", "Closed"], "sales_stage": stage}
+		else:
+			filters = {"status": ["in", [*OPEN_OPPORTUNITY, WON_OPPORTUNITY]], "sales_stage": stage or ["is", "not set"]}
 		out.append({
-			"stage": stage,
-			"count": len(reached),
-			"value": sum(flt(o.base_opportunity_amount) for o in reached),
-			"in_stage": len(here),
-			"in_stage_value": sum(flt(o.base_opportunity_amount) for o in here),
-			# Deals without a stage come first: that step is every open Deal
-			"route": route(ctx, "Opportunity", {**open_deals, **({"sales_stage": ["in", later]} if known else {})},
-				[o.name for o in reached]),
-			"in_stage_route": route(ctx, "Opportunity",
-				{**open_deals, "sales_stage": stage if known else ["is", "not set"]}, [o.name for o in here]),
+			"stage": stage or _("No Stage"),
+			"count": len(here),
+			"value": sum(flt(o.base_opportunity_amount) for o in here),
+			"route": route(ctx, "Opportunity", filters, [o.name for o in here]),
 		})
-	return out[::-1]
+	return out
 
 
 def _party(row):
@@ -511,6 +497,52 @@ def _allocation(ctx, names):
 		fields=["parent", "allocated_percentage"],
 	):
 		out[r.parent] = out.get(r.parent, 0.0) + flt(r.allocated_percentage) / 100
+	return out
+
+
+def _sales_revenue(ctx):
+	"""Sales Revenue card: sales of the salesperson (or team) from the start of this financial year to today,
+	whatever the Reporting Period, and their share of the Sales Orders of all salespeople (same Company /
+	Territory).
+
+	By the orders' Sales Team and its allocation %, so an order a colleague entered counts too, even one the
+	user may not open. Record permissions are left out on purpose: only the user's own amount (a manager: the
+	people below them, or the one picked) and the percentage are returned."""
+	from alantech_erp.sales.hierarchy import visible_users
+
+	start = _fiscal_year(ctx.today, ctx.company)[0]
+	period = {"docstatus": 1, "transaction_date": ["between", [str(start), str(ctx.today)]]}
+	out = {"value": 0.0, "count": 0, "pct": None, "from_date": str(start), "route": None}
+	if not _can("Sales Order"):
+		return out
+	filters = dict(period, **{f: ctx[f] for f in ("company", "territory") if ctx[f]})
+	orders = dict(frappe.get_all("Sales Order", filters=filters, fields=["name", "base_net_total"], as_list=True))
+	total = sum(flt(v) for v in orders.values())
+
+	people = ctx.persons
+	if people is None and ctx.root:
+		people = _subtree(ctx.root)  # a Sales Manager without a filter: their team
+	elif people is None and visible_users(ctx.user) is not None:
+		people = set()  # restricted, but not in the Sales Person tree: not the company's total
+	if people is None:
+		amounts = {name: flt(v) for name, v in orders.items()}
+	else:
+		amounts = {}
+		team = frappe.get_all(
+			"Sales Team",
+			filters={"parenttype": "Sales Order", "sales_person": ["in", list(people) or [NONE]]},
+			fields=["parent", "allocated_percentage"],
+		)
+		for r in team:
+			if r.parent in orders:
+				amounts[r.parent] = amounts.get(r.parent, 0.0) + flt(orders[r.parent]) * flt(r.allocated_percentage) / 100
+	value = sum(amounts.values())
+	out.update(
+		value=value,
+		count=len(amounts),
+		pct=round(value * 100 / total, 1) if total else None,
+		route=route(ctx, "Sales Order", period, list(amounts)),
+	)
 	return out
 
 
@@ -693,6 +725,7 @@ def _manager(ctx):
 			"booked": {"value": booked, "last_year": booked_last_year,
 				"change_pct": round((booked - booked_last_year) * 100 / booked_last_year, 1) if booked_last_year else None,
 				"route": so_route},
+			"revenue": _sales_revenue(ctx),
 			"target": {"value": target, "achieved": booked,
 				"pct": round(booked * 100 / target, 1) if target else None, "route": so_route},
 		},
@@ -961,6 +994,7 @@ def _executive(ctx):
 	act_names = lambda items: [a.name for a in items]  # noqa: E731
 	return {
 		"kpis": {
+			"revenue": _sales_revenue(ctx),
 			"target": {"value": target, "month_value": month_target, "remaining": max(target - booked, 0.0), "route": so_route},
 			"confirmed": {"value": booked, "pct": round(booked * 100 / target, 1) if target else None, "count": len(orders), "route": so_route},
 			"pipeline": {"value": pipeline, "count": len(opps),

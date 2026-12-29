@@ -5,6 +5,7 @@ Asset Repair is the place to track and report asset issues: filter or group its 
 report view by Responsible Employee.
 """
 
+import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 ASSET_REPAIR_FIELDS = {
@@ -100,7 +101,17 @@ def execute():
     create_custom_fields(ASSET_REPAIR_FIELDS, update=True)
     create_custom_fields(ASSET_WARRANTY_FIELDS, update=True)
 
-def allow_employees_to_read_handover():
+
+def allow_employee_handovers(update=False):
+    """Employee role: read, create and write on Employee Asset Handover, no submit. The DocType's
+    has_permission limits it to their own records and drafts. Create-only on migrate, so a row changed
+    in Role Permissions Manager is kept; `update` (patches/v16/employee_handover_create.py) sets it once."""
     from frappe.permissions import add_permission
 
-    add_permission("Employee Asset Handover", "Employee", 0)
+    doctype = "Employee Asset Handover"
+    row = {"parent": doctype, "role": "Employee", "permlevel": 0}
+    if frappe.db.exists("Custom DocPerm", row) and not update:
+        return
+    add_permission(doctype, "Employee", 0)
+    frappe.db.set_value("Custom DocPerm", row, {"read": 1, "create": 1, "write": 1})
+    frappe.clear_cache(doctype=doctype)
