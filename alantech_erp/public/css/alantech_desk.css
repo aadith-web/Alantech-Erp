@@ -2593,3 +2593,53 @@ body .dock .dock-item.sidebar-notification {
 	font-weight: 600 !important;
 	color: var(--text-color) !important;
 }
+
+/* ---- Description, Reason, Notes and Remarks text areas (every form, drawer, dialog and row popup) ----------------------------
+   One grid cell wide and one input high, like the fields beside it; only the height grows, with the
+   text. Browsers without field-sizing: description_auto_grow.js sets the height.
+   Rich text descriptions (Text Editor) and cells typed in the child table itself are not touched.
+   !important: alantech_branding gives long text two columns and a fixed 126px height. */
+:is(.page-container, .modal) .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) {
+	grid-column: auto !important;
+}
+
+/* in the form grid every field takes two row tracks, label and input (alantech_add_edit.css) */
+.page-container .form-layout .section-body :is(.form-column, .form-column > form)>.frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]) {
+	grid-row: span 2 !important;
+}
+
+:is(.page-container, .modal) .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) textarea.form-control {
+	--alt-desc-h: var(--at-input-h, 30px);
+	field-sizing: content;
+	box-sizing: border-box;
+	width: 100% !important;
+	min-width: 0;
+	max-width: 100%;
+	height: var(--alt-desc-fit, auto) !important;
+	min-height: var(--alt-desc-h) !important;
+	padding-block: calc((var(--alt-desc-h) - 22px) / 2) !important;
+	line-height: 20px !important;
+	resize: none;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+}
+
+/* the row popup has its own, taller inputs (alantech_grid_row_popup.css) */
+:is(.page-container, .modal) .form-in-grid .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) textarea.form-control {
+	--alt-desc-h: var(--agp-field-h, 40px);
+}
+
+/* Employee Asset Handover > More Info > Remarks: half the form wide (20px: the form grid's gap) and
+   three lines high to start with; it still grows with its text. Full width on phones. */
+.page-container[data-page-route="Employee Asset Handover"] .form-layout .frappe-control[data-fieldname="remarks"][data-fieldtype="Small Text"] {
+	grid-column: 1 / -1 !important;
+	width: calc(50% - 10px);
+
+	@media (max-width: 700px) {
+		width: 100%;
+	}
+
+	& textarea.form-control {
+		min-height: 72px !important;
+	}
+}

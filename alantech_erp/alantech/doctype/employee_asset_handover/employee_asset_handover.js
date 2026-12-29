@@ -26,6 +26,7 @@ frappe.ui.form.on("Employee Asset Handover", {
 	},
 
 	refresh(frm) {
+		alt_handover_employee_code(frm);
 		if (alt_self_service()) {
 			// employees only return assets; HR issues them. An Issue draft saved earlier can still be
 			// changed to a Receipt
@@ -136,6 +137,29 @@ frappe.ui.form.on("Employee Asset Handover", {
 			});
 	},
 });
+
+// A read-only Employee shows the employee code only (HR-EMP-00074), not "code: name": the name has its
+// own field, Employee Name. alantech_branding (linkName.js) also puts the name below the link when it runs
+// before Employee Name is fetched (first open of a new form); that line is hidden here.
+function alt_handover_employee_code(frm) {
+	const control = frm.get_field("employee");
+	if (!control.__alt_code_only) {
+		control.__alt_code_only = true;
+		frappe.dom.set_style(
+			".alt-code-only .at-link-name { display: none !important; }",
+			"alt-code-only-style",
+		);
+		control.$wrapper.addClass("alt-code-only");
+		const set_disp_area = control.set_disp_area;
+		control.set_disp_area = function (...args) {
+			set_disp_area.apply(this, args);
+			if (!this.disp_area || !frm.doc.employee) return;
+			const link = $(this.disp_area).find("a");
+			(link.length ? link : $(this.disp_area)).text(frm.doc.employee);
+		};
+	}
+	frm.refresh_field("employee");
+}
 
 // An employee adding their own handover: they save a draft, HR submits it. The server enforces the same
 // (restrict_self_service, has_permission); this only hides what is HR's.

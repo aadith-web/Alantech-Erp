@@ -38,11 +38,6 @@ frappe.ui.form.on("Asset Request", {
 			});
 	},
 
-	// fetched after Employee is set: a read-only Employee shows the name
-	employee_name(frm) {
-		frm.refresh_field("employee");
-	},
-
 	status(frm) {
 		if (frm.doc.request_type === "Return" && frm.doc.status === "Approved") alt_inspection_defaults(frm);
 	},
@@ -60,9 +55,9 @@ function alt_employee_access(frm) {
 	const hr = !!(frm.perm && frm.perm[0] && frm.perm[0].submit);
 	if (hr || frappe.user.has_role("System Manager")) return;
 	["employee", "status"].forEach((f) => frm.set_df_property(f, "read_only", 1));
-	// filled from their own record and still saved; Employee already shows the name
+	// filled from their own record and still saved
 	["employee_name", "department", "company"].forEach((f) => frm.set_df_property(f, "hidden", 1));
-	alt_employee_name_first(frm);
+	alt_employee_code_only(frm);
 	if (!frm.is_new()) return;
 
 	const me = frappe.boot.alantech_employee || ""; // employee_self_service/boot.py
@@ -72,29 +67,23 @@ function alt_employee_access(frm) {
 	if (frm.doc.status !== "Open") frm.set_value("status", "Open");
 }
 
-// The read-only Employee shows the name in the box and the ID below it. alantech_branding (linkName.js)
-// puts the name below an Employee link; that line is hidden here.
-function alt_employee_name_first(frm) {
+// The read-only Employee shows the employee code only (HR-EMP-00074), not "code: name".
+// alantech_branding (linkName.js) puts the name below an Employee link; that line is hidden here.
+function alt_employee_code_only(frm) {
 	const control = frm.get_field("employee");
-	if (!control.__alt_name_first) {
-		control.__alt_name_first = true;
+	if (!control.__alt_code_only) {
+		control.__alt_code_only = true;
 		frappe.dom.set_style(
-			`.alt-name-first .at-link-name { display: none !important; }
-			.alt-name-first .alt-employee-id { margin-top: 6px; font-size: var(--text-sm, 12px); font-weight: 500;
-				line-height: 1.3; color: var(--text-muted, #64748b); }`,
-			"alt-name-first-style",
+			".alt-code-only .at-link-name { display: none !important; }",
+			"alt-code-only-style",
 		);
-		control.$wrapper.addClass("alt-name-first");
+		control.$wrapper.addClass("alt-code-only");
 		const set_disp_area = control.set_disp_area;
 		control.set_disp_area = function (...args) {
 			set_disp_area.apply(this, args);
-			const box = this.$wrapper.find(".control-input-wrapper").first();
-			box.children(".alt-employee-id").remove();
-			const { employee, employee_name } = frm.doc;
-			if (!this.disp_area || !employee || !employee_name) return;
+			if (!this.disp_area || !frm.doc.employee) return;
 			const link = $(this.disp_area).find("a");
-			(link.length ? link : $(this.disp_area)).text(employee_name);
-			$('<div class="alt-employee-id"></div>').text(employee).appendTo(box);
+			(link.length ? link : $(this.disp_area)).text(frm.doc.employee);
 		};
 	}
 	frm.refresh_field("employee");

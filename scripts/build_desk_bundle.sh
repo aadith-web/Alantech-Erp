@@ -52,6 +52,7 @@ FILES=(
   connections_button.js
   connections_sidebar.js
   profile_first_name.js
+  description_auto_grow.js
 )
 OUT=alantech_desk_bundle.js
 {
