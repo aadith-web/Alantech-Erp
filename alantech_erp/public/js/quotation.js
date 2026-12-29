@@ -1,6 +1,6 @@
 // Quotation: approval flow and Deal (alantech_erp/sales, ClickUp CRM-F05 / F06 / F07).
 // Made from a submitted Estimation, a Technical Offer, or directly. Level 1 by the creator's
-// Sales Manager, Level 2 (above the Selling Settings limit) by the Sales Director, both from the
+// Sales Manager (a Sales Manager's own quotation: another Sales Manager), Level 2 (above the Selling Settings limit) by the Sales Director, both from the
 // Sales Person tree; then the client decision, all through the "ALT Quotation Approval" workflow.
 // Create Deal makes the (optional) Deal from the quotation.
 
@@ -61,7 +61,16 @@ frappe.ui.form.on("Quotation", {
 		// Approver picker: any Sales Manager of the company (alantech_erp/sales/approval_routing.py)
 		frm.set_query("alt_sales_manager", () => ({
 			query: "alantech_erp.sales.approval_routing.approver_query",
-			filters: { role: "Sales Manager" },
+			filters: { role: "Sales Manager", exclude: frm.doc.owner || frappe.session.user },
+		}));
+		frm.set_df_property("alt_sales_manager", "filter_description", __("Users with the {0} role", [__("Sales Manager")]));
+		// Deal Name: the open Deals of this customer
+		frm.set_query("opportunity", () => ({
+			filters: {
+				opportunity_from: frm.doc.quotation_to || "Customer",
+				party_name: frm.doc.party_name || "__none__",
+				status: ["not in", ["Lost", "Closed", "Converted"]],
+			},
 		}));
 		frm.set_query("alt_technical_offer", () => ({
 			filters: {
@@ -73,7 +82,17 @@ frappe.ui.form.on("Quotation", {
 		}));
 	},
 
+	onload(frm) {
+		// Zoho's defaults, for a new quotation only (setup/zoho_quotation.py NEW_VALUES)
+		if (!frm.is_new() || frm.doc.amended_from) return;
+		for (const [field, value] of Object.entries({ alt_team: "Alantech India", alt_carrier: "Sea Freight" })) {
+			if (!frm.doc[field]) frm.doc[field] = value;
+		}
+	},
+
 	refresh(frm) {
+		alt_quote_stage(frm);
+		alt_address_label(frm);
 		alt_show_estimations(frm);
 		alt_add_deal_button(frm);
 		alt_add_email_button(frm);
@@ -101,7 +120,10 @@ frappe.ui.form.on("Quotation", {
 		alt_show_estimations(frm);
 	},
 
-	quotation_to: (frm) => alt_show_estimations(frm),
+	quotation_to(frm) {
+		alt_address_label(frm);
+		alt_show_estimations(frm);
+	},
 	alt_estimation: (frm) => alt_show_estimations(frm),
 
 	// Reject needs remarks; Approve asks for optional remarks (changes to make before sending).
@@ -165,6 +187,28 @@ frappe.ui.form.on("Quotation", {
 	},
 });
 
+// Quote Stage follows the approval flow; while the client has the quotation the salesperson picks one of
+// these (alantech_erp/sales/quote_stage.py)
+const ALT_WITH_CLIENT = ["Open", "Negotiation", "Final offer submission", "On Hold"];
+
+function alt_quote_stage(frm) {
+	if (!frm.fields_dict.alt_quote_stage) return;
+	if (frm.is_new() && !frm.doc.alt_quote_stage) frm.doc.alt_quote_stage = "Draft";
+	const pick = frm.doc.docstatus === 1 && ALT_WITH_CLIENT.includes(frm.doc.alt_quote_stage) &&
+		(!frm.doc.workflow_state || frm.doc.workflow_state === ALT_SENT_TO_CLIENT);
+	if (pick) frm.set_df_property("alt_quote_stage", "options", ALT_WITH_CLIENT);
+	else frm.set_df_property("alt_quote_stage", "options", ["", ...new Set([...ALT_WITH_CLIENT, frm.doc.alt_quote_stage || ""])]);
+	frm.set_df_property("alt_quote_stage", "read_only", pick ? 0 : 1);
+	frm.refresh_field("alt_quote_stage");
+}
+
+// ERPNext sets it on every refresh, after this script
+function alt_address_label(frm) {
+	setTimeout(() => {
+		frm.set_df_property("customer_address", "label", __("Billing Address"));
+	}, 0);
+}
+
 // The Estimation this quotation was made from, or without one the customer's Estimations, also those made
 // after the quotation (submitted ones too): amount, and the number that opens its print in a new tab
 // (sales/quotation.py get_estimations)
@@ -196,8 +240,15 @@ function alt_show_estimations(frm) {
 				` &nbsp;·&nbsp; ${__("Amount")}: <b>${esc(format_currency(r.grand_selling_price, r.currency))}</b>` +
 				` &nbsp;·&nbsp; ${status[r.docstatus]}, ${frappe.datetime.str_to_user(r.estimation_date) || ""}` +
 				(can_print ? ` &nbsp;·&nbsp; ${link(form(r), __("Open"))}` : "");
+			const est = rows[0];
+			const gap = estimation && est.currency === frm.doc.currency ? flt(est.grand_selling_price) - flt(frm.doc.net_total) : 0;
+			const below = gap > 1
+				? `<div style="margin-top:4px;color:var(--red-600,#c2410c)">${__("This quotation is {0} below the estimation price (before tax).", [
+						`<b>${esc(format_currency(gap, frm.doc.currency))}</b>`,
+				  ])}</div>`
+				: "";
 			const html = estimation
-				? `${__("Estimation")} ${line(rows[0])}`
+				? `${__("Estimation")} ${line(est)}${below}`
 				: `<b>${__("Estimations of this customer")}</b><ul style="margin:4px 0 0;padding-inline-start:18px">${rows
 						.map((r) => `<li>${line(r)}</li>`)
 						.join("")}${more ? `<li>${__("and {0} more", [more])}</li>` : ""}</ul>`;
@@ -503,10 +554,11 @@ function alt_show_change_approver(frm, step) {
 					fieldtype: "Link",
 					options: "User",
 					label: __("New Approver"),
+					filter_description: __("Users with the {0} role", [__(role)]),
 					reqd: 1,
 					get_query: () => ({
 						query: "alantech_erp.sales.approval_routing.approver_query",
-						filters: { role },
+						filters: { role, exclude: step.exclude },
 					}),
 				},
 				{

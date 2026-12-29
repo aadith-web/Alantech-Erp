@@ -1,4 +1,4 @@
-"""Customer of type Individual: First Name and Last Name (required); Customer Name is the two joined.
+"""Customer of type Individual: First Name (required) and Last Name (optional); Customer Name is the two joined.
 
 The fields are created on every `bench migrate` (after_migrate in hooks.py). The name is joined on the form
 (public/js/customer.js) and again on save (sales/customer.py fill_individual_name).
@@ -26,7 +26,7 @@ CUSTOM_FIELDS = {
 			"fieldtype": "Data",
 			"insert_after": "alt_first_name",
 			"depends_on": INDIVIDUAL_ONLY,
-			"mandatory_depends_on": INDIVIDUAL_ONLY,
+			"mandatory_depends_on": "",  # optional; written, so it is also taken off a site that has it
 		},
 	],
 }

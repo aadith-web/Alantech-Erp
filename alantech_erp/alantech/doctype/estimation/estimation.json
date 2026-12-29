@@ -9,23 +9,25 @@
   "customer",
   "customer_name",
   "contact_person",
-  "opportunity",
-  "utm_campaign",
   "column_break_customer",
-  "plant_assembly",
   "estimation_date",
-  "company",
-  "currency",
-  "prepared_by",
   "sales_user",
+  "currency",
+  "opportunity",
   "amended_from",
   "plant_section",
+  "plant_assembly",
   "plant_type",
+  "quote_item",
+  "column_break_plant",
   "capacity",
   "capacity_uom",
-  "column_break_plant",
   "no_of_trains",
-  "quote_item",
+  "notes_section",
+  "company",
+  "prepared_by",
+  "utm_campaign",
+  "remarks",
   "costing_tab",
   "sections_section",
   "sections",
@@ -35,35 +37,33 @@
   "expenses_section",
   "expenses",
   "summary_section",
-  "total_amount",
-  "total_addon",
   "total_item_cost",
-  "manpower_cost",
-  "general_cost",
   "total_other_expenses",
   "total_cost",
-  "column_break_summary",
   "contingency_pct",
   "contingency_amount",
   "financing_pct",
-  "financing_amount",
   "include_financing",
+  "financing_amount",
   "cost_price",
+  "column_break_summary",
+  "total_amount",
+  "total_addon",
+  "manpower_cost",
+  "general_cost",
   "price_section",
   "margin_basis",
   "profit_pct",
   "round_to",
   "sales_commission_pct",
   "sales_commission_amount",
+  "profit_amount",
   "column_break_price",
   "main_price",
   "selling_price",
   "optional_price",
-  "profit_amount",
-  "profit_on_cost_pct",
   "grand_selling_price",
-  "notes_section",
-  "remarks"
+  "profit_on_cost_pct"
  ],
  "fields": [
   {
@@ -99,13 +99,43 @@
    "label": "Customer Name",
    "fetch_from": "customer.customer_name",
    "read_only": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "hidden": 1
   },
   {
    "fieldname": "contact_person",
    "fieldtype": "Link",
    "label": "Contact Person",
    "options": "Contact"
+  },
+  {
+   "fieldname": "column_break_customer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "estimation_date",
+   "fieldtype": "Date",
+   "label": "Estimation Date",
+   "default": "Today",
+   "reqd": 1
+  },
+  {
+   "fieldname": "sales_user",
+   "fieldtype": "Link",
+   "label": "Salesperson",
+   "options": "User",
+   "description": "Sales Engineer who quotes this estimation; sees it in their lists",
+   "fetch_from": "customer.account_manager",
+   "fetch_if_empty": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "fetch_from": "customer.default_currency",
+   "fetch_if_empty": 1,
+   "reqd": 1
   },
   {
    "fieldname": "opportunity",
@@ -119,66 +149,6 @@
    "description": "Deals are created from the Quotation (Create Deal)",
    "read_only": 1,
    "depends_on": "eval:doc.opportunity"
-  },
-  {
-   "fieldname": "utm_campaign",
-   "fieldtype": "Link",
-   "label": "Campaign",
-   "options": "UTM Campaign",
-   "in_standard_filter": 1,
-   "read_only_depends_on": "eval:doc.docstatus > 0",
-   "description": "From the Customer (or the Deal); passed on to the Quotation"
-  },
-  {
-   "fieldname": "column_break_customer",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "plant_assembly",
-   "fieldtype": "Link",
-   "label": "Plant Assembly",
-   "options": "Plant Assembly",
-   "description": "Loads its sub assemblies, cost items and costing defaults"
-  },
-  {
-   "fieldname": "estimation_date",
-   "fieldtype": "Date",
-   "label": "Estimation Date",
-   "default": "Today",
-   "reqd": 1
-  },
-  {
-   "fieldname": "company",
-   "fieldtype": "Link",
-   "label": "Company",
-   "options": "Company",
-   "reqd": 1
-  },
-  {
-   "fieldname": "currency",
-   "fieldtype": "Link",
-   "label": "Currency",
-   "options": "Currency",
-   "fetch_from": "customer.default_currency",
-   "fetch_if_empty": 1,
-   "reqd": 1
-  },
-  {
-   "fieldname": "prepared_by",
-   "fieldtype": "Link",
-   "label": "Prepared By",
-   "options": "User",
-   "default": "__user",
-   "read_only": 1
-  },
-  {
-   "fieldname": "sales_user",
-   "fieldtype": "Link",
-   "label": "Salesperson",
-   "options": "User",
-   "description": "Sales Engineer who quotes this estimation; sees it in their lists",
-   "fetch_from": "customer.account_manager",
-   "fetch_if_empty": 1
   },
   {
    "fieldname": "amended_from",
@@ -196,10 +166,28 @@
    "label": "Plant"
   },
   {
+   "fieldname": "plant_assembly",
+   "fieldtype": "Link",
+   "label": "Plant Assembly",
+   "options": "Plant Assembly",
+   "description": "Fills the sub assemblies, items, expenses and rates below"
+  },
+  {
    "fieldname": "plant_type",
    "fieldtype": "Data",
    "label": "Type",
    "description": "e.g. UPW - Water treatment for raw water"
+  },
+  {
+   "fieldname": "quote_item",
+   "fieldtype": "Link",
+   "label": "Quotation Item",
+   "options": "Item",
+   "description": "Needed before submitting: the item shown in the quotation"
+  },
+  {
+   "fieldname": "column_break_plant",
+   "fieldtype": "Column Break"
   },
   {
    "fieldname": "capacity",
@@ -210,11 +198,7 @@
    "fieldname": "capacity_uom",
    "fieldtype": "Data",
    "label": "Capacity Unit",
-   "default": "m³/h"
-  },
-  {
-   "fieldname": "column_break_plant",
-   "fieldtype": "Column Break"
+   "default": "m\u00b3/h"
   },
   {
    "fieldname": "no_of_trains",
@@ -223,11 +207,39 @@
    "default": "1"
   },
   {
-   "fieldname": "quote_item",
+   "fieldname": "notes_section",
+   "fieldtype": "Section Break",
+   "label": "More",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "company",
    "fieldtype": "Link",
-   "label": "Quotation Item",
-   "options": "Item",
-   "description": "The plant item quoted to the client. Qty = No. of Trains, rate = Selling Price per Train."
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "fieldname": "prepared_by",
+   "fieldtype": "Link",
+   "label": "Prepared By",
+   "options": "User",
+   "default": "__user",
+   "read_only": 1
+  },
+  {
+   "fieldname": "utm_campaign",
+   "fieldtype": "Link",
+   "label": "Campaign",
+   "options": "UTM Campaign",
+   "in_standard_filter": 1,
+   "read_only_depends_on": "eval:doc.docstatus > 0",
+   "description": "From the Customer (or the Deal); passed on to the Quotation"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
   },
   {
    "fieldname": "costing_tab",
@@ -248,13 +260,13 @@
   {
    "fieldname": "items_section",
    "fieldtype": "Section Break",
-   "label": "Items (material / equipment)",
+   "label": "Items",
    "description": "One row per cost head, grouped by Section (as in the pricing sheet). Costs are per train."
   },
   {
    "fieldname": "default_addon_pct",
    "fieldtype": "Percent",
-   "label": "Default Add-on (Transport) %",
+   "label": "Transport Add-on %",
    "default": "2",
    "description": "Freight, handling and other charges as % of amount. Applied to new rows."
   },
@@ -268,7 +280,7 @@
   {
    "fieldname": "expenses_section",
    "fieldtype": "Section Break",
-   "label": "Other Expenses (manpower, transport, travel...)"
+   "label": "Other Expenses"
   },
   {
    "fieldname": "expenses",
@@ -282,44 +294,16 @@
    "label": "Cost Summary"
   },
   {
-   "fieldname": "total_amount",
-   "fieldtype": "Currency",
-   "label": "Items Amount",
-   "options": "currency",
-   "read_only": 1
-  },
-  {
-   "fieldname": "total_addon",
-   "fieldtype": "Currency",
-   "label": "Items Add-on",
-   "options": "currency",
-   "read_only": 1
-  },
-  {
    "fieldname": "total_item_cost",
    "fieldtype": "Currency",
-   "label": "Total Item Cost",
-   "options": "currency",
-   "read_only": 1
-  },
-  {
-   "fieldname": "manpower_cost",
-   "fieldtype": "Currency",
-   "label": "Manpower",
-   "options": "currency",
-   "read_only": 1
-  },
-  {
-   "fieldname": "general_cost",
-   "fieldtype": "Currency",
-   "label": "Transport, Travel & Other",
+   "label": "Items Cost",
    "options": "currency",
    "read_only": 1
   },
   {
    "fieldname": "total_other_expenses",
    "fieldtype": "Currency",
-   "label": "Total Other Expenses",
+   "label": "Other Expenses",
    "options": "currency",
    "read_only": 1
   },
@@ -331,10 +315,6 @@
    "read_only": 1,
    "bold": 1,
    "description": "Total Item Cost + Total Other Expenses (Optional sections left out)"
-  },
-  {
-   "fieldname": "column_break_summary",
-   "fieldtype": "Column Break"
   },
   {
    "fieldname": "contingency_pct",
@@ -355,25 +335,63 @@
    "label": "Financing Cost %"
   },
   {
+   "fieldname": "include_financing",
+   "fieldtype": "Check",
+   "label": "Add Financing Cost to Total Cost",
+   "default": "0",
+   "depends_on": "eval:doc.financing_pct"
+  },
+  {
    "fieldname": "financing_amount",
    "fieldtype": "Currency",
    "label": "Financing Cost",
    "options": "currency",
-   "read_only": 1
-  },
-  {
-   "fieldname": "include_financing",
-   "fieldtype": "Check",
-   "label": "Add Financing Cost to Total Cost",
-   "default": "0"
+   "read_only": 1,
+   "depends_on": "eval:doc.financing_pct"
   },
   {
    "fieldname": "cost_price",
    "fieldtype": "Currency",
-   "label": "Total Cost incl. Contingencies",
+   "label": "Total Cost with Contingencies",
    "options": "currency",
    "read_only": 1,
    "bold": 1
+  },
+  {
+   "fieldname": "column_break_summary",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "total_amount",
+   "fieldtype": "Currency",
+   "label": "Items Amount",
+   "options": "currency",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "total_addon",
+   "fieldtype": "Currency",
+   "label": "Items Add-on",
+   "options": "currency",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "manpower_cost",
+   "fieldtype": "Currency",
+   "label": "Manpower",
+   "options": "currency",
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "general_cost",
+   "fieldtype": "Currency",
+   "label": "Transport, Travel & Other",
+   "options": "currency",
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "price_section",
@@ -397,7 +415,8 @@
    "fieldname": "round_to",
    "fieldtype": "Select",
    "label": "Round Section Prices To",
-   "options": "\n100\n1000\n10000\n100000"
+   "options": "\n100\n1000\n10000\n100000",
+   "depends_on": "eval:doc.round_to"
   },
   {
    "fieldname": "sales_commission_pct",
@@ -408,6 +427,14 @@
    "fieldname": "sales_commission_amount",
    "fieldtype": "Currency",
    "label": "Sales Commission",
+   "options": "currency",
+   "read_only": 1,
+   "depends_on": "eval:doc.sales_commission_pct"
+  },
+  {
+   "fieldname": "profit_amount",
+   "fieldtype": "Currency",
+   "label": "Profit Margin",
    "options": "currency",
    "read_only": 1
   },
@@ -421,7 +448,8 @@
    "label": "Main Plant Price per Train",
    "options": "currency",
    "read_only": 1,
-   "description": "Sub assemblies priced as Included"
+   "description": "Sub assemblies priced as Included",
+   "depends_on": "eval:doc.main_price && doc.main_price!=doc.selling_price"
   },
   {
    "fieldname": "selling_price",
@@ -430,46 +458,32 @@
    "options": "currency",
    "read_only": 1,
    "bold": 1,
-   "description": "Main plant price plus Separate Line sub assemblies"
+   "description": "Main plant price plus Separate Line sub assemblies",
+   "depends_on": "eval:doc.no_of_trains>1"
   },
   {
    "fieldname": "optional_price",
    "fieldtype": "Currency",
    "label": "Optional Items per Train",
    "options": "currency",
-   "read_only": 1
-  },
-  {
-   "fieldname": "profit_amount",
-   "fieldtype": "Currency",
-   "label": "Profit Margin",
-   "options": "currency",
-   "read_only": 1
-  },
-  {
-   "fieldname": "profit_on_cost_pct",
-   "fieldtype": "Percent",
-   "label": "% of Profit",
-   "read_only": 1
+   "read_only": 1,
+   "depends_on": "eval:doc.optional_price"
   },
   {
    "fieldname": "grand_selling_price",
    "fieldtype": "Currency",
-   "label": "Selling Price, all Trains",
+   "label": "Selling Price",
    "options": "currency",
    "read_only": 1,
    "bold": 1,
    "in_list_view": 1
   },
   {
-   "fieldname": "notes_section",
-   "fieldtype": "Section Break",
-   "label": "Notes"
-  },
-  {
-   "fieldname": "remarks",
-   "fieldtype": "Small Text",
-   "label": "Remarks"
+   "fieldname": "profit_on_cost_pct",
+   "fieldtype": "Percent",
+   "label": "% of Profit",
+   "read_only": 1,
+   "hidden": 1
   }
  ],
  "links": [
@@ -484,7 +498,7 @@
    "group": "Proposal"
   }
  ],
- "modified": "2026-11-12 12:00:00.000000",
+ "modified": "2026-12-29 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlanTech",
  "name": "Estimation",

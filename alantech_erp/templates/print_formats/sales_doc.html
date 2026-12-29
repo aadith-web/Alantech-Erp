@@ -266,7 +266,7 @@
             {% set rows = [("Sales person", seller)] + ([
             ("Terms", doc.payment_terms_template), ("Ref#", ref), ("Place of supply", doc.get("place_of_supply")),
             ("Currency", doc.currency), ("Amount due", m(total - (doc.advance_paid or 0)))] if so else [("Stage",
-            doc.status)]) %}
+            doc.status), ("Reference No", doc.get("alt_quote_reference")), ("Carrier", doc.get("alt_carrier"))]) %}
             {% for label, value in rows %}<tr>
               <td style="padding:2px 0">{{ label }}</td>
               <td class="r" style="padding:2px 0"><b>{{ value or "-" }}</b></td>
@@ -276,6 +276,7 @@
       </tr>
     </table>
 
+    {% if doc.get("alt_subject") %}<div style="margin-top:10px"><b>Subject:</b> {{ doc.alt_subject | e }}</div>{% endif %}
     <table class="items" style="margin-top:12px">
       <thead>
         <tr>
@@ -335,7 +336,11 @@
     </table>
 
     <h3>Terms and conditions</h3>
+    {%- set delivery = (doc.get("alt_delivery_period") or "") | e | replace("\n", "<br>") if not so else "" -%}
+    {%- set payment = (doc.get("alt_payment_terms") or "") | e | replace("\n", "<br>") if not so else "" %}
     {% if doc.terms %}{{ doc.terms }}
+    {% if delivery %}<p><b>Delivery Period:</b> {{ delivery }}</p>{% endif %}
+    {% if payment %}<p><b>Payment Terms:</b> {{ payment }}</p>{% endif %}
     {% elif so %}
     <p>Delivery Terms: Ex-works, India (Kochi)<br>
       Documents: Tax Invoice, Delivery Note (Additional certificates/documents is extra chargeable)<br>
@@ -344,8 +349,8 @@
       items.<br>Looking forward for your business.</p>
     {% else %}
     <p><b>Delivery Terms:</b> Ex-works, Cochin<br>
-      <b>Delivery Period:</b> 5-6 Weeks<br>
-      <b>Payment Terms:</b> 100% advance along with order
+      <b>Delivery Period:</b> {{ delivery or "5-6 Weeks" }}<br>
+      <b>Payment Terms:</b> {{ payment or "100% advance along with order" }}
     </p>
     <p><b>Warranty:</b> Alantech warrants to deliver the products and services in accordance with the Agreement. A
       product is defective only if it is not delivered in accordance with the Agreement due to faulty material, design

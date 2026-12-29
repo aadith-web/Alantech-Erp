@@ -48,6 +48,7 @@ def validate(doc, method=None):
 	keep_deal_on_revision(doc)
 	validate_estimation(doc)
 	link_technical_offer(doc)
+	check_estimation_price(doc)
 	track_approval(doc)
 
 
@@ -57,17 +58,24 @@ def assign_approvers(doc):
 	Levels 2 and 3 are picked in the approval popups (roles of the workflow's Approval Steps).
 
 	The picker is pre-filled with the creator's tree manager when it is empty (sales/approval_routing.py).
+	A Sales Manager's own quotation goes to another Sales Manager: pre-filled when there is only one other,
+	else picked in the popup.
 	"""
-	from alantech_erp.sales.approval_routing import route_picked, step_for
+	from alantech_erp.sales.approval_routing import other_approver, route_picked, step_for
 	from alantech_erp.sales.hierarchy import approvers_for, sales_person_of_user
 
 	owner = doc.owner or frappe.session.user
 	person = sales_person_of_user(owner)
 	doc.alt_sales_person = person.name if person else None
 	tree_level_1, _tree_level_2 = approvers_for(owner)
+	step = step_for("Quotation", "Pending Manager Approval")
+	role = (step or {}).get("role")
+	if doc.get("alt_sales_manager") == owner:  # e.g. a manager's copy of a quotation they approved
+		doc.alt_sales_manager = None
 	if not doc.get("alt_sales_manager"):
-		doc.alt_sales_manager = tree_level_1
-	doc.alt_level_1_user = route_picked(doc, step_for("Quotation", "Pending Manager Approval"))
+		by_approver = role and role in frappe.get_roles(owner)
+		doc.alt_sales_manager = other_approver(role, owner) if by_approver else tree_level_1
+	doc.alt_level_1_user = route_picked(doc, step)
 
 
 def check_approver(doc, field, level):
@@ -575,6 +583,57 @@ def validate_estimation(doc):
 				frappe.bold(doc.alt_estimation), frappe.bold(est.customer), frappe.bold(doc.party_name)
 			),
 			title=_("Wrong Estimation"),
+		)
+
+
+def check_estimation_price(doc):
+	"""The quotation against its Estimation, before tax and after discount. Below the Selling Price: a warning on
+	save. Below the cost: it cannot be sent for approval (or submitted, where the workflow is off)."""
+	if not doc.get("alt_estimation") or doc.docstatus == 2:
+		return
+	before = doc.get_doc_before_save()
+	old = before.get("workflow_state") if before else None
+	if workflow_is_active():
+		if doc.docstatus != 0 or (doc.get("workflow_state") not in (None, "", DRAFT, REJECTED, PENDING_MANAGER)):
+			return  # approved prices are fixed
+		sending = doc.get("workflow_state") == PENDING_MANAGER and old != PENDING_MANAGER
+		if doc.get("workflow_state") == PENDING_MANAGER and not sending:
+			return
+	else:
+		sending = doc.docstatus == 1
+
+	est = frappe.db.get_value(
+		"Estimation", doc.alt_estimation, ["currency", "cost_price", "grand_selling_price", "no_of_trains"], as_dict=True
+	)
+	if not est:
+		return
+	quoted, rate = flt(doc.net_total), 1
+	if est.currency != doc.currency:
+		from erpnext.setup.utils import get_exchange_rate
+
+		rate = flt(get_exchange_rate(est.currency, doc.currency, doc.transaction_date))
+		if not rate:
+			return  # no exchange rate: cannot be compared
+	price = flt(est.grand_selling_price) * rate
+	cost = flt(est.cost_price) * max(cint(est.no_of_trains), 1) * rate
+	link = get_link_to_form("Estimation", doc.alt_estimation)
+	if quoted < cost - 1:
+		message = _("The quotation total before tax is below the cost of Estimation {0}.").format(link)
+		if sending:
+			frappe.throw(
+				message + " " + _("Raise the price or reduce the discount before sending it for approval."),
+				title=_("Below Cost"),
+			)
+		frappe.msgprint(message + " " + _("It cannot be sent for approval at this price."), title=_("Below Cost"), indicator="red")
+	elif quoted < price - 1 and not sending:
+		frappe.msgprint(
+			_("The quotation total before tax is {0}, below the estimation price {1} ({2}).").format(
+				frappe.bold(frappe.format_value(quoted, {"fieldtype": "Currency"}, currency=doc.currency)),
+				frappe.bold(frappe.format_value(price, {"fieldtype": "Currency"}, currency=doc.currency)),
+				link,
+			),
+			title=_("Below Estimation Price"),
+			indicator="orange",
 		)
 
 

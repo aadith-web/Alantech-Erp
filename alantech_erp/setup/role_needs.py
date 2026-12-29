@@ -31,7 +31,7 @@ LOOK = {"select", "read"}
 SELF_SERVICE = {"Employee", "All", "Desk User", "Guest"}
 
 # A quotation the client wants changed is cancelled by the workflow and amended by the same person
-MORE = {("Quotation", "Sales User"): {"amend"}}
+MORE = {("Quotation", "Sales User"): {"amend"}, ("Quotation", "Sales Manager"): {"amend"}}
 
 ADMIN_DELETES = ("Lead",)
 

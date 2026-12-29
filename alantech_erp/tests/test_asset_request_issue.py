@@ -102,6 +102,18 @@ class TestAssetRequestIssue(IntegrationTestCase):
 		self.assertEqual([a["asset"] for a in past["assets"]], [asset])
 		self.assertRaises(frappe.ValidationError, frappe.get_doc("Asset Request", request.name).cancel)
 
+	def test_state_for_hand_over(self):
+		"""Hand over on the employee profile: how many are free, and the asset when it is the only one."""
+		request = self.approve(self.request())  # nothing free: it waits
+		state = lambda: issue.get_state(request.name)
+		self.assertEqual((state()["can_give"], state()["free_count"], state()["free"]), (True, 0, None))
+		asset = self.asset("ONE")
+		self.assertEqual((state()["free_count"], state()["free"], state()["employee"]), (1, asset, EMPLOYEE))
+		self.asset("TWO")
+		self.assertEqual((state()["free_count"], state()["free"]), (2, None))
+		issue.give_asset(request.name, asset)
+		self.assertEqual((state()["can_give"], state()["done"][0]), (False, "Asset Movement"))
+
 	def test_rejected(self):
 		self.asset("ONE")
 		doc = self.request()

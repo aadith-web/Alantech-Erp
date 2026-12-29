@@ -40,8 +40,7 @@ frappe.ui.form.on("Employee", {
 			const handover = "Employee Asset Handover";
 
 			if (frappe.model.can_create(handover)) {
-				// only HR issues assets; an employee's own handover is a Receipt
-				if (frm.doc.status === "Active" && frappe.model.can_submit(handover)) {
+				if (frm.doc.status === "Active") {
 					frm.add_custom_button(__("Issue Asset"), () =>
 						frappe.new_doc(handover, { transaction_type: "Issue", employee: frm.doc.name }), __("Assets"));
 				}

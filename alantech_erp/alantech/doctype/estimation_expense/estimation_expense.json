@@ -37,7 +37,8 @@
    "fieldtype": "Link",
    "label": "Sub Assembly",
    "options": "Sub Assembly",
-   "read_only": 1
+   "read_only": 1,
+   "hidden": 1
   },
   {
    "fieldname": "column_break_qty",
@@ -86,7 +87,7 @@
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "modified": "2026-11-03 14:30:00.000000",
+ "modified": "2026-12-29 19:00:00.000000",
  "field_order": [
   "expense_type",
   "description",

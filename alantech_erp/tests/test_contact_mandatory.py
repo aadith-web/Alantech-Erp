@@ -42,7 +42,7 @@ class TestContactMandatory(TestCase):
 		return frappe.get_doc(doc).insert()
 
 	def test_each_field_is_needed(self):
-		for field in cm.MANDATORY:
+		for field in (*cm.MANDATORY, *cm.TABLES):
 			with self.assertRaises(frappe.MandatoryError, msg=field):
 				self._save_as_user(**{k: v for k, v in FULL.items() if k != field})
 

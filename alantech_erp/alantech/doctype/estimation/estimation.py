@@ -4,8 +4,9 @@
 """Estimation: the cost sheet of a plant for a Customer (Company or Individual).
 
 Built as Plant Assembly -> Sub Assemblies (sections) -> free-text Items, plus Other Expenses
-(manpower, transport, travel...), like the water treatment costing workbook. Items are typed text,
-never Item master records: no stock, warehouse or valuation impact. All costs are per train:
+(manpower, transport, travel...), like the water treatment costing workbook. An item row is typed text; an Item
+of the Item master can be picked on it to fill its description, unit and cost (item_cost), with no stock,
+warehouse or valuation impact. All costs are per train:
 
     item:      Amount = Qty x Unit Cost;  Add-on = Amount x Add-on %;  Amount incl. Add-on
     expense:   Amount = Qty x Rate  (tagged to a section, or untagged = general to the plant)
@@ -26,7 +27,9 @@ never Item master records: no stock, warehouse or valuation impact. All costs ar
 
 Flow: Lead -> Customer -> Estimation (optional, Sales Manager) -> Technical Offer -> Quotation
 -> approval up the sales hierarchy -> client -> Sales Order. Once submitted the Estimation is fixed;
-a revised quotation keeps the same Estimation. The Deal is created from the Quotation.
+a revised quotation keeps the same Estimation. The Deal is created from the Quotation. A quotation made from it is
+warned about below the Selling Price and cannot go for approval below the cost (sales/quotation.py
+check_estimation_price).
 """
 
 import frappe
@@ -331,6 +334,44 @@ class Estimation(Document):
 	def check_draft(self):
 		if self.docstatus != 0:
 			frappe.throw(_("Only a draft Estimation can be changed."))
+
+
+@frappe.whitelist()
+def item_cost(item_code: str, currency: str | None = None, company: str | None = None, date: str | None = None) -> dict:
+	"""Description, unit, make and unit cost of an Item for an item row. Cost: the last purchase rate, else the
+	valuation rate, else a buying Item Price; per stock unit, in the estimation's currency. 0 when none is known."""
+	from erpnext.setup.utils import get_exchange_rate
+
+	frappe.has_permission("Estimation", "write", throw=True)
+	item = frappe.get_cached_doc("Item", item_code)
+	item.check_permission("read")
+	company = company or frappe.defaults.get_user_default("Company")
+	company_currency = frappe.get_cached_value("Company", company, "default_currency") if company else None
+	currency = currency or company_currency
+
+	rate, source, rate_currency = flt(item.last_purchase_rate), _("last purchase rate"), company_currency
+	if not rate:
+		rate, source = flt(item.valuation_rate), _("valuation rate")
+	if not rate:
+		price = frappe.get_all(
+			"Item Price",
+			filters={"item_code": item_code, "buying": 1, "uom": ["in", [item.stock_uom, "", None]]},
+			fields=["price_list_rate", "currency"],
+			order_by="valid_from desc, modified desc",
+			limit=1,
+		)
+		if price:
+			rate, source, rate_currency = flt(price[0].price_list_rate), _("buying price list"), price[0].currency
+	if rate and currency and rate_currency and currency != rate_currency:
+		rate *= flt(get_exchange_rate(rate_currency, currency, date))
+	description = frappe.utils.strip_html(item.description or "").strip()
+	return {
+		"cost_head": description if description and description != item.item_code else item.item_name,
+		"uom": item.stock_uom,
+		"make": item.brand,
+		"unit_cost": flt(rate, 2),
+		"source": source if rate else None,
+	}
 
 
 @frappe.whitelist()

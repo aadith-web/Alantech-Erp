@@ -18,8 +18,6 @@ self-service and the workflows, so the desk is trimmed instead, per user, in the
 * Items: a workbook row is shown only to the designations it names. A section's own "Dashboard"
   (not in the workbook) stays while its section still shows a link; other items the workbook
   does not list are left to permissions. A section left with no link is dropped.
-  SELF_SERVICE_ITEMS are shown to every designation, whatever the workbook says: the employee opens
-  them for their own records only (the DocType's permission hooks limit the rows).
 * Modules: a designation with no item at all in a workbook module has no access to it. Its
   sidebars (MODULES: Sales & CRM and ERPNext's CRM for "CRM"; HR & Payroll for "HRMS & Payroll"),
   its workspaces (so the awesomebar no longer offers "Open CRM Workspace"), its app-rail entries
@@ -46,11 +44,6 @@ EXEMPT_ROLES = {"System Manager"}
 MODULES = {
 	"HR & Payroll": {"HR and Payroll"},
 	"Sales & CRM": {"Sales and CRM", "CRM"},
-}
-# (link_type, link_to) every employee keeps, because the DocType's permission hooks show them only
-# their own records. Kept here and not in the workbook JSON, which is regenerated from the .xlsx.
-SELF_SERVICE_ITEMS = {
-	"HR & Payroll": {("DocType", "Employee Asset Handover")},
 }
 SECTION_DASHBOARD_LABEL = "Dashboard"
 NOT_LINKS = ("Section Break", "Spacer")
@@ -116,12 +109,9 @@ def _is_link(item):
 	return item.get("type") not in NOT_LINKS
 
 
-def _decide(item, rules, designation, self_service=()):
+def _decide(item, rules, designation):
 	"""True (keep), False (hide) or None (section dashboard: decided by its section)."""
-	key = (item.get("link_type"), item.get("link_to"))
-	if key in self_service:
-		return True
-	row = rules.get(key)
+	row = rules.get((item.get("link_type"), item.get("link_to")))
 	if row:
 		return designation in row["designations"]
 	if item.get("link_type") == "Dashboard" and item.get("label") == SECTION_DASHBOARD_LABEL:
@@ -132,7 +122,6 @@ def _decide(item, rules, designation, self_service=()):
 def filter_items(items, sidebar, designation):
 	"""The items of `sidebar` the designation keeps (see the module docstring)."""
 	rules = item_rules(sidebar)
-	self_service = SELF_SERVICE_ITEMS.get(sidebar, ())
 
 	# group the flat list into [section break or None, [items]]
 	sections, current = [], [None, []]
@@ -146,7 +135,7 @@ def filter_items(items, sidebar, designation):
 
 	out = []
 	for head, members in sections:
-		decided = [(item, _decide(item, rules, designation, self_service) if _is_link(item) else True) for item in members]
+		decided = [(item, _decide(item, rules, designation) if _is_link(item) else True) for item in members]
 		has_link = any(keep and _is_link(item) for item, keep in decided)
 		kept = [item for item, keep in decided if keep or (keep is None and has_link)]
 		if head is None:
