@@ -1234,12 +1234,17 @@ function alt_digits_only(control) {
 // changed: the item is added to the rendered sidebar, and the panel is shown in the content column
 // in place of the section Vue renders. Server: employee_uniform_issue.get_employee_uniforms.
 // Same approach as employee_company_policy_list.js, with its own class names.
+// Header button: HR gets "Issue Uniform"; an employee on their own profile gets "Request Uniform", which
+// sends a Uniform Reissue Request to HR (uniform_reissue_request.request_uniform). The button is only the
+// way in: the server checks every permission again.
 (() => {
 	if (window.__alt_uniform_profile) return;
 	window.__alt_uniform_profile = true;
 
 	const METHOD = "alantech_erp.alantech.doctype.employee_uniform_issue.employee_uniform_issue.get_employee_uniforms";
-	const REQUEST_METHOD = "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_employee_requests";
+	const REQUEST_MODULE = "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request";
+	const REQUEST_METHOD = `${REQUEST_MODULE}.get_employee_requests`;
+	const HR_ROLES = ["HR User", "HR Manager", "System Manager"]; // HR_ROLES of uniform_reissue_request.py
 	const ISSUE_DOCTYPE = "Employee Uniform Issue";
 	const REQUEST_DOCTYPE = "Uniform Reissue Request";
 	const LABEL = "Uniform";
@@ -1413,9 +1418,10 @@ function alt_digits_only(control) {
 				? list_of(rows.map(issue_row))
 				: text("p", "text-p-base text-ink-gray-5", __("No uniform has been issued to this employee."))));
 
-			parts.push(section(`${__("Reissue Requests")} (${requests.length})`, requests.length
+			const own = is_own_view(employee);
+			parts.push(section(`${own ? __("Uniform Requests") : __("Reissue Requests")} (${requests.length})`, requests.length
 				? list_of(requests.map(request_row))
-				: text("p", "text-p-base text-ink-gray-5", __("No reissue request."))));
+				: text("p", "text-p-base text-ink-gray-5", own ? __("No uniform request.") : __("No reissue request."))));
 
 			panel.replaceChildren(...parts);
 		}).catch(() => {
@@ -1436,9 +1442,56 @@ function alt_digits_only(control) {
 		return list;
 	}
 
-	// Heading with the count and "Issue Uniform" for users who may create an Employee Uniform Issue.
-	// No "Request Reissue" button here. The button only opens a new record for this employee; saving is
-	// checked by the server.
+	// The signed-in user, not HR, on their own profile: they request a uniform instead of issuing one.
+	// Also for the store and other designations that may create an issue: not to themselves from here.
+	function is_own_view(employee) {
+		return !frappe.user.has_role(HR_ROLES) && !!employee && frappe.boot.alantech_employee === employee;
+	}
+
+	// "Request Uniform": the request is created for the signed-in employee and sent to HR in one step
+	function ask_uniform(employee) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Request Uniform"),
+			fields: [
+				{
+					fieldname: "uniform_item", fieldtype: "Link", options: "Item", label: __("Uniform Item"), reqd: 1,
+					only_select: 1, get_query: () => ({ query: `${REQUEST_MODULE}.uniform_item_query` }),
+				},
+				{ fieldname: "size", fieldtype: "Data", label: __("Size") },
+				{ fieldname: "qty", fieldtype: "Float", label: __("Qty"), default: 1, reqd: 1, non_negative: 1 },
+				{
+					fieldname: "reason", fieldtype: "Select", label: __("Reason"), reqd: 1,
+					options: ["", "Damage", "Lost", "Size Issue", "Stain", "Torn", "Other"], // REASONS on the server
+				},
+				{ fieldname: "reason_detail", fieldtype: "Small Text", label: __("Reason in Detail"), reqd: 1 },
+				{ fieldname: "photo", fieldtype: "Attach Image", label: __("Photo") },
+			],
+			primary_action_label: __("Submit Request"),
+			primary_action(values) {
+				dialog.disable_primary_action();
+				frappe
+					.xcall(`${REQUEST_MODULE}.request_uniform`, values)
+					.then(() => {
+						dialog.hide();
+						frappe.show_alert({ message: __("Request sent to HR for approval."), indicator: "green" });
+						reload(employee);
+					})
+					.catch(() => dialog.enable_primary_action());
+			},
+		});
+		dialog.show();
+	}
+
+	// Read the lists again; the open panel is drawn again when it still shows this employee
+	function reload(employee) {
+		cache = { employee: null, rows: null, requests: null };
+		const panel = panel_open && open_column?.querySelector(":scope > .alt-uf-panel");
+		if (panel && employee_from_route() === employee) render(panel, employee);
+	}
+
+	// Heading with the count and one button: "Request Uniform" on the user's own profile, otherwise
+	// "Issue Uniform" for users who may create an Employee Uniform Issue (opens a new record for this
+	// employee; saving is checked by the server).
 	function head_row(count, employee) {
 		const row = text("div", "flex items-center justify-between gap-3 flex-wrap");
 		row.append(text("div", "text-p-lg font-semibold text-ink-gray-8", `${LABEL} (${count})`));
@@ -1450,7 +1503,11 @@ function alt_digits_only(control) {
 			button.addEventListener("click", onclick);
 			return button;
 		};
-		if (frappe.model.can_create(ISSUE_DOCTYPE)) {
+		if (is_own_view(employee)) {
+			if (frappe.model.can_create(REQUEST_DOCTYPE)) {
+				actions.append(link(__("Request Uniform"), () => ask_uniform(employee)));
+			}
+		} else if (frappe.model.can_create(ISSUE_DOCTYPE)) {
 			actions.append(link(__("Issue Uniform"), () => frappe.new_doc(ISSUE_DOCTYPE, { employee })));
 		}
 		row.append(actions);
@@ -1494,6 +1551,17 @@ function alt_digits_only(control) {
 		item.addEventListener("click", () => frappe.set_route("Form", ISSUE_DOCTYPE, row.name));
 		return item;
 	}
+
+	// Back on a profile (e.g. from a request HR just approved, or an issue just submitted): the lists and
+	// their statuses are read again
+	function on_route() {
+		const employee = employee_from_route();
+		if (employee) reload(employee);
+	}
+	(function bind() {
+		if (window.frappe?.router?.on) frappe.router.on("change", on_route);
+		else setTimeout(bind, 50);
+	})();
 
 	// Clicks outside the profile island (the form's own tabs such as Profile or Personal, the page
 	// header) show a different page section, so the panel closes and the sidebar goes back to that choice

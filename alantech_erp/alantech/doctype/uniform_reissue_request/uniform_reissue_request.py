@@ -9,6 +9,9 @@ issued: the store opens "Issue Uniform", which makes an Employee Uniform Issue w
 Request"; submitting it posts the Stock Entry (stock ledger + register) and sets the request to
 Issued. Cancelling that issue puts the request back to Approved.
 
+The employee also raises it from their profile (Uniform > Request Uniform, request_uniform below), which
+creates the request and sends it for approval in one step.
+
 Flow 2, HR direct issue: an Employee Uniform Issue with Source "Direct" (no request). Reason and
 Reason in Detail are mandatory there too (employee_uniform_issue.py).
 
@@ -147,7 +150,8 @@ class UniformReissueRequest(Document):
 	@frappe.whitelist()
 	def send_for_approval(self):
 		self.check_permission("write")
-		if self.status != DRAFT:
+		# the stored status, not only the one the form sent: a decided request is never sent again
+		if self.status != DRAFT or frappe.db.get_value(DOCTYPE, self.name, "status") != DRAFT:
 			throw(_("Only a Draft request can be sent for approval."))
 		self.set_status(PENDING)
 		from alantech_erp.alantech.doctype.notification_email_template.notification_email_template import (
@@ -527,6 +531,24 @@ def has_permission(doc, ptype=None, user=None, debug=False):
 	if not doc.get("employee"):
 		return ptype in ("create", "read", "select", "write")  # a new request before the employee is picked
 	return doc.employee in own_employees(user)
+
+
+@frappe.whitelist(methods=["POST"])
+def request_uniform(uniform_item, qty=1, reason=None, reason_detail=None, size=None, photo=None):
+	"""Employee profile, Uniform section, "Request Uniform": the signed-in employee's own request, sent
+	to HR for approval in one step (Draft -> Pending). The employee is taken from the session, never from
+	the caller. The DocType's permissions and validations apply, as on the form."""
+	employee = frappe.db.get_value("Employee", {"user_id": frappe.session.user, "status": "Active"}, "name")
+	if not employee:
+		throw(_("Your user is not linked to an Active employee. Contact HR."))
+	doc = frappe.new_doc(DOCTYPE)
+	doc.update({
+		"employee": employee, "uniform_item": uniform_item, "size": size, "qty": flt(qty),
+		"reason": reason, "reason_detail": reason_detail, "photo": photo,
+	})
+	doc.insert()
+	doc.send_for_approval()
+	return doc.name
 
 
 @frappe.whitelist()
