@@ -108,7 +108,7 @@ def _past_requests(employee: str) -> list[dict]:
 
 
 def _given(requests: list[str], employee: str) -> dict:
-	"""{Issue request: the assets its submitted Asset Movement gave the employee}"""
+	"""{Issue request: the assets its submitted Asset Movement, or handover (grouped), gave the employee}"""
 	if not requests:
 		return {}
 	out = {}
@@ -126,6 +126,15 @@ def _given(requests: list[str], employee: str) -> dict:
 		as_dict=True,
 	):
 		out.setdefault(row.pop("reference_name"), []).append(row)
+	for item in _handover_items(employee, "Issue"):
+		if item.asset_request in requests:
+			out.setdefault(item.asset_request, []).append(
+				frappe._dict(
+					asset=item.asset,
+					asset_name=frappe.db.get_value("Asset", item.asset, "asset_name"),
+					transaction_date=item.date,
+				)
+			)
 	return out
 
 

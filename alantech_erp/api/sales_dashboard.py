@@ -63,6 +63,7 @@ from alantech_erp.sales import forecast
 MANAGER_ROLES = {"Sales Manager", "System Manager"}
 OPEN_OPPORTUNITY = ["Open", "Replied", "Quotation"]
 WON_OPPORTUNITY = "Converted"
+LOST_OPPORTUNITY = "Lost"
 OPEN_LEAD_EXCLUDED = ["Converted", "Do Not Contact", "Opportunity", "Quotation", "Lost Quotation", "Inactive"]
 CONVERTED_LEAD = ["Opportunity", "Quotation", "Converted", "Lost Quotation"]
 OPEN_QUOTATION = ["Open", "Replied"]
@@ -356,69 +357,51 @@ def _open_opportunities(ctx):
 	)
 
 
-def _stage_order():
-	"""({stage: position in the pipeline}, [CRM Settings stages in that order, without the lost ones]).
-
-	By probability; stages with the same one in the order of the CRM Settings > Deal Stages table."""
-	from alantech_erp.sales import LOST_STAGES
-	from alantech_erp.sales.forecast import stage_settings
-
-	stages = frappe.get_all("Sales Stage", fields=["name", "alt_default_probability"]) if frappe.db.exists(
-		"DocType", "Sales Stage"
-	) else []
-	from alantech_erp.sales.forecast import stage_settings
-
-	# order = {s.name: flt(s.get("alt_default_probability")) for s in stages}
-	# order.update({stage: probability for stage, (_category, probability) in stage_settings().items()})  # CRM Settings
-	# return order
-	configured = stage_settings()
-	probability = {s.name: flt(s.get("alt_default_probability")) for s in stages}
-	probability.update({stage: value for stage, (_category, value) in configured.items()})
-	table = {stage: i for i, stage in enumerate(configured)}
-	ordered = sorted(probability, key=lambda s: (probability[s], table.get(s, len(table)), s))
-	return {stage: i for i, stage in enumerate(ordered)}, [s for s in ordered if s in table and s not in LOST_STAGES]
-
-
 def _pipeline(ctx, opportunities):
-	"""Total value and funnel of the open Deals and the won ones (their Sales Order is submitted)."""
-	won = rows(ctx, "Opportunity", ["sales_stage", "status", "base_opportunity_amount"],
-		[["status", "=", WON_OPPORTUNITY], ["sales_stage", "is", "set"]])
-	deals = [*opportunities, *won]
-	return {"total": sum(flt(o.base_opportunity_amount) for o in deals), "stages": _funnel(ctx, deals)}
+	"""Total value of the open Deals and the won ones (their Sales Order is submitted), and the funnel, which has
+	the lost ones too."""
+	fields = ["sales_stage", "status", "base_opportunity_amount"]
+	over = rows(ctx, "Opportunity", fields, [["status", "in", [WON_OPPORTUNITY, LOST_OPPORTUNITY]], ["sales_stage", "is", "set"]])
+	won = [o for o in over if o.status == WON_OPPORTUNITY]
+	return {
+		"total": sum(flt(o.base_opportunity_amount) for o in [*opportunities, *won]),
+		"stages": _funnel(ctx, [*opportunities, *over]),
+	}
 
 
-def _funnel(ctx, opportunities):
-	"""Open and won Deals as a funnel: a stage's count and value are the Deals that reached it, so those now in
-	it and in every later stage. in_stage / in_stage_value: only the Deals now in it."""
-	if not opportunities:
+def _funnel(ctx, deals):
+	"""Deals by stage as Zoho CRM's funnel: its stages in its order (sales FUNNEL_STAGES), each with the Deals
+	that are in it now. A stage a user added, and Deals without one, come after them while they have Deals.
+
+	A Deal marked Lost on itself keeps the stage it was in; it counts as Closed Lost."""
+	from alantech_erp.sales import FUNNEL_STAGES, LOST_STAGES, STAGE_LOST, STAGE_REVISION
+
+	own_lost = [s for s in (STAGE_REVISION, *LOST_STAGES) if s != STAGE_LOST]  # shown in their own band
+
+	if not deals:
 		return []
-	order, configured = _stage_order()
-	no_stage = _("No Stage")
-	# every stage of the pipeline is a step, also one with no Deal in it now
-	groups = {stage: [] for stage in configured}
-	for o in opportunities:
-		groups.setdefault(o.sales_stage or no_stage, []).append(o)
+	groups = {stage: [] for stage in FUNNEL_STAGES}
+	for o in deals:
+		stage = o.sales_stage or ""
+		if o.status == LOST_OPPORTUNITY and stage not in own_lost:
+			stage = STAGE_LOST
+		groups.setdefault(stage, []).append(o)
 
-	open_deals = {"status": ["in", [*OPEN_OPPORTUNITY, WON_OPPORTUNITY]]}
-	out, reached, later = [], [], []
-	for stage in sorted(groups, key=lambda s: (order.get(s, -1), s), reverse=True):  # last stage first
-		here = groups[stage]
-		reached = here + reached
-		known = stage in order
-		later = [stage, *later]
+	out = []
+	for stage, here in groups.items():
+		if stage == STAGE_LOST:
+			filters = {"status": LOST_OPPORTUNITY, "sales_stage": ["not in", own_lost]}
+		elif stage in own_lost:
+			filters = {"status": ["!=", "Closed"], "sales_stage": stage}
+		else:
+			filters = {"status": ["in", [*OPEN_OPPORTUNITY, WON_OPPORTUNITY]], "sales_stage": stage or ["is", "not set"]}
 		out.append({
-			"stage": stage,
-			"count": len(reached),
-			"value": sum(flt(o.base_opportunity_amount) for o in reached),
-			"in_stage": len(here),
-			"in_stage_value": sum(flt(o.base_opportunity_amount) for o in here),
-			# Deals without a stage come first: that step is every open Deal
-			"route": route(ctx, "Opportunity", {**open_deals, **({"sales_stage": ["in", later]} if known else {})},
-				[o.name for o in reached]),
-			"in_stage_route": route(ctx, "Opportunity",
-				{**open_deals, "sales_stage": stage if known else ["is", "not set"]}, [o.name for o in here]),
+			"stage": stage or _("No Stage"),
+			"count": len(here),
+			"value": sum(flt(o.base_opportunity_amount) for o in here),
+			"route": route(ctx, "Opportunity", filters, [o.name for o in here]),
 		})
-	return out[::-1]
+	return out
 
 
 def _party(row):

@@ -65,7 +65,15 @@ def keeps_stage(stage, deal):
 		return True
 	if stage == STAGE_LOST and deal.sales_stage in LOST_STAGES:
 		return True
-	return deal.status == "Lost" and stage not in LOST_STAGES
+	return deal.status == "Lost" and stage not in LOST_STAGES and not awaits_revision(deal)
+
+
+def awaits_revision(deal):
+	"""Revised required counts as lost (Zoho CRM's mapping) only until the revised quotation moves on: the Deal
+	then opens again. Not one that was Set as Lost on the Deal itself, which has a Lost Reason."""
+	return deal.sales_stage == STAGE_REVISION and not (
+		deal.get("name") and frappe.db.exists("Opportunity Lost Reason Detail", {"parenttype": "Opportunity", "parent": deal.name})
+	)
 
 
 WON_STATUS = "Converted"  # the Sales Order is submitted (ERPNext sets it too)
