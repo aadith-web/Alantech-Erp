@@ -11,7 +11,7 @@ frappe.ui.form.on("Employee", {
 		alt_notice_period.render(frm);
 		alt_hr_only_sections(frm);
 		alt_salutation_in_first_name(frm);
-		alt_auto_grow.setup(frm);
+		alt_auto_grow.setup();
 		alt_help_tooltips.apply(frm);
 		alt_uniform_deduction(frm);
 		if (frm.is_new()) {
@@ -174,9 +174,8 @@ function alt_salutation_in_first_name(frm) {
 	alantech.salutation_in_first_name(frm);
 }
 
-// Job Description (Text Editor), Family Background and Health Details (Small Text) grow with
-// their text. Job Description: taller and wider, up to the column width. Family Background and
-// Health Details: full column width, taller as lines are added.
+// Job Description (Text Editor) grows with its text: taller and wider, up to the column width.
+// Text areas grow on every form: alantech_desk.css, "Text areas".
 // The CSS is added here, not in alantech_desk.css: that file is loaded without a version tag,
 // so browsers keep an old copy after a rebuild.
 // Field help texts (descriptions) shown as a tooltip on hover over the field, not under it.
@@ -210,23 +209,9 @@ const alt_help_tooltips = {
 
 const alt_auto_grow = {
 	EDITORS: ["custom_job_description"],
-	TEXTAREAS: ["family_background", "health_details"],
 
-	setup(frm) {
+	setup() {
 		this.add_style();
-		// browsers without field-sizing (Firefox): grow the height from the script
-		if (CSS.supports("field-sizing", "content")) return;
-		this.TEXTAREAS.forEach((fieldname) => {
-			const $input = frm.fields_dict[fieldname]?.$input;
-			if (!$input || $input.data("alt-auto-grow")) return;
-			const fit = () => {
-				const el = $input.get(0);
-				el.style.height = "auto";
-				el.style.height = `${el.scrollHeight + 2}px`;
-			};
-			$input.data("alt-auto-grow", true).on("input", fit);
-			setTimeout(fit, 0);
-		});
 	},
 
 	add_style() {
@@ -234,7 +219,6 @@ const alt_auto_grow = {
 		const scoped = (names, inner) =>
 			names.map((n) => `.frappe-control[data-fieldname="${n}"] ${inner}`).join(", ");
 		const editors = this.EDITORS;
-		const textareas = this.TEXTAREAS;
 		$("<style id='alt-auto-grow-style'>")
 			.text(
 				`
@@ -244,12 +228,6 @@ ${scoped(editors, ".control-input-wrapper")} {
 ${scoped(editors, ".ql-toolbar.ql-snow")} { width: 0; min-width: 100%; }
 ${scoped(editors, ".ql-editor")} {
 	height: auto !important; min-height: 4.5em; resize: none; overflow-wrap: anywhere;
-}
-${scoped(textareas, "textarea")} {
-	field-sizing: content;
-	height: auto !important; min-height: 4.5em; max-height: none;
-	width: 100%;
-	resize: none; overflow: hidden; overflow-wrap: anywhere;
 }
 `
 			)

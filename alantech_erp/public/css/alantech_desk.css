@@ -513,20 +513,6 @@ html[data-theme="dark"] input[type="checkbox"]:checked {
 	margin-top: 0 !important;
 }
 
-/* a browser without field-sizing keeps the fixed height, with the resize handle */
-@supports (field-sizing: content) {
-	.std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section)>.section-body>.form-column:not(.hide-control)>form>.frappe-control[data-fieldtype="Small Text"] textarea.form-control {
-		field-sizing: content;
-		height: auto !important;
-		min-height: var(--at-input-h, 30px);
-		padding-block: 4px;
-		line-height: 20px;
-		resize: none;
-		overflow: hidden;
-		overflow-wrap: anywhere;
-	}
-}
-
 .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section)>.section-body>.form-column>.column-label {
 	display: block;
 	margin-bottom: 12px;
@@ -2594,21 +2580,12 @@ body .dock .dock-item.sidebar-notification {
 	color: var(--text-color) !important;
 }
 
-/* ---- Description, Reason, Notes and Remarks text areas (every form, drawer, dialog and row popup) ----------------------------
-   One grid cell wide and one input high, like the fields beside it; only the height grows, with the
-   text. Browsers without field-sizing: description_auto_grow.js sets the height.
-   Rich text descriptions (Text Editor) and cells typed in the child table itself are not touched.
-   !important: alantech_branding gives long text two columns and a fixed 126px height. */
-:is(.page-container, .modal) .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) {
-	grid-column: auto !important;
-}
-
-/* in the form grid every field takes two row tracks, label and input (alantech_add_edit.css) */
-.page-container .form-layout .section-body :is(.form-column, .form-column > form)>.frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]) {
-	grid-row: span 2 !important;
-}
-
-:is(.page-container, .modal) .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) textarea.form-control {
+/* ---- Text areas: Small Text, Text, Long Text (every form, drawer, dialog and row popup) ----------------------------
+   One input high to start with, like the fields beside them; only the height grows, with the text.
+   Browsers without field-sizing: description_auto_grow.js sets the height.
+   Not touched: rich text (Text Editor), code, cells typed in the child table or report itself.
+   !important: alantech_branding gives long text a fixed 126px height, Frappe an inline 150 / 300px. */
+:is(.page-container, .modal) .frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *, .datatable *) textarea.form-control {
 	--alt-desc-h: var(--at-input-h, 30px);
 	field-sizing: content;
 	box-sizing: border-box;
@@ -2620,18 +2597,49 @@ body .dock .dock-item.sidebar-notification {
 	padding-block: calc((var(--alt-desc-h) - 22px) / 2) !important;
 	line-height: 20px !important;
 	resize: none;
-	overflow: hidden;
+	/* scrolls only where a form sets a max height (Asset Request, Notification Log) */
+	overflow: hidden auto;
 	overflow-wrap: anywhere;
 }
 
+/* a max height from the DocType field (inline, e.g. 3rem) would stop it growing after two lines */
+:is(.page-container, .modal) .frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *, .datatable *) textarea.form-control[style*="max-height"] {
+	max-height: none !important;
+}
+
 /* the row popup has its own, taller inputs (alantech_grid_row_popup.css) */
-:is(.page-container, .modal) .form-in-grid .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) textarea.form-control {
+:is(.page-container, .modal) .form-in-grid .frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *, .datatable *) textarea.form-control {
 	--alt-desc-h: var(--agp-field-h, 40px);
 }
 
-/* Employee Asset Handover > More Info > Remarks: half the form wide (20px: the form grid's gap) and
-   three lines high to start with; it still grows with its text. Full width on phones. */
-.page-container[data-page-route="Employee Asset Handover"] .form-layout .frappe-control[data-fieldname="remarks"][data-fieldtype="Small Text"] {
+/* The form grid kept two visual rows free for a tall text area: now one, as for every other field
+   (two tracks, label and input; a section with an HTML field has no shared tracks: alantech_add_edit.css) */
+.page-container .form-layout .section-body :is(.form-column, .form-column > form)>.frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]) {
+	grid-row: auto !important;
+}
+
+.page-container .form-layout .section-body:not(:has(.frappe-control[data-fieldtype="HTML"]), .form-dashboard-section > *) :is(.form-column, .form-column > form)>.frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]) {
+	grid-row: span 2 !important;
+}
+
+/* Description, Reason, Notes and Remarks are also one grid cell wide; other text areas keep their width */
+:is(.page-container, .modal) .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) {
+	grid-column: auto !important;
+}
+
+/* Employee > Personal > Personal Details, second row: Family Background | Health Details | (empty), each
+   one grid cell wide like the fields above them */
+.page-container[data-page-route="Employee"] .form-layout .frappe-control:is([data-fieldname="family_background"], [data-fieldname="health_details"])[data-fieldtype="Small Text"] {
+	grid-column: auto !important;
+}
+
+/* A Description, Reason, Notes or Remarks box that is the only visible field of its section (Leave Allocation,
+   Salary Withholding, Employee Grievance, ...): half the form wide (20px: the form grid's gap), full width on
+   phones; three lines high to start with, then grows with the text.
+   Salary Adjustment > Remarks: also once the fields beside it are filled in.
+   Not Asset Request: it has its own grid (alantech_asset_request.css). */
+.page-container:not([data-page-route="Asset Request"]) .form-layout .form-section:not(.form-dashboard-section)>.section-body:not(:has(.frappe-control:not(.hide-control, :is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"])))) .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]),
+.page-container[data-page-route="Salary Adjustment"] .form-layout .frappe-control[data-fieldname="remarks"][data-fieldtype="Small Text"] {
 	grid-column: 1 / -1 !important;
 	width: calc(50% - 10px);
 
@@ -2640,6 +2648,17 @@ body .dock .dock-item.sidebar-notification {
 	}
 
 	& textarea.form-control {
-		min-height: 72px !important;
+		min-height: 80px !important;
+	}
+}
+
+/* Employee Asset Handover > More Info > Remarks: half the form wide (20px: the form grid's gap).
+   Full width on phones. */
+.page-container[data-page-route="Employee Asset Handover"] .form-layout .frappe-control[data-fieldname="remarks"][data-fieldtype="Small Text"] {
+	grid-column: 1 / -1 !important;
+	width: calc(50% - 10px);
+
+	@media (max-width: 700px) {
+		width: 100%;
 	}
 }
