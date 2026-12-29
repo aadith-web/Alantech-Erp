@@ -30,14 +30,16 @@ function auto_open(frm) {
   show_pending_bills(frm);
 }
 
+// One report call returns the pending bills of all suppliers
 async function fetch_payables(frm) {
+  const report_date = frm.doc.posting_date || frappe.datetime.get_today();
   const r = await frappe.call({
     method: "frappe.desk.query_report.run",
     args: {
       report_name: "Accounts Payable",
       filters: {
         company: frm.doc.company,
-        report_date: frm.doc.posting_date || frappe.datetime.get_today(),
+        report_date,
         party_type: "Supplier",
         ageing_based_on: "Due Date",
       },
@@ -47,9 +49,17 @@ async function fetch_payables(frm) {
     freeze_message: __("Loading pending bills..."),
   });
   // Skip the report's own total row and blank rows
-  return ((r.message && r.message.result) || []).filter(
-    (row) => !Array.isArray(row) && row.voucher_no && row.party
-  );
+  return ((r.message && r.message.result) || [])
+    .filter((row) => !Array.isArray(row) && row.voucher_no && row.party)
+    .map((row) => ({
+      ...row,
+      supplier_name: row.supplier_name || row.party,
+      bill_no: row.bill_no || row.voucher_no,
+      days_overdue:
+        flt(row.outstanding) > 0 && row.due_date
+          ? Math.max(frappe.datetime.get_diff(report_date, row.due_date), 0)
+          : 0,
+    }));
 }
 
 async function show_pending_bills(frm) {
@@ -130,27 +140,28 @@ async function show_pending_bills(frm) {
           ["Purchase Invoice", "Journal Entry"].includes(row.voucher_type);
         body += `<tr>
 					<td>${pickable ? `<input type="checkbox" data-id="${row._id}" ${selected.has(row._id) ? "checked" : ""}>` : ""}</td>
-					<td>${text(row.supplier_name || row.party)}</td>
-					<td>${text(row.bill_no || row.voucher_no)}<br>
+					<td>${text(row.supplier_name)}</td>
+					<td>${text(row.bill_no)}<br>
 						<small class="text-muted">${text(row.voucher_type)}: ${text(row.voucher_no)}</small></td>
 					<td>${date(row.bill_date || row.posting_date)}</td>
 					<td>${date(row.due_date)}</td>
+					<td class="text-right">${row.days_overdue}</td>
 					<td class="text-right">${money(row.invoiced)}</td>
 					<td class="text-right">${money(row.paid)}</td>
 					<td class="text-right">${money(row.credit_note)}</td>
 					<td class="text-right">${money(row.outstanding)}</td>
 				</tr>`;
       });
-      body += `<tr><th colspan="8" class="text-right">${__("Supplier Net")}</th>
+      body += `<tr><th colspan="9" class="text-right">${__("Supplier Net")}</th>
 				<th class="text-right">${money(sum(party_rows))}</th></tr>`;
     });
 
-    const headers = ["", "Supplier", "Bill No", "Bill Date", "Due Date", "Bill Amount", "Paid", "Debit Note", "Outstanding"];
+    const headers = ["", "Supplier", "Bill No", "Bill Date", "Due Date", "Days Overdue", "Bill Amount", "Paid", "Debit Note", "Outstanding"];
     dialog.fields_dict.bills.$wrapper.html(`
 			<div style="max-height: 55vh; overflow: auto">
 				<table class="table table-bordered table-sm">
 					<thead><tr>${headers.map((h) => `<th>${h ? __(h) : ""}</th>`).join("")}</tr></thead>
-					<tbody>${body || `<tr><td colspan="9">${__("No pending bills.")}</td></tr>`}</tbody>
+					<tbody>${body || `<tr><td colspan="10">${__("No pending bills.")}</td></tr>`}</tbody>
 				</table>
 			</div>
 			<div class="text-right">
