@@ -168,6 +168,8 @@ doctype_js = {
     "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
     # View Ledger and View Leave Balance inside Bulk Actions
     "Leave Allocation": "public/js/leave_allocation.js",
+    # opened by Admin / HR: marked read for that user (setup/leave_read_status.py)
+    "Leave Application": "public/js/leave_application_read.js",
     "Lead": "public/js/lead.js",
     # Address Title is filled automatically from the linked party, so it is not shown (public/js/address.js)
     "Address": "public/js/address.js",
@@ -233,6 +235,10 @@ doctype_list_js = {
     "Employee Grade": "public/js/employee_grade_list.js",
     # Status switch (enable / disable) on each row
     "Gratuity Rule": "public/js/gratuity_rule_list.js",
+    # Status = the form's Enabled switch; HR / Admin change it on the row, others only see it
+    "User": "public/js/user_list.js",
+    # not opened yet by this Admin / HR user: blue text (setup/leave_read_status.py)
+    "Leave Application": "public/js/leave_application_read.js",
 }
 
 # Svg Icons
@@ -324,6 +330,8 @@ permission_query_conditions = {
     "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.get_permission_query_conditions",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
     "Employee": "alantech_erp.setup.employee_access.get_permission_query_conditions",
+    # User list: own record only, unless a role reads User (setup/user_management.py)
+    "User": "alantech_erp.setup.user_management.user_query_conditions",
     # Salary Adjustment: HR and the employee's reporting manager only (ClickUp 14yr2e58rx8)
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.get_permission_query_conditions",
     "Document": "alantech_erp.alantech.doctype.document.document.get_permission_query_conditions",
@@ -641,7 +649,7 @@ doc_events = {
         "alantech_erp.setup.user_management.user_validate",
         # First / Middle / Last Name: letters only (setup/person_names.py)
         "alantech_erp.setup.person_names.validate_person_names",
-    ]},
+    ], "on_trash": "alantech_erp.setup.leave_read_status.on_user_trash"},
     "Role Profile": {"validate": "alantech_erp.setup.user_management.role_profile_validate"},
     "Role": {"validate": "alantech_erp.setup.user_management.role_validate"},
     # new Loan Products get the employee loan ledgers for accounts left blank (HR-F05-x)
@@ -738,6 +746,7 @@ doc_events = {
         ],
         "on_trash": [
             "alantech_erp.sales.sales_person.employee_on_trash",
+            "alantech_erp.setup.employee_fields.clear_user_employee_number",
             "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.employee_on_trash",
         ],
     },
@@ -815,6 +824,7 @@ doc_events = {
     "Leave Application": {
 		"before_validate": "alantech_erp.setup.leave_workflow.leave_application_before_validate",
 		"validate": "alantech_erp.setup.leave_validation.validate_leave_application",
+		"on_trash": "alantech_erp.setup.leave_read_status.on_application_trash",
 	},
 	"Leave Allocation": {
 		"validate": "alantech_erp.setup.leave_validation.validate_leave_allocation",
@@ -1117,6 +1127,8 @@ override_doctype_dashboards = {
 # -----------------------------------------------------------
 
 # ignore_links_on_delete = ["Communication", "ToDo"]
+# read marks never block deleting a Leave Application or a User (setup/leave_read_status.py)
+ignore_links_on_delete = ["Leave Application Read"]
 
 # Request Events
 # ----------------
@@ -1352,7 +1364,7 @@ after_migrate = [
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
-    "alantech_erp.setup.asset_handover.allow_employees_to_read_handover",
+    "alantech_erp.setup.asset_handover.allow_employee_handovers",
    
 
 ]

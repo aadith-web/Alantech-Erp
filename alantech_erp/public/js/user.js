@@ -81,5 +81,8 @@ const alt_user_bulk_actions = {
 frappe.ui.form.on("User", {
 	refresh(frm) {
 		alt_user_bulk_actions.setup(frm);
+		// Enabled only for the roles that can change it (Frappe's own rule, set on onload); the badge
+		// next to the title still shows the status
+		frm.toggle_display("enabled", !!frm.can_edit_roles);
 	},
 });
