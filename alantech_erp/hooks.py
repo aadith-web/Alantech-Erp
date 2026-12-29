@@ -588,6 +588,8 @@ doc_events = {
     "Asset Request": {
         # an approved request for an asset hands it over at once (setup/asset_request_issue.py)
         "validate": [
+            # an employee asks for themselves only, and cannot change the Status
+            "alantech_erp.setup.asset_request_employee.validate",
             "alantech_erp.setup.asset_request_return.validate",
             "alantech_erp.setup.asset_request_issue.validate",
         ],

@@ -17,6 +17,7 @@ frappe.ui.form.on("Asset Request", {
 	},
 
 	refresh(frm) {
+		alt_employee_access(frm);
 		alt_inspection_access(frm);
 		alt_issue_refresh(frm);
 		if (frm.doc.request_type !== "Return" || frm.doc.docstatus !== 1 || frm.doc.status !== "Approved") return;
@@ -37,6 +38,11 @@ frappe.ui.form.on("Asset Request", {
 			});
 	},
 
+	// fetched after Employee is set: a read-only Employee shows the name
+	employee_name(frm) {
+		frm.refresh_field("employee");
+	},
+
 	status(frm) {
 		if (frm.doc.request_type === "Return" && frm.doc.status === "Approved") alt_inspection_defaults(frm);
 	},
@@ -46,6 +52,53 @@ frappe.ui.form.on("Asset Request", {
 		if (frm.doc.alt_condition) alt_inspection_defaults(frm);
 	},
 });
+
+// An employee asks for themselves: Employee is their own record and Status stays as it is, both
+// read-only. HR (who may approve) and System Manager keep both fields. The server refuses the same
+// changes (setup/asset_request_employee.py).
+function alt_employee_access(frm) {
+	const hr = !!(frm.perm && frm.perm[0] && frm.perm[0].submit);
+	if (hr || frappe.user.has_role("System Manager")) return;
+	["employee", "status"].forEach((f) => frm.set_df_property(f, "read_only", 1));
+	// filled from their own record and still saved; Employee already shows the name
+	["employee_name", "department", "company"].forEach((f) => frm.set_df_property(f, "hidden", 1));
+	alt_employee_name_first(frm);
+	if (!frm.is_new()) return;
+
+	const me = frappe.boot.alantech_employee || ""; // employee_self_service/boot.py
+	if (!me) frm.set_intro(__("Your login is not linked to an active Employee record. Ask HR to link it."), "orange");
+	// Company and Department are fetched from the employee
+	if ((frm.doc.employee || "") !== me) frm.set_value("employee", me);
+	if (frm.doc.status !== "Open") frm.set_value("status", "Open");
+}
+
+// The read-only Employee shows the name in the box and the ID below it. alantech_branding (linkName.js)
+// puts the name below an Employee link; that line is hidden here.
+function alt_employee_name_first(frm) {
+	const control = frm.get_field("employee");
+	if (!control.__alt_name_first) {
+		control.__alt_name_first = true;
+		frappe.dom.set_style(
+			`.alt-name-first .at-link-name { display: none !important; }
+			.alt-name-first .alt-employee-id { margin-top: 6px; font-size: var(--text-sm, 12px); font-weight: 500;
+				line-height: 1.3; color: var(--text-muted, #64748b); }`,
+			"alt-name-first-style",
+		);
+		control.$wrapper.addClass("alt-name-first");
+		const set_disp_area = control.set_disp_area;
+		control.set_disp_area = function (...args) {
+			set_disp_area.apply(this, args);
+			const box = this.$wrapper.find(".control-input-wrapper").first();
+			box.children(".alt-employee-id").remove();
+			const { employee, employee_name } = frm.doc;
+			if (!this.disp_area || !employee || !employee_name) return;
+			const link = $(this.disp_area).find("a");
+			(link.length ? link : $(this.disp_area)).text(employee_name);
+			$('<div class="alt-employee-id"></div>').text(employee).appendTo(box);
+		};
+	}
+	frm.refresh_field("employee");
+}
 
 // Inspected By / Inspection Date default to whoever inspects, today
 function alt_inspection_defaults(frm) {
