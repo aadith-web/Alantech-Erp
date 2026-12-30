@@ -89,3 +89,6 @@ class TestZohoQuotation(IntegrationTestCase):
 		self.assertEqual(names[-1], "connections_tab")
 		# nothing that would stop the next change in Customize Form
 		self.assertEqual([df.fieldname for df in meta.fields if df.hidden and df.reqd and not df.default], [])
+
+	def test_deal_name_is_read_only(self):
+		self.assertEqual(frappe.get_meta("Quotation").get_field("opportunity").read_only, 1)

@@ -523,6 +523,8 @@ fixtures = [
 ]
 
 doc_events = {
+    # a colour for every industry (setup/industry_colors.py)
+    "Industry Type": {"before_insert": "alantech_erp.setup.industry_colors.before_insert"},
     # Approval Request: one log of every approval step (sales/approval_request.py)
     "*": {
         "on_update": "alantech_erp.sales.approval_request.on_update",
@@ -1333,6 +1335,8 @@ after_migrate = [
     "alantech_erp.setup.zoho_sales_order.execute",
     # Lead, Customer, Deal: fields Zoho CRM does not have are hidden, once (setup/zoho_crm_fields.py)
     "alantech_erp.setup.zoho_crm_fields.execute",
+    # Lead: Lead Analytics section, Campaign then Medium (setup/lead_analytics.py)
+    "alantech_erp.setup.lead_analytics.execute",
     # Deal form like Zoho CRM's Deal (setup/zoho_deal.py)
     "alantech_erp.setup.zoho_deal.execute",
     # Customer: Accounting for accounts roles, Settings after save, Industry in Details (setup/customer_layout.py)
@@ -1341,6 +1345,8 @@ after_migrate = [
     "alantech_erp.setup.hsn_columns.execute",
     # Sales tax template VAT 5% for Overseas customers, picked by the user (setup/vat_template.py)
     "alantech_erp.setup.vat_template.execute",
+    # Industry Type: Colour, as in Zoho CRM (setup/industry_colors.py)
+    "alantech_erp.setup.industry_colors.execute",
     # Employee Checkin: From Mobile App, Face Verified by App, Check-in Photo (api/mobile.py)
     "alantech_erp.setup.mobile_app.execute",
     # Employee Loan Rules: Lending Settings > Require Loan Rule (LR-02)

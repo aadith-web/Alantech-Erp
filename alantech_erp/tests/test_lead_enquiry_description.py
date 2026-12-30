@@ -48,3 +48,9 @@ class TestLeadEnquiryDescription(TestCase):
 		lead.reload()
 		lead.save(ignore_permissions=True)  # e.g. its status moves when a customer is made
 		self.assertFalse(lead.enquiry_description)
+
+
+class TestLabel(TestCase):
+	def test_label_on_every_form(self):
+		for doctype in ("Lead", "Customer", "Opportunity", "Quotation"):
+			self.assertEqual(frappe.get_meta(doctype).get_label("enquiry_description"), "Enquiry/Description")
