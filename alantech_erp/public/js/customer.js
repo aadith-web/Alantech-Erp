@@ -12,6 +12,59 @@ const ALT_OVERSEAS = "Overseas";
 const ALT_INDIVIDUAL = "Individual";
 const ALT_LOCKED_FIELDS = ["customer_type", "alt_tax_type", "gstin"];
 
+// The site's only company; null when there are more.
+function alt_only_company() {
+	const companies = Object.keys(locals[":Company"] || {});
+	return companies.length === 1 ? companies[0] : null;
+}
+
+// Default Accounts (a ledger per company) is only for a site with more than one company. With one, ERPNext takes the
+// account of the Customer Group, else the Company's Default Receivable Account. A customer that already has rows keeps
+// showing them, since they still decide its ledger.
+function alt_toggle_default_accounts(frm) {
+	frm.toggle_display("default_receivable_accounts", !alt_only_company() || !!(frm.doc.accounts || []).length);
+}
+
+// Credit limit with one company: three fields instead of the table Credit & Overdue Limits. The table's row for the
+// company, which ERPNext's credit check reads, is kept behind them (setup/customer_credit_limit.py).
+const ALT_CREDIT_FIELDS = {
+	alt_credit_limit: "credit_limit",
+	alt_overdue_limit: "overdue_billing_threshold",
+	alt_bypass_credit_check: "bypass_credit_limit_check",
+};
+
+function alt_show_credit_fields(frm) {
+	if (!frm.fields_dict.alt_credit_section) return; // before the first migrate
+	const company = alt_only_company();
+	const rows = frm.doc.credit_limits || [];
+	const simple = !!company && rows.every((row) => row.company === company);
+	// the section itself stays: the Payment Terms Template is in it too
+	frm.toggle_display(Object.keys(ALT_CREDIT_FIELDS), simple);
+	frm.toggle_display("credit_limit_section", !simple);
+	if (!simple) return;
+	for (const [field, source] of Object.entries(ALT_CREDIT_FIELDS)) {
+		frm.doc[field] = flt(rows[0]?.[source]);
+		frm.refresh_field(field);
+	}
+}
+
+function alt_write_credit_row(frm) {
+	const company = alt_only_company();
+	if (!company) return;
+	const values = {};
+	for (const [field, source] of Object.entries(ALT_CREDIT_FIELDS)) values[source] = flt(frm.doc[field]);
+	const row = (frm.doc.credit_limits || []).find((r) => r.company === company);
+	if (Object.values(values).some(Boolean)) Object.assign(row || frm.add_child("credit_limits", { company }), values);
+	else if (row) frm.get_field("credit_limits").grid.grid_rows_by_docname[row.name]?.remove();
+	frm.refresh_field("credit_limits");
+	frm.dirty();
+}
+
+frappe.ui.form.on(
+	"Customer",
+	Object.fromEntries(Object.keys(ALT_CREDIT_FIELDS).map((field) => [field, (frm) => alt_write_credit_row(frm)]))
+);
+
 frappe.ui.form.on("Customer", {
 	setup(frm) {
 		// no Rename (page title, sidebar pencil) once the customer has an invoice
@@ -30,6 +83,8 @@ frappe.ui.form.on("Customer", {
 		alt_apply_customer_type(frm);
 		alt_apply_lock(frm);
 		alt_show_name_lock(frm);
+		alt_toggle_default_accounts(frm);
+		alt_show_credit_fields(frm);
 		if (frm.is_new() || frm.doc.disabled) return;
 		// Create menu: not used for a customer (ERPNext adds these after this handler runs)
 		setTimeout(() => {

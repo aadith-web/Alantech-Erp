@@ -76,6 +76,18 @@ def awaits_revision(deal):
 	)
 
 
+class RevisionStatus:
+	"""Opportunity (extend_doctype_class): "Revised required" may be picked while the quotation is still active.
+
+	Its status Lost is only Zoho CRM's mapping until the revised quotation moves on, so ERPNext's "Cannot declare as
+	Lost because an active Quotation exists" is not for it. An ordered quotation still refuses it."""
+
+	def validate_status_against_quotations(self, quotation_status):
+		if self.status == "Lost" and self.sales_stage == STAGE_REVISION and quotation_status == "Quotation":
+			return
+		super().validate_status_against_quotations(quotation_status)
+
+
 WON_STATUS = "Converted"  # the Sales Order is submitted (ERPNext sets it too)
 
 
