@@ -89,7 +89,7 @@ def cleanup(leave_period=None):
 
 def working_days(count):
 	"""`count` past weekdays that are working days, from 3 weeks back, this year (the Leave Period)."""
-	day, days = add_days(today(), -21), []
+	day, days = add_days(today(), -7), []
 	while len(days) < count:
 		if getdate(day).weekday() < 5 and not frappe.db.exists(
 			"Holiday", {"parent": holiday_list_name(getdate(day).year), "holiday_date": day}
@@ -232,7 +232,7 @@ class TestPhase0Leave(TestCase):
 	# ---------------------------------------------------------------- gender rule
 	def test_07_maternity_allocation_refused_for_male_allowed_for_female(self):
 		"""Next year's dates: this year both already have Maternity Leave from the policy (overlap)."""
-		next_year = getdate(today()).year + 1
+		next_year = getdate(self.period_to).year + 1
 
 		def allocation(employee):
 			return frappe.get_doc({"doctype": "Leave Allocation", "employee": employee, "leave_type": MATERNITY,
@@ -373,3 +373,81 @@ class TestPhase0Leave(TestCase):
 		frappe.set_user("Administrator")
 		self.assertTrue(frappe.db.exists("Attendance", {"employee": self.emp2, "attendance_date": self.hr_request_day,
 			"attendance_request": request.name, "docstatus": 1}))
+
+	# ---------------------------------------------------------------- subtask 2
+	def _future_leave(self, employee, nth):
+		"""LWP (needs no allocation) on the nth future weekday that is not a holiday."""
+		day, found = getdate(today()), 0
+		while found < nth:
+			day = getdate(add_days(day, 1))
+			if day.weekday() < 5 and not frappe.db.exists(
+				"Holiday", {"parent": holiday_list_name(day.year), "holiday_date": day}
+			):
+				found += 1
+		return leave_application(employee, "Leave Without Pay", day)
+
+	def test_18_past_date_refused(self):
+		frappe.set_user(EMP1)
+		frappe.flags.alt_allow_past_leave = False  # setUpClass turns the check off
+		try:
+			with self.assertRaisesRegex(frappe.ValidationError, "(?i)past"):
+				# a past working day on which emp1 has no leave or attendance
+				leave_application(self.emp1, "Leave Without Pay", self.hr_request_day).insert()
+		finally:
+			frappe.flags.alt_allow_past_leave = True
+
+	def test_19_employee_cannot_approve_or_edit_status(self):
+		frappe.set_user(EMP1)
+		doc = self._future_leave(self.emp1, 8).insert()
+		with self.assertRaises((frappe.ValidationError, frappe.PermissionError)):
+			apply_workflow(frappe.get_doc("Leave Application", doc.name), "Approve")
+		doc.reload()
+		doc.status = "Approved"
+		try:
+			doc.save()
+		except (frappe.ValidationError, frappe.PermissionError):
+			pass
+		self.assertEqual(frappe.db.get_value("Leave Application", doc.name, "status"), "Open")
+
+	def test_20_employee_cannot_create_as_approved(self):
+		frappe.set_user(EMP1)
+		doc = self._future_leave(self.emp1, 9)
+		doc.status = "Approved"
+		try:
+			doc.insert()
+		except (frappe.ValidationError, frappe.PermissionError):
+			return  # refused, which is fine
+		self.assertEqual(frappe.db.get_value("Leave Application", doc.name, "status"), "Open")
+
+	def test_21_approver_cannot_see_unassigned_leave(self):
+		outsider = frappe.db.get_value("Employee", {"employee_number": "TEST-P5-EMP3"})  # from test_15b
+		frappe.set_user(HR_USER)
+		doc = self._future_leave(outsider, 10).insert()
+		self.assertFalse(frappe.has_permission("Leave Application", "read", doc=doc.name, user=APPROVER))
+		self.assertTrue(frappe.has_permission("Leave Application", "read", doc=doc.name, user=HR_USER))
+
+	# ---------------------------------------------------------------- subtask 3
+	def _actions(self, user, name):
+		from frappe.model.workflow import get_transitions
+
+		frappe.set_user(user)
+		return sorted(t["action"] for t in get_transitions(frappe.get_doc("Leave Application", name)))
+
+	def _check_actions(self, name, approver, hr_manager):
+		self.assertEqual(self._actions(APPROVER, name), approver, "approver")
+		self.assertEqual(self._actions(HR_MANAGER, name), hr_manager, "HR Manager")
+		self.assertEqual(self._actions(EMP1, name), [], "employee")
+
+	def test_22_actions_by_user_and_status(self):
+		both = ["Approve", "Reject"]
+		frappe.set_user(EMP1)
+		name = self._future_leave(self.emp1, 11).insert().name
+		self._check_actions(name, both, [])  # Pending
+
+		frappe.set_user(APPROVER)
+		apply_workflow(frappe.get_doc("Leave Application", name), "Approve")
+		self._check_actions(name, [], both)  # Pending HR Approval
+
+		frappe.set_user(HR_MANAGER)
+		apply_workflow(frappe.get_doc("Leave Application", name), "Approve")
+		self._check_actions(name, [], ["Cancel"])  # Approved
