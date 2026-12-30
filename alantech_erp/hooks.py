@@ -63,7 +63,7 @@ app_include_css = [
 #   asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   list_check_toggle (HRMS list views: Check columns are clickable switches that save the record),
 #   modal_stack (a popup opened from another one stacks above it, with its own overlay),
-#   employee_profile_assets (request and returned history), asset_assign_override, sales_activity (CRM C10), loan_applicant_name, list_actions,
+#   employee_profile_assets (request and returned history), asset_assign_override, asset_request_give, sales_activity (CRM C10), loan_applicant_name, list_actions,
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
 #   save_confirm (Save on a Draft document asks "Do you want to save the changes?"),
@@ -169,11 +169,11 @@ doctype_js = {
     "Salary Structure Assignment": "public/js/salary_structure_assignment.js",
     # View Ledger and View Leave Balance inside Bulk Actions
     "Leave Allocation": "public/js/leave_allocation.js",
-    # opened by Admin / HR: marked read for that user (setup/leave_read_status.py)
-    "Leave Application": "public/js/leave_application_read.js",
     "Lead": "public/js/lead.js",
     # Address Title is filled automatically from the linked party, so it is not shown (public/js/address.js)
     "Address": "public/js/address.js",
+    # Emails and numbers in one table (public/js/contact.js)
+    "Contact": "public/js/contact.js",
     "Opportunity": "public/js/opportunity.js",
     "Quotation": "public/js/quotation.js",
     "Purchase Order": "public/js/purchase_order.js",
@@ -238,10 +238,6 @@ doctype_list_js = {
     "Employee Grade": "public/js/employee_grade_list.js",
     # Status switch (enable / disable) on each row
     "Gratuity Rule": "public/js/gratuity_rule_list.js",
-    # Status = the form's Enabled switch; HR / Admin change it on the row, others only see it
-    "User": "public/js/user_list.js",
-    # not opened yet by this Admin / HR user: blue text (setup/leave_read_status.py)
-    "Leave Application": "public/js/leave_application_read.js",
 }
 
 # Svg Icons
@@ -334,8 +330,6 @@ permission_query_conditions = {
     "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.get_permission_query_conditions",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
     "Employee": "alantech_erp.setup.employee_access.get_permission_query_conditions",
-    # User list: own record only, unless a role reads User (setup/user_management.py)
-    "User": "alantech_erp.setup.user_management.user_query_conditions",
     # Salary Adjustment: HR and the employee's reporting manager only (ClickUp 14yr2e58rx8)
     "Salary Adjustment": "alantech_erp.alantech.doctype.salary_adjustment.salary_adjustment.get_permission_query_conditions",
     "Document": "alantech_erp.alantech.doctype.document.document.get_permission_query_conditions",
@@ -481,7 +475,6 @@ fixtures = [
             "Customer Group-main-quick_entry",
             "Supplier-main-quick_entry",
         ]],
-        ["name", "=", "Opportunity-main-field_order"],
         ["name", "=", "Quotation-main-default_print_format"],
         ["name", "=", "Sales Order-main-default_print_format"],
         ["name", "=", "Salary Slip-main-default_print_format"],
@@ -499,7 +492,6 @@ fixtures = [
             "Employee-employment_type-label",
             "Employee-employee_number-label",
             "Customer-territory-default",
-            "Lead-territory-default",
             "Lead-middle_name-hidden",
         ]],
         ["name", "like", "Employee-%-in_standard_filter"],
@@ -537,6 +529,8 @@ fixtures = [
 ]
 
 doc_events = {
+    # a colour for every industry (setup/industry_colors.py)
+    "Industry Type": {"before_insert": "alantech_erp.setup.industry_colors.before_insert"},
     # Approval Request: one log of every approval step (sales/approval_request.py)
     "*": {
         "on_update": "alantech_erp.sales.approval_request.on_update",
@@ -655,7 +649,7 @@ doc_events = {
         "alantech_erp.setup.user_management.user_validate",
         # First / Middle / Last Name: letters only (setup/person_names.py)
         "alantech_erp.setup.person_names.validate_person_names",
-    ], "on_trash": "alantech_erp.setup.leave_read_status.on_user_trash"},
+    ]},
     "Role Profile": {"validate": "alantech_erp.setup.user_management.role_profile_validate"},
     "Role": {"validate": "alantech_erp.setup.user_management.role_validate"},
     # new Loan Products get the employee loan ledgers for accounts left blank (HR-F05-x)
@@ -752,7 +746,6 @@ doc_events = {
         ],
         "on_trash": [
             "alantech_erp.sales.sales_person.employee_on_trash",
-            "alantech_erp.setup.employee_fields.clear_user_employee_number",
             "alantech_erp.alantech.doctype.employee_notice_period.employee_notice_period.employee_on_trash",
         ],
     },
@@ -869,6 +862,8 @@ doc_events = {
     "Contact": {
         # First Name, email and phone mandatory, except for contacts made in the background (setup/contact_mandatory.py)
         "before_validate": "alantech_erp.setup.contact_mandatory.before_validate",
+        # emails and numbers in one table (setup/contact_rows.py)
+        "onload": "alantech_erp.setup.contact_rows.onload",
         "validate": "alantech_erp.sales.customer_unique.contact_validate",
         "on_update": "alantech_erp.sales.customer_unique.contact_on_update",
     },
@@ -881,6 +876,8 @@ doc_events = {
             "alantech_erp.setup.person_names.validate_person_names",
             # Enquiry Description mandatory (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.lead_validate",
+            # Industry and Territory mandatory (setup/lead_mandatory.py)
+            "alantech_erp.setup.lead_mandatory.lead_validate",
             # when the status last changed (sales/lead_inactivity.py)
             "alantech_erp.sales.lead_inactivity.lead_validate",
         ],
@@ -905,7 +902,11 @@ doc_events = {
             "alantech_erp.sales.campaign.opportunity_validate",
             # Enquiry Description from the Lead (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.sync",
+            # Expected Revenue = Amount x Probability (setup/zoho_deal.py)
+            "alantech_erp.setup.zoho_deal.set_expected",
         ],
+        "onload": "alantech_erp.setup.zoho_deal.set_expected",
+        "on_change": "alantech_erp.setup.zoho_deal.on_change",
         # a won Deal credits commission (basis Opportunity); re-opened / lost: reversed
         "on_update": "alantech_erp.sales.forecast.opportunity_on_update",
     },
@@ -925,7 +926,10 @@ doc_events = {
         "before_cancel": "alantech_erp.sales.workflow_guard.check",
     },
     "Quotation": {
+        # Subject, Teams and Carrier when they are not given (setup/zoho_quotation.py)
+        "before_validate": "alantech_erp.setup.zoho_quotation.before_validate",
         "validate": [
+            "alantech_erp.setup.zoho_quotation.validate",
             "alantech_erp.sales.quotation.validate",
             # Campaign from the Estimation / Deal / Customer (CRM C24)
             "alantech_erp.sales.campaign.quotation_validate",
@@ -944,11 +948,18 @@ doc_events = {
         "before_update_after_submit": "alantech_erp.sales.quotation.before_update_after_submit",
         "on_update_after_submit": "alantech_erp.sales.quotation.on_update_after_submit",
         # tell the salesperson when the quotation is approved / rejected
-        "on_change": "alantech_erp.sales.quotation.on_change",
+        "on_change": [
+            "alantech_erp.sales.quotation.on_change",
+            # Quote Stage (sales/quote_stage.py)
+            "alantech_erp.sales.quote_stage.on_change",
+        ],
     },
     "Sales Order": {
         # made from a Quotation: Order Type to be picked (sales/order_type.py)
         "after_mapping": "alantech_erp.sales.order_type.after_mapping",
+        # Quote, Deal, Subject and Carrier from its quotation (setup/zoho_sales_order.py)
+        "before_validate": "alantech_erp.setup.zoho_sales_order.before_validate",
+        "on_change": "alantech_erp.sales.order_status.on_change",
         "validate": [
             "alantech_erp.sales.sales_order.validate",
             # empty Sales Team: the quotation's Sales Person at 100% (forecast + commission credit)
@@ -964,11 +975,13 @@ doc_events = {
             "alantech_erp.sales.commission.on_sales_order_submit",
             # the order's Deals are won (forecast Closed Won from Opportunity, Deal commission)
             "alantech_erp.sales.forecast.close_deals_won",
+            "alantech_erp.sales.quote_stage.sales_order_changed",
         ],
         "on_cancel": [
             "alantech_erp.sales.sales_order.on_cancel",
             "alantech_erp.sales.commission.on_cancel",
             "alantech_erp.sales.forecast.reopen_deals",
+            "alantech_erp.sales.quote_stage.sales_order_changed",
             "alantech_erp.sales.campaign.sales_order_changed",
         ],
     },
@@ -994,14 +1007,27 @@ doc_events = {
         "validate": "alantech_erp.sales.campaign.campaign_validate",
     },
     # Sales commission (alantech_erp/sales/commission.py): Commission Ledger Entries per Sales Team
+    "Delivery Note": {
+        # Order Status Delivered (sales/order_status.py)
+        "on_submit": "alantech_erp.sales.order_status.delivery_changed",
+        "on_cancel": "alantech_erp.sales.order_status.delivery_changed",
+    },
     "Sales Invoice": {
         "validate": [
             "alantech_erp.sales.commission.fill_sales_team",
             # Campaign from the Sales Order / Customer (CRM C24)
             "alantech_erp.sales.campaign.sales_invoice_validate",
         ],
-        "on_submit": "alantech_erp.sales.commission.on_sales_invoice_submit",
-        "on_cancel": "alantech_erp.sales.commission.on_cancel",
+        "on_submit": [
+            "alantech_erp.sales.commission.on_sales_invoice_submit",
+            # Order Status Delivered (Update Stock)
+            "alantech_erp.sales.order_status.delivery_changed",
+        ],
+        "on_cancel": [
+            "alantech_erp.sales.commission.on_cancel",
+            # Order Status Delivered (Update Stock)
+            "alantech_erp.sales.order_status.delivery_changed",
+        ],
     },
     "Payment Entry": {
         "on_submit": "alantech_erp.sales.commission.on_payment_entry_submit",
@@ -1136,8 +1162,6 @@ override_doctype_dashboards = {
 # -----------------------------------------------------------
 
 # ignore_links_on_delete = ["Communication", "ToDo"]
-# read marks never block deleting a Leave Application or a User (setup/leave_read_status.py)
-ignore_links_on_delete = ["Leave Application Read"]
 
 # Request Events
 # ----------------
@@ -1212,6 +1236,10 @@ after_migrate = [
     "alantech_erp.setup.employment_state.execute",
     # Address: County is not used (setup/address.py)
     "alantech_erp.setup.address.hide_county",
+    # Contact and Address: Reference section hidden (setup/contact_address_reference.py)
+    "alantech_erp.setup.contact_address_reference.execute",
+    # Lead: Qualification section read only (setup/lead_qualification.py)
+    "alantech_erp.setup.lead_qualification.execute",
     # Customer: the Portal Users tab is not used (setup/customer_portal.py)
     "alantech_erp.setup.customer_portal.hide_portal_users",
     # Customer of type Individual: First / Last Name; Contact Middle Name hidden (setup/customer_individual.py)
@@ -1221,6 +1249,8 @@ after_migrate = [
     "alantech_erp.setup.customer_type.execute",
     # Contact: First Name, email and phone mandatory (setup/contact_mandatory.py)
     "alantech_erp.setup.contact_mandatory.execute",
+    # Contact: emails and numbers in one table (setup/contact_rows.py)
+    "alantech_erp.setup.contact_rows.execute",
     # CRM Settings: the Frappe CRM section is not used (setup/crm_settings.py)
     "alantech_erp.setup.crm_settings.hide_frappe_crm_section",
     "alantech_erp.install.apply_branding",
@@ -1254,6 +1284,10 @@ after_migrate = [
     "alantech_erp.setup.lead_source_labels.execute",
     # Enquiry Description on the Lead, Customer, Deal and Quotation (setup/enquiry_description.py)
     "alantech_erp.setup.enquiry_description.execute",
+    # Lead: Industry and Territory mandatory (setup/lead_mandatory.py)
+    "alantech_erp.setup.lead_mandatory.execute",
+    # Quotation form as Zoho CRM's Quote, after every field above exists (setup/zoho_quotation.py)
+    "alantech_erp.setup.zoho_quotation.execute",
 
     # CRM Settings > Lead Inactivity (setup/lead_inactivity.py)
     "alantech_erp.setup.lead_inactivity.execute",
@@ -1307,6 +1341,22 @@ after_migrate = [
     "alantech_erp.setup.campaigns.execute",
     # Sales Order: LPO number, date and attachment on the Details tab, after Delivery Date
     "alantech_erp.setup.sales_order_form.execute",
+    # Sales Order form as Zoho CRM's (setup/zoho_sales_order.py)
+    "alantech_erp.setup.zoho_sales_order.execute",
+    # Lead, Customer, Deal: fields Zoho CRM does not have are hidden, once (setup/zoho_crm_fields.py)
+    "alantech_erp.setup.zoho_crm_fields.execute",
+    # Lead: Lead Analytics section, Campaign then Medium (setup/lead_analytics.py)
+    "alantech_erp.setup.lead_analytics.execute",
+    # Deal form like Zoho CRM's Deal (setup/zoho_deal.py)
+    "alantech_erp.setup.zoho_deal.execute",
+    # Customer: Accounting for accounts roles, Settings after save, Industry in Details (setup/customer_layout.py)
+    "alantech_erp.setup.customer_layout.execute",
+    # HSN Code column in the sales item tables and the Item list (setup/hsn_columns.py)
+    "alantech_erp.setup.hsn_columns.execute",
+    # Sales tax template VAT 5% for Overseas customers, picked by the user (setup/vat_template.py)
+    "alantech_erp.setup.vat_template.execute",
+    # Industry Type: Colour, as in Zoho CRM (setup/industry_colors.py)
+    "alantech_erp.setup.industry_colors.execute",
     # Employee Checkin: From Mobile App, Face Verified by App, Check-in Photo (api/mobile.py)
     "alantech_erp.setup.mobile_app.execute",
     # Employee Loan Rules: Lending Settings > Require Loan Rule (LR-02)
@@ -1373,16 +1423,10 @@ after_migrate = [
     "alantech_erp.setup.naming_series.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
-    "alantech_erp.setup.asset_handover.allow_employee_handovers",
+    "alantech_erp.setup.asset_handover.allow_employees_to_read_handover",
    
 
 ]
-
-setup_wizard_complete = [
-    "alantech_erp.setup.petty_cash.create_petty_cash_account",
-    "alantech_erp.setup.accounting_dimension.create_location_dimension",
-]
-
 # Relieved (Relieving Date reached) / Left / Inactive / Suspended employees cannot sign in
 on_login = ["alantech_erp.setup.employee_exit.block_exited_login"]
 # the standard logout ends a mobile app access token too

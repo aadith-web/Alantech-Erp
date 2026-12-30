@@ -5,6 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "section",
+  "item_code",
   "sub_assembly",
   "cost_head",
   "type_model",
@@ -30,29 +31,37 @@
    "columns": 1
   },
   {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "label": "Item",
+   "options": "Item",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Optional: fills the description, unit and cost. Leave empty to type them."
+  },
+  {
    "fieldname": "sub_assembly",
    "fieldtype": "Link",
    "label": "Sub Assembly",
    "options": "Sub Assembly",
    "read_only": 1,
-   "in_list_view": 1,
    "columns": 2,
-   "description": "From the section's Sub Assembly"
+   "description": "From the section's Sub Assembly",
+   "hidden": 1
   },
   {
    "fieldname": "cost_head",
    "fieldtype": "Small Text",
-   "label": "Item Description",
+   "label": "Description",
    "reqd": 1,
    "in_list_view": 1,
-   "columns": 3,
+   "columns": 2,
    "description": "Free text, not an Item master record"
   },
   {
    "fieldname": "type_model",
    "fieldtype": "Data",
    "label": "Type & Model",
-   "in_list_view": 1,
    "columns": 1
   },
   {
@@ -64,7 +73,6 @@
    "fieldname": "make",
    "fieldtype": "Data",
    "label": "Make / Vendor",
-   "in_list_view": 1,
    "columns": 1
   },
   {
@@ -82,7 +90,8 @@
   {
    "fieldname": "uom",
    "fieldtype": "Data",
-   "label": "UOM"
+   "label": "UOM",
+   "columns": 1
   },
   {
    "fieldname": "cost_section",
@@ -111,19 +120,19 @@
   {
    "fieldname": "addon_pct",
    "fieldtype": "Percent",
-   "label": "Add-on %"
+   "label": "Transport Add-on %"
   },
   {
    "fieldname": "addon_amount",
    "fieldtype": "Currency",
-   "label": "Add-on",
+   "label": "Transport Add-on",
    "options": "currency",
    "read_only": 1
   },
   {
    "fieldname": "total_cost",
    "fieldtype": "Currency",
-   "label": "Amount incl. Add-on",
+   "label": "Total",
    "options": "currency",
    "read_only": 1,
    "in_list_view": 1,
@@ -131,7 +140,7 @@
   }
  ],
  "links": [],
- "modified": "2026-11-03 16:00:00.000000",
+ "modified": "2026-12-29 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "AlanTech",
  "name": "Estimation Item",

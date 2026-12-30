@@ -1,8 +1,7 @@
-"""Enquiry Description: typed on the Lead (list column too), shown on the Customer, Deal (Opportunity)
-and Quotation that come from that Lead.
+"""Enquiry Description: typed on the Lead (list column too) and shown there only.
 
-The Lead's text is copied to the other documents when they are validated, so each one shows the
-text of its Lead. A Customer made from a Lead takes it from Customer.lead_name; a Deal or Quotation
+The Customer, Deal (Opportunity) and Quotation that come from that Lead keep a copy, hidden on their forms (for
+reports; nothing typed before is lost). It is copied when they are validated. A Customer made from a Lead takes it from Customer.lead_name; a Deal or Quotation
 takes it from its Lead (party) or, for a Customer, from that Customer's Lead. A later change on the
 Lead reaches a Customer or Quotation when it is next saved; a Deal keeps the text it was given.
 
@@ -20,15 +19,17 @@ from frappe.utils import cstr
 from alantech_erp.setup.saved_by_user import saved_by_user
 
 FIELD = "enquiry_description"
+LABEL = "Enquiry/Description"
 
 CUSTOM_FIELDS = {
     "Lead": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
             "insert_after": "lead_name",
             "in_list_view": 1,
+            "placeholder": f"Enter {LABEL}",
             # the form's red asterisk and check; the server's check is lead_validate
             "mandatory_depends_on": "eval:1",
         },
@@ -36,8 +37,10 @@ CUSTOM_FIELDS = {
     "Customer": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
+            "hidden": 1,
+            "print_hide": 1,
             "insert_after": "customer_name",
             "read_only": 1,
         },
@@ -45,16 +48,20 @@ CUSTOM_FIELDS = {
     "Opportunity": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
+            "hidden": 1,
+            "print_hide": 1,
             "insert_after": "party_name",
         },
     ],
     "Quotation": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
+            "hidden": 1,
+            "print_hide": 1,
             "insert_after": "party_name",
             "read_only": 1,
         },
@@ -76,9 +83,9 @@ def lead_validate(doc, method=None):
     """Lead validate: Enquiry Description is mandatory when a person saves the Lead."""
     if not cstr(doc.get(FIELD)).strip() and saved_by_user("Lead"):
         frappe.throw(
-            _("Enter the {0} of the lead.").format(frappe.bold(_("Enquiry Description"))),
+            _("Enter the {0} of the lead.").format(frappe.bold(_(LABEL))),
             frappe.MandatoryError,
-            title=_("Enquiry Description Required"),
+            title=_("{0} Required").format(_(LABEL)),
         )
 
 

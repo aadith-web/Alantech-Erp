@@ -8,7 +8,8 @@ and until then the employee's list stayed empty. The request names an Asset Cate
 - Asset Request gets Asset to Give (HR only, free assets of the category and company).
 - On approval: the asset picked there is given; the only free one is taken by itself; with several free,
   approving is refused until HR picks one; with none free the request is approved and waits.
-- An approved request that still waits (also the ones approved before this) has a Give Asset button.
+- An approved request that still waits (also the ones approved before this) has a Give Asset button, and
+  Hand over on the employee profile does the same (public/js/asset_request_give.js).
 
 A single asset goes with an Asset Movement made from the request, as HRMS does. A grouped asset (Asset
 Quantity above 1) goes with an Employee Asset Handover, quantity 1, because its holdings are counted there.
@@ -194,7 +195,20 @@ def get_state(name: str) -> dict:
 	doc = frappe.get_doc(REQUEST, name)
 	doc.check_permission("read")
 	done = handed_over_with(name)
-	return {"done": done, "can_give": not done and can_inspect(doc)}
+	can_give = doc.request_type == "Issue" and not done and can_inspect(doc)
+	free = free_assets(doc.company, doc.asset_category) if can_give else []
+	return {
+		"done": done,
+		"can_give": can_give,
+		"name": doc.name,
+		"request_type": doc.request_type,
+		"employee": doc.employee,
+		"employee_name": doc.employee_name or doc.employee,
+		"company": doc.company,
+		"asset_category": doc.asset_category,
+		"free": free[0].name if len(free) == 1 else None,
+		"free_count": len(free),
+	}
 
 
 @frappe.whitelist(methods=["POST"])

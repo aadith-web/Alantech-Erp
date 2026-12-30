@@ -1909,6 +1909,97 @@ function alt_digits_only(control) {
 	};
 })();
 
+;/* ---- asset_request_give.js ---- */
+// Give Asset: picks a free asset for an approved request and hands it over (setup/asset_request_issue.py).
+// Used by the Asset Request form (asset_request.js) and by "Hand over" on the employee profile. HRMS's
+// button makes a new Asset Movement from the request, which only knows the category: its Asset was empty.
+(() => {
+	if (window.alantech_give_asset) return;
+
+	const API = "alantech_erp.setup.asset_request_issue";
+	const HRMS_MOVEMENT = "hrms.hr.doctype.asset_request.asset_request.make_asset_movement";
+
+	window.alantech_give_asset = (request, on_given) => {
+		const { name, employee_name, asset_category, company, free, free_count } = request;
+		if (!free_count) {
+			frappe.msgprint({
+				title: __("No Free Asset"),
+				indicator: "orange",
+				message: __("No asset of {0} is free in {1}. Add one, or take one back from an employee, then try again.", [
+					`<b>${frappe.utils.escape_html(asset_category)}</b>`,
+					`<b>${frappe.utils.escape_html(company)}</b>`,
+				]),
+			});
+			return;
+		}
+		const dialog = new frappe.ui.Dialog({
+			title: __("Give Asset to {0}", [employee_name]),
+			fields: [
+				{
+					fieldname: "asset",
+					fieldtype: "Link",
+					options: "Asset",
+					label: __("Asset to Give"),
+					reqd: 1,
+					default: free, // the only free one
+					only_select: 1,
+					get_query: () => ({ query: `${API}.asset_query`, filters: { company, asset_category } }),
+					description: __("Free assets of {0}: {1}", [asset_category, free_count]),
+				},
+			],
+			primary_action_label: __("Give Asset"),
+			primary_action({ asset }) {
+				dialog.disable_primary_action();
+				frappe
+					.xcall(`${API}.give_asset`, { name, asset })
+					.then(() => {
+						dialog.hide();
+						on_given && on_given();
+					})
+					.catch(() => dialog.enable_primary_action());
+			},
+		});
+		dialog.show();
+	};
+
+	// --- employee profile (HRMS employee_profile.vue, in a shadow root) ---
+	function* components(vnode) {
+		if (!vnode || typeof vnode !== "object") return;
+		if (vnode.component) {
+			yield vnode.component;
+			yield* components(vnode.component.subTree);
+			return;
+		}
+		if (vnode.suspense) yield* components(vnode.suspense.activeBranch);
+		if (Array.isArray(vnode.children)) for (const child of vnode.children) yield* components(child);
+	}
+
+	// Its Assets section takes the profile's new lists with "saved", as after its own actions
+	async function refresh_profile(employee) {
+		for (const host of document.querySelectorAll(".frappe-island")) {
+			const root = host.shadowRoot?.querySelector(".frappe-island-root")?._vnode;
+			for (const part of components(root)) {
+				if (!("asset_categories" in (part.props || {})) || part.props.employee !== employee) continue;
+				const data = await frappe.xcall("hrms.hr.page.employee_profile.employee_profile.get_profile", { employee });
+				if (data?.private) part.emit("saved", data.private);
+				return;
+			}
+		}
+		window.location.reload(); // HRMS changed its page: still show what was given
+	}
+
+	const original = frappe.model.open_mapped_doc;
+	frappe.model.open_mapped_doc = function (opts) {
+		if (opts?.method !== HRMS_MOVEMENT || !opts.source_name || opts.frm) return original.apply(this, arguments);
+		return frappe.xcall(`${API}.get_state`, { name: opts.source_name }).then((state) => {
+			if (state.request_type !== "Issue") return original.call(this, opts); // a return: its handover
+			if (state.done) return frappe.set_route("Form", state.done[0], state.done[1]);
+			if (state.can_give) return window.alantech_give_asset(state, () => refresh_profile(state.employee));
+			return original.call(this, opts);
+		});
+	};
+})();
+
 ;/* ---- sales_activity.js ---- */
 // Sales activities on Lead, Customer and Deal (CRM C10): calls, meetings, tasks, notes, emails and
 // comments with date, owner and follow-up due date. Loaded on every desk page (app_include_js).
@@ -3079,9 +3170,12 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 //   every other button (Get Items From, Tools...). Those stay in the page, hidden, and the menu is
 //   built from them every time it opens: button groups are submenus, a row clicks its button. So
 //   permissions, handlers and buttons added later by form scripts work as before. Without any such
-//   button, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
+//   button, and on a new Address or Contact, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
 //   page, with its normal buttons.
 //   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
+// * "Create a new ..." in a Link field of an unsaved form opens another drawer. Closing that one goes back to the
+//   unsaved form with everything typed in it, and so does saving it; the cursor is then in that Link field.
+// * The round back arrow of a record's page always opens the list of its DocType (not the page before it).
 // * Close: the Close button (after Save) or Esc, back to the page behind (or the DocType's list when
 //   the form was opened directly). The closed form does not stay in the browser history. A click on the dimmed area does not close it (half-filled forms
 //   were lost by a stray click).
@@ -3117,8 +3211,9 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 		const kept = alt_idx === undefined ? {} : { alt_from, alt_idx };
 		return replace.call(this, state || alt_idx !== undefined ? { ...kept, ...state } : state, ...rest);
 	};
-	// for the back arrow of alantech_branding (PageActions.vue): is there a desk page before this one?
-	window.alt_can_go_back = () => at > 0;
+	// for the back arrow of alantech_branding (PageActions.vue): it steps back in the history when this is
+	// true, else it opens the DocType's list. Always the list.
+	window.alt_can_go_back = () => false;
 
 	// Back never opens an empty new form again: one that was closed, or left (sidebar, a link) without
 	// typing anything. It goes on to the page before it. A form with something typed is kept.
@@ -3196,6 +3291,16 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 		const name = new_name();
 		if (name) closed.add(name);
 		const from = history.state?.alt_from;
+		// opened from a Link field ("Create a new ..."): back to that form, saved or not
+		const link = calling_link();
+		if (link) {
+			delete frappe._from_link; // else the next new record of this DocType would fill that field
+			focus_link(link);
+			const [, doctype, docname] = link.set_route_args;
+			if (from_form(docname)) return history.back();
+			frappe.route_flags.replace_route = true;
+			return frappe.set_route("Form", doctype, docname);
+		}
 		const from_new = /(^|\/)new-[^/]*$/.test(from || ""); // another unsaved form: not a page to go back to
 		if (from && !from_new && (!behind || behind._route === from)) return history.back();
 		// opened directly, or by back / forward: the page takes the closed form's place in the history
@@ -3203,6 +3308,61 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 		if (behind?._route) frappe.set_route(behind._route);
 		else frappe.set_route("List", frappe.get_route()[1]);
 	};
+
+	// ---- Link field that opened this form ----
+	// new form's name -> frappe._from_link when it was opened (one form can open the next, so each has its own)
+	const openers = new Map();
+	const from_form = (name) => decodeURIComponent(history.state?.alt_from || "").endsWith(`/${name}`);
+	const note_opener = () => {
+		const [, doctype, name] = frappe.get_route() || [];
+		const link = frappe._from_link;
+		if (openers.has(name)) frappe._from_link = openers.get(name); // back from a form opened by this one
+		else if (link?.field_obj?.frm && link.field_obj.get_options?.() === doctype && from_form(link.set_route_args[2])) {
+			openers.set(name, link);
+			touched.add(link.set_route_args[2]); // that form is kept for the browser's Back too
+		}
+	};
+	const calling_link = () => {
+		const link = openers.get(frappe.get_route()?.[2]);
+		const [, parent, docname] = link?.set_route_args || [];
+		return link && locals[parent]?.[docname] ? link : null;
+	};
+
+	// The cursor in that field once its form is on screen again. A row's control may have been drawn anew
+	const focus_link = (link) => {
+		const field = link.field_obj;
+		const { fieldname } = field.df;
+		const row = field.doc?.parentfield ? field.doc.name : null;
+		const docname = link.set_route_args[2];
+		const input = () => {
+			if (field.$input?.is(":visible")) return field.$input[0];
+			const control = row && field.frm?.fields_dict[field.doc.parentfield]?.grid?.grid_rows_by_docname?.[row];
+			return control?.on_grid_fields_dict?.[fieldname]?.$input?.filter(":visible")[0];
+		};
+		let tries = 0;
+		const attempt = () => {
+			const el = frappe.get_route()?.[2] === docname && input();
+			if (el) return setTimeout(() => el.focus(), 150); // after the form's own first focus
+			if (tries++ < 40) setTimeout(attempt, 100);
+		};
+		setTimeout(attempt, 100);
+	};
+
+	// Saved, as a form or in Frappe's quick entry dialog
+	const update_calling_link = frappe.ui.form.update_calling_link;
+	if (update_calling_link) {
+		frappe.ui.form.update_calling_link = function (...args) {
+			const link = frappe._from_link;
+			const out = Promise.resolve(update_calling_link.apply(this, args));
+			out.then(() => {
+				if (!link?.field_obj?.frm || frappe._from_link) return;
+				const outer = openers.get(link.set_route_args[2]); // the form we are back in was itself opened from a field
+				if (outer) frappe._from_link = outer;
+				focus_link(link);
+			});
+			return out;
+		};
+	}
 
 	const teardown = () => {
 		document.body.classList.remove(OPEN);
@@ -3277,7 +3437,9 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 				return group_row(button_label($(el).children("button")), $(el).data("es_dropdown"));
 			});
 
-	const action_rows = (page) => [
+	// a new Address or Contact: only Save and Close
+	const NO_ACTIONS = ["Address", "Contact"];
+	const action_rows = (page) => NO_ACTIONS.includes(frappe.get_route()?.[1]) ? [] : [
 		...toolbar_rows(page.custom_actions),
 		...toolbar_rows(page.custom_mobile_actions),
 		...toolbar_rows(page.icon_group),
@@ -3343,6 +3505,7 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 			base = page;
 			return;
 		}
+		note_opener();
 		document.body.classList.add(OPEN);
 		page.classList.add("alt-drawer");
 		page.scrollTop = 0;
@@ -3517,14 +3680,15 @@ alantech.approval.pick_next = function (frm, action) {
 							fieldtype: "Link",
 							options: "User",
 							label: picker.label,
-							description: __("Who approves next (role: {0}). Leave or cover is applied automatically.", [
-								picker.role,
-							]),
+							description: picker.another
+								? __("You made this document, so another {0} approves it. Leave or cover is applied automatically.", [__(picker.role)])
+								: __("Who approves next (role: {0}). Leave or cover is applied automatically.", [__(picker.role)]),
 							reqd: 1,
 							default: picker.default,
+							filter_description: __("Users with the {0} role", [__(picker.role)]),
 							get_query: () => ({
 								query: "alantech_erp.sales.approval_routing.approver_query",
-								filters: { role: picker.role },
+								filters: { role: picker.role, exclude: picker.exclude },
 							}),
 						},
 					],
@@ -3632,6 +3796,163 @@ alantech.approval.pick_next = function (frm, action) {
 	$(document).on("form-refresh", (e, frm) => frm && frm.doc && show(frm));
 })();
 
+;/* ---- zoho_items.js ---- */
+// Quotation and Sales Order as in Zoho CRM:
+//   item description as a text box on the drawer's cards (drawer_table_cards.js). In the table it is under
+//   the Product Name (alantech_branding form_card.js; its lines and the columns: css/alantech_desk.css)
+//   Exchange Rate always shown, 1 and locked for the company's own currency (ERPNext hides it then)
+(() => {
+	if (window.__alt_zoho_items) return;
+	window.__alt_zoho_items = true;
+
+	// ERPNext stores the description as HTML
+	const plain = (html) => {
+		const text = String(html ?? "");
+		if (!/<[a-z!/]/i.test(text)) return text.trim();
+		const el = document.createElement("div");
+		el.innerHTML = frappe.dom.remove_script_and_style(text.replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr)>/gi, "$&\n"));
+		return el.textContent.replace(/\n\s*\n+/g, "\n").trim();
+	};
+	frappe.ui.form.alt_card_text = { "Quotation Item": ["description"], "Sales Order Item": ["description"] };
+	frappe.ui.form.alt_plain_text = plain;
+
+	function show_exchange_rate(frm) {
+		if (!frm.fields_dict.conversion_rate) return;
+		const own = frm.doc.currency && frm.doc.currency === frappe.get_doc(":Company", frm.doc.company)?.default_currency;
+		frm.toggle_display("conversion_rate", true);
+		if (own) frm.set_df_property("conversion_rate", "read_only", 1);
+		if (own) frm.set_df_property("conversion_rate", "description", "");
+	}
+
+	for (const doctype of ["Quotation", "Sales Order", "Opportunity"]) {
+		frappe.ui.form.on(doctype, {
+			setup(frm) {
+				const labels = frm.cscript.set_dynamic_labels;
+				if (!labels || labels.__alt) return;
+				frm.cscript.set_dynamic_labels = function (...args) {
+					const out = labels.apply(this, args);
+					show_exchange_rate(frm);
+					return out;
+				};
+				frm.cscript.set_dynamic_labels.__alt = true;
+			},
+			refresh: (frm) => setTimeout(() => show_exchange_rate(frm), 0),
+			currency: (frm) => setTimeout(() => show_exchange_rate(frm), 300),
+		});
+	}
+})();
+
+;/* ---- vat_template.js ---- */
+// Sales Taxes and Charges Template on the sales documents: "VAT 5%" (setup/vat_template.py) is offered
+// always, except for a customer known to be Local (Customer classification): no VAT inside India. So it is there
+// before a customer is picked and for a Lead too. It is never filled by itself.
+(() => {
+	const VAT = "VAT 5%";
+	const customer_of = (frm) =>
+		frm.doc.customer || (frm.doc.quotation_to === "Customer" ? frm.doc.party_name : null) || "";
+
+	const load = async (frm) => {
+		const customer = customer_of(frm);
+		if (frm.__alt_vat_customer === customer) return;
+		frm.__alt_vat_customer = customer;
+		frm.__alt_local = false;
+		if (!customer) return;
+		const { message } = await frappe.db.get_value("Customer", customer, "alt_tax_type");
+		if (frm.__alt_vat_customer !== customer) return;
+		frm.__alt_local = message?.alt_tax_type === "Local";
+		// VAT picked first, then an Indian customer
+		if (frm.__alt_local && !frm.doc.docstatus && (frm.doc.taxes_and_charges || "").startsWith(VAT)) {
+			frappe.show_alert(
+				{ message: __("{0} is a Local customer: choose a GST template instead of {1}.", [frappe.utils.escape_html(customer), VAT]), indicator: "orange" },
+				10
+			);
+		}
+	};
+
+	const set_query = (frm) =>
+		frm.set_query("taxes_and_charges", () => {
+			const filters = [["company", "=", frm.doc.company || ""], ["docstatus", "!=", 2], ["disabled", "=", 0]];
+			if (frm.__alt_local && frm.doc.gst_category !== "Overseas") filters.push(["title", "!=", VAT]);
+			return { filters };
+		});
+
+	for (const doctype of ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice"]) {
+		frappe.ui.form.on(doctype, {
+			// after ERPNext's own, which is set in its onload / setup
+			refresh(frm) {
+				set_query(frm);
+				load(frm);
+			},
+			customer: load,
+			party_name: load,
+		});
+	}
+})();
+
+;/* ---- industry_colors.js ---- */
+// Industry in its colour (Industry Type > Colour, setup/industry_colors.py), as in Zoho CRM: a coloured label in
+// the lists, a dot in the Industry dropdown and in the field. One style sheet, made from the colours.
+(() => {
+	const DOCTYPE = "Industry Type";
+	const style = document.createElement("style");
+	style.id = "alt-industry-colors";
+
+	const css = (value) => String(value).replace(/["\\]/g, "\\$&").replace(/\n/g, " ");
+	let known = null;
+	const draw = (colors) => {
+		known = colors || {};
+		style.textContent = Object.entries(colors || {})
+			.map(([name, color]) => {
+				const n = css(name);
+				return `[data-alt-industry="${n}"], .list-row [data-filter="industry,=,${n}"], a[data-doctype="${DOCTYPE}"][data-name="${n}"] { --alt-industry: ${color}; }`;
+			})
+			.join("\n");
+		if (!style.isConnected) document.head.append(style);
+	};
+	const load = () => frappe.xcall("alantech_erp.setup.industry_colors.get_colors").then(draw, () => {});
+
+	$(document).on("startup", load);
+	if (frappe.app) load();
+	frappe.ui.form.on(DOCTYPE, { after_save: load });
+
+	const Link = frappe.ui.form.ControlLink;
+	if (!Link) return;
+	// the dot is for an industry only: none in an empty field, nor while a name is being typed
+	const mark = (control, value) => {
+		const shown = value && (!known || value in known) ? value : "";
+		control.$input_area?.[0]?.setAttribute("data-alt-industry", shown);
+	};
+	const is_industry = (control) => control.df?.fieldtype === "Link" && control.df.options === DOCTYPE;
+
+	// dropdown
+	const setup = Link.prototype.setup_awesomeplete;
+	Link.prototype.setup_awesomeplete = function (...args) {
+		const out = setup.apply(this, args);
+		if (is_industry(this) && this.awesomplete) {
+			const item = this.awesomplete.item;
+			this.awesomplete.item = function (row, ...rest) {
+				const el = item.call(this, row, ...rest);
+				const value = this.get_item?.(row.value)?.value || row.value;
+				// not "Create a new" and "Advanced Search"
+				if (value && !String(value).endsWith("__link_option")) el.dataset.altIndustry = value;
+				return el;
+			};
+			const update = () => setTimeout(() => mark(this, this.$input.val()));
+			this.$input.on("input change awesomplete-selectcomplete focus blur", update);
+			this.$input_area.on("click", update); // the clear button empties the field without an event of its own
+		}
+		return out;
+	};
+
+	// field
+	const set_input = Link.prototype.set_input_value;
+	Link.prototype.set_input_value = function (value) {
+		const out = set_input.call(this, value);
+		if (is_industry(this)) mark(this, value);
+		return out;
+	};
+})();
+
 ;/* ---- drawer_table_cards.js ---- */
 // Child tables in the new-record drawer (form_drawer.js) as stacked cards, no sideways scrolling.
 // Every Table field of a form shown in the drawer gets, in place of Frappe's grid:
@@ -3655,6 +3976,10 @@ alantech.approval.pick_next = function (frm, action) {
 //             depends_on is followed (doc = row, parent = the form), so Damage Details appears once
 //             Condition is Damaged; mandatory_depends_on and read_only_depends_on too.
 //   footer    Line Items, the total of the quantity column, "+ Pick more assets" (picker) or "+ Add row"
+// Rows: from 768px up the cards are compact rows of one table, the labels once above them (row_layout). Every
+// column fits the panel's width: what does not is on a small line under the row (read-only details first), long
+// text on its own line with its label as placeholder; the item description in the Product Name column, under it. The expanded row is a card as above;
+// on a phone all of them are.
 // Cards only: no switch back to Frappe's table inside the drawer.
 // PICKERS: a form script registers how rows of a child DocType are picked, e.g.
 //   (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
@@ -3723,7 +4048,9 @@ alantech.approval.pick_next = function (frm, action) {
 				frm.get_perm(df.permlevel || 0, "read")
 			) all.push({ df, section });
 		}
-		const listed = all.map(({ df }) => df).filter((df) => in_list(df, grid));
+		// and the text boxes a script asks for (zoho_items.js: the item description)
+		const text = frappe.ui.form.alt_card_text?.[grid.df.options] || [];
+		const listed = all.map(({ df }) => df).filter((df) => in_list(df, grid) || text.includes(df.fieldname));
 		const main_link = listed.find((df) => df.fieldtype === "Link" && df.reqd) || listed.find((df) => df.fieldtype === "Link");
 		const title = listed.find((df) => df.read_only && ["Data", "Read Only"].includes(df.fieldtype) && /(_name|title)$/.test(df.fieldname));
 		const meta = [], cells = [];
@@ -3734,7 +4061,61 @@ alantech.approval.pick_next = function (frm, action) {
 			if (df.read_only && !df.read_only_depends_on && META_TYPES.includes(df.fieldtype)) meta.push(df);
 			else cells.push(df);
 		}
-		return { all, main_link, title, meta, cells };
+		return { all, listed, main_link, title, meta, cells };
+	}
+
+	/* ---- rows: one line per row, one header line */
+	const wide_screen = window.matchMedia("(min-width: 768px)");
+	const WIDTH = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 80, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
+	// a quantity to type has its − / + in the row too
+	const is_qty = (df) => ["Int", "Float"].includes(df.fieldtype) && !df.read_only && /qty|quantity/.test(df.fieldname);
+	const width_of = (df) => (is_qty(df) ? 104 : WIDTH[df.fieldtype] || 105);
+	const EDITORS = ["Text Editor", "Code", "HTML Editor", "Markdown Editor"];
+	const LEAD_WIDTH = 150;
+	const TEXT_WIDTH = 200; // with the description under it
+
+	// {lead, cols: [df], lines: [df], facts: [df], text: [fieldname], main: the column the text is under,
+	// width(df)} for all rows of the table; null: draw cards
+	function row_layout(grid, rows, $host) {
+		if (!wide_screen.matches || !rows.length) return null;
+		const { frm } = grid;
+		const plans = rows.map((row) => plan(grid, row));
+		const { title, main_link } = plans[0];
+		// "Item Name (ITEM-001)" is one column, headed as the Link
+		const lead = title && rows.some((row) => row[title.fieldname]) ? main_link || title : null;
+		const text = frappe.ui.form.alt_card_text?.[grid.df.options] || [];
+		const cols = [], lines = [], facts = [];
+		for (const df of plans[0].listed) {
+			if (df === title || df === lead) continue;
+			if (!rows.some((row, i) => visible(plans[i].listed.find((d) => d.fieldname === df.fieldname) || df, row, frm))) continue;
+			(text.includes(df.fieldname) || EDITORS.includes(df.fieldtype) ? lines : cols).push(df);
+		}
+		const room = ($host[0].clientWidth || 700) - 96;
+		const lead_width = lines.some((df) => text.includes(df.fieldname)) ? TEXT_WIDTH : LEAD_WIDTH;
+		const width = (df) => (df === main_link && lead_width === TEXT_WIDTH ? TEXT_WIDTH : width_of(df));
+		const need = () => cols.reduce((sum, df) => sum + width(df) + 6, lead ? lead_width + 6 : 0);
+		const take_out = (test, to) => {
+			for (let i = cols.length - 1; i >= 0 && need() > room; i--) if (test(cols[i])) to.unshift(...cols.splice(i, 1));
+		};
+		take_out((df) => df.read_only && META_TYPES.includes(df.fieldtype), facts);
+		take_out((df) => LONG.includes(df.fieldtype), lines);
+		const main = lead ? 0 : Math.max(0, cols.indexOf(main_link));
+		return { lead, lead_width, width, cols, lines, facts, text, main };
+	}
+
+	function render_head(grid, $host, rows, layout) {
+		$host.toggleClass("alt-tc-rows", !!layout);
+		const $h = $host.find(".alt-tc__cols");
+		if (!layout) return $h.empty();
+		const { lead, lead_width, width, cols } = layout;
+		const tracks = [...(lead ? [lead_width] : []), ...cols.map(width)].map((w) => `minmax(0, ${w}fr)`);
+		$host[0].style.setProperty("--alt-tc-tracks", tracks.join(" "));
+		const head = (df) => {
+			const star = rows.some((row) => !read_only(df, row, grid) && required(df, row, grid.frm));
+			const label = esc(__(df.label)).trim();
+			return `<span class="${is_qty(df) ? "is-qty" : NUMERIC.includes(df.fieldtype) ? "is-num" : ""}" title="${label}">${label}${star ? '&nbsp;<i class="text-danger">*</i>' : ""}</span>`;
+		};
+		$h.html(`<span>#</span>${[...(lead ? [lead] : []), ...cols].map(head).join("")}`);
 	}
 
 	// the quantity column totalled in the footer
@@ -3768,6 +4149,7 @@ alantech.approval.pick_next = function (frm, action) {
 		if (!$host) {
 			$host = $(`<div class="alt-tc">
 				<div class="alt-tc__bar"></div>
+				<div class="alt-tc__cols" aria-hidden="true"></div>
 				<div class="alt-tc__list"></div>
 				<div class="alt-tc__foot"></div>
 			</div>`).appendTo(control);
@@ -3842,6 +4224,8 @@ alantech.approval.pick_next = function (frm, action) {
 	function render_cards(grid, $host, st) {
 		const rows = grid.get_data() || [];
 		const list = $host.find(".alt-tc__list")[0];
+		const layout = row_layout(grid, rows, $host);
+		render_head(grid, $host, rows, layout);
 		// cards of removed rows go; existing cards are kept (a control being typed in keeps its focus)
 		for (const [name, card] of st.cards) {
 			if (!rows.some((r) => r.name === name)) {
@@ -3856,7 +4240,7 @@ alantech.approval.pick_next = function (frm, action) {
 				st.cards.set(row.name, card);
 			}
 			if (list.children[i] !== card.el) list.insertBefore(card.el, list.children[i] || null);
-			update_card(grid, row, card, i);
+			update_card(grid, row, card, i, layout);
 		});
 		if (!rows.length) {
 			list.querySelector(".alt-tc__empty")?.remove();
@@ -3904,7 +4288,7 @@ alantech.approval.pick_next = function (frm, action) {
 		return card;
 	}
 
-	function update_card(grid, row, card, i) {
+	function update_card(grid, row, card, i, layout) {
 		const { frm } = grid;
 		const p = plan(grid, row);
 		const el = card.el;
@@ -3918,8 +4302,17 @@ alantech.approval.pick_next = function (frm, action) {
 		chip.hidden = !(title && link);
 		el.querySelector(".alt-tc__del").hidden = !can_delete(grid);
 
-		const compact = p.cells.filter((df) => visible(df, row, frm));
-		const meta = p.meta.filter((df) => visible(df, row, frm));
+		const in_row = layout && !card.open;
+		const has = (list) => (df) => list.some((d) => d.fieldname === df.fieldname);
+		const shown = (list) => p.listed.filter((df) => has(list)(df) && visible(df, row, frm));
+		const titled = !!(p.title && row[p.title.fieldname]);
+		el.classList.toggle("is-titled", titled);
+		// the Link itself, in the first column, while the row has no name yet
+		const first = in_row && layout.lead && !titled ? shown([layout.lead]).filter((df) => df === p.main_link) : [];
+		const compact = in_row
+			? [...first, ...shown(layout.cols), ...shown(layout.lines)]
+			: p.cells.filter((df) => visible(df, row, frm));
+		const meta = in_row ? shown(layout.facts) : p.meta.filter((df) => visible(df, row, frm));
 		// as in Frappe's row form, a section's depends_on covers its fields; an In List View field
 		// follows its own only (as in the table), so expanding a card never takes a field away
 		const full = p.all.filter(({ df, section }) =>
@@ -3944,6 +4337,19 @@ alantech.approval.pick_next = function (frm, action) {
 				cell.key = key;
 			}
 			cell.update(row);
+			let column = "", line = "", tip = "";
+			if (in_row) {
+				const at = layout.cols.findIndex((d) => d.fieldname === df.fieldname);
+				const below = layout.lines.findIndex((d) => d.fieldname === df.fieldname);
+				const lead = layout.lead ? 1 : 0;
+				column = below >= 0 ? (layout.text.includes(df.fieldname) ? String(2 + layout.main) : "2 / -3") : String(2 + (at < 0 ? 0 : at + lead));
+				line = String(below >= 0 ? 2 + below : 1);
+				if (below < 0 && !["Check", "Button"].includes(df.fieldtype)) tip = String(row[df.fieldname] ?? "");
+				cell.el.classList.toggle("is-right", at >= layout.cols.length / 2);
+			}
+			cell.el.style.gridColumn = column;
+			cell.el.style.gridRow = line;
+			cell.el.title = tip;
 			want.push(cell.el);
 		};
 		if (card.open) {
@@ -4004,7 +4410,7 @@ alantech.approval.pick_next = function (frm, action) {
 	function make_cell(grid, row, df) {
 		const reqd = required(df, row, grid.frm);
 		const el = document.createElement("div");
-		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) ? " is-wide" : "") + (reqd ? " is-reqd" : "");
+		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) ? " is-wide" : "") + (reqd ? " is-reqd" : "") + (NUMERIC.includes(df.fieldtype) ? " is-num" : "") + (is_qty(df) ? " is-qty" : "");
 		el.dataset.fieldname = df.fieldname;
 		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
 		if (df.fieldtype !== "Button" && read_only(df, row, grid)) {
@@ -4025,11 +4431,13 @@ alantech.approval.pick_next = function (frm, action) {
 		}
 		const is_button = df.fieldtype === "Button"; // its label is on the button
 		el.innerHTML = is_button ? "" : label;
+		const as_text = frappe.ui.form.alt_card_text?.[row.doctype]?.includes(df.fieldname);
+		if (as_text) df = { ...df, fieldtype: "Small Text" };
 		const body = document.createElement("div");
 		body.className = "alt-tc__input";
 		el.appendChild(body);
 		const control = frappe.ui.form.make_control({
-			df: { ...df, label: is_button ? df.label : "", description: "", read_only: 0, reqd: reqd ? 1 : 0 },
+			df: { ...df, label: is_button ? df.label : "", description: "", placeholder: df.placeholder || (LONG.includes(df.fieldtype) ? __(df.label) : ""), read_only: 0, reqd: reqd ? 1 : 0 },
 			parent: body,
 			frm: grid.frm,
 			doc: row,
@@ -4044,6 +4452,10 @@ alantech.approval.pick_next = function (frm, action) {
 		// filters set by the form script (frm.set_query), as Frappe's own table cells take them
 		const get_query = grid.get_field(df.fieldname).get_query;
 		if (get_query) control.get_query = get_query;
+		if (as_text) {
+			const show = control.set_formatted_input;
+			control.set_formatted_input = (value) => show.call(control, frappe.ui.form.alt_plain_text(value));
+		}
 		control.refresh();
 		// numbers: − / + around the input
 		if (["Int", "Float"].includes(df.fieldtype)) {
@@ -4185,6 +4597,7 @@ alantech.approval.pick_next = function (frm, action) {
 			});
 		}, 60);
 	});
+	wide_screen.addEventListener("change", () => grids_of(window.cur_frm).forEach(sync));
 	// every form refresh: patch (first time) and redraw; a parent value can change what a row shows
 	// (depends_on on parent.*)
 	$(document).on("form-refresh", (e, frm) => {
@@ -5033,7 +5446,7 @@ alantech.approval.pick_next = function (frm, action) {
 ;/* ---- salutation_first_name.js ---- */
 // Salutation picked inside the First Name box (a dropdown before the name), not as its own field.
 // The value is still saved in the standard salutation field, which stays hidden.
-// Used by the Employee and Lead forms (employee.js, lead.js): call it on refresh and on a
+// Used by the Employee, Lead and Contact forms (employee.js, lead.js, contact.js): call it on refresh and on a
 // salutation change.
 frappe.provide("alantech");
 

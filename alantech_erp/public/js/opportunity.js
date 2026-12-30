@@ -163,6 +163,11 @@ $(document).on("click", ".alt-stage-link", function (e) {
 	frappe.set_route("Form", "Sales Stage", $(this).data("stage"));
 });
 
+function show_expected(frm) {
+	if (!frm.fields_dict.alt_expected_revenue) return;
+	frm.set_value("alt_expected_revenue", flt((flt(frm.doc.opportunity_amount) * flt(frm.doc.probability)) / 100, 2));
+}
+
 frappe.ui.form.on("Opportunity", {
 	setup(frm) {
 		frm.set_query("opportunity_from", () => ({ filters: { name: ["in", ["Customer", "Lead"]] } }));
@@ -192,32 +197,16 @@ frappe.ui.form.on("Opportunity", {
 		verify_won(frm, frm._alt_category_before);
 	},
 
-	// Like Zoho: picking a Sales Stage sets the Probability to that stage's default at once (the server does the
-	// same on save, sales/forecast.py opportunity_validate). The user can still change the Probability after it.
-	sales_stage(frm) {
-		const stage = frm.doc.sales_stage;
-		if (!stage) return;
-		stage_defaults(stage).then((d) => {
-			if (frm.doc.sales_stage !== stage) return; // changed again while loading
-			if (d.probability === null || d.probability === undefined) return;
-			frm.set_value("probability", flt(d.probability));
-			show_probability_hint(frm);
-		});
-	},
-
-	// Setting the Forecast Category to Closed by hand wins the Deal: ask for the Won Amount and Won Date first,
-	// as Zoho does when the stage becomes Closed Won (sales/forecast.py _set_won fills them when saved).
-	alt_forecast_category(frm) {
-		if (frm.doc.alt_forecast_category !== "Closed" || frm.doc.alt_won_date) {
-			frm._alt_category_before = frm.doc.alt_forecast_category;
-			return;
-		}
-		verify_won(frm, frm._alt_category_before);
-	},
+	// Expected Revenue = Amount x Probability (setup/zoho_deal.py)
+	opportunity_amount: (frm) => show_expected(frm),
+	probability: (frm) => show_expected(frm),
 
 	refresh(frm) {
 		frm._alt_category_before = frm.doc.alt_forecast_category;
-		if (frm.is_new()) return;
+		if (frm.is_new()) {
+			frm.$wrapper.find(".alt-stage-bar").remove(); // of the Deal opened before
+			return;
+		}
 
 		// ERPNext adds its buttons after this handler runs
 		setTimeout(() => frm.remove_custom_button(__("Quotation"), __("Create")), 0);

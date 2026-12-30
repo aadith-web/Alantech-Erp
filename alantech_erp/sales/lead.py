@@ -19,13 +19,15 @@ import re
 import frappe
 from erpnext.crm.doctype.lead.lead import Lead
 from frappe import _
-from frappe.utils import cstr, comma_and, escape_html, now_datetime
+from frappe.model import no_value_fields, numeric_fieldtypes
+from frappe.utils import cstr, comma_and, escape_html, flt, now_datetime
 
 from alantech_erp.setup.change_log import StatusTrail
 
 # Phone fields checked as mobile numbers, with the label named in the message
 MOBILE_FIELDS = {"mobile_no": "Mobile No", "whatsapp_no": "WhatsApp"}
 NOT_QUALIFIED = "Not Qualified"
+CONVERTED = "Converted"
 # status -> (ERPNext's check that the document exists, what to do instead)
 SET_BY_DOCUMENT = {
 	"Opportunity": ("has_opportunity", "It is set when a Deal is created for this Lead."),
@@ -137,10 +139,31 @@ class AlantechLead(StatusTrail, Lead):
 	a Mobile No or Email ID to a Lead that has no Contact."""
 
 	def validate(self):
+		self.check_converted_is_read_only()
 		self.check_status_by_hand()  # first: ERPNext would quietly turn the first three into Open
 		super().validate()
 		self.check_mobile_no_is_unique()
 		self.check_not_qualified()
+
+	def check_converted_is_read_only(self):
+		"""A Converted Lead stays as it was: changes go to its Customer. Notes and activities can still be added.
+		What the system itself saves (ignore_permissions) and Data Import are not stopped. Deleting the Customer
+		sets the Lead back to Interested (ERPNext), so it can be edited again."""
+		before = self.get_doc_before_save()
+		if not before or before.status != CONVERTED or self.flags.ignore_permissions:
+			return
+		if frappe.flags.in_import or frappe.flags.in_patch or frappe.flags.in_migrate or frappe.flags.zoho_import:
+			return
+		changed = [df.label or df.fieldname for df in self.meta.fields if _is_changed(df, before, self)]
+		if not changed:
+			return
+		customer = frappe.db.get_value("Customer", {"lead_name": self.name})
+		where = _("Make the change in Customer {0}.").format(frappe.bold(escape_html(customer))) if customer else ""
+		frappe.throw(
+			_("This Lead is converted, so it cannot be changed: {0}.").format(comma_and([_(c) for c in changed], add_quotes=False))
+			+ " " + where,
+			title=_("Lead Converted"),
+		)
 
 	def check_status_by_hand(self):
 		"""Deal, Quotation, Lost Quotation and Converted follow the document they are named after: ERPNext sets
@@ -227,6 +250,15 @@ class AlantechLead(StatusTrail, Lead):
 		if not (cstr(self.mobile_no).strip() or cstr(self.email_id).strip()):
 			return None
 		return super().create_contact()
+
+
+def _is_changed(df, before, now):
+	if df.fieldtype in no_value_fields:  # layout, buttons and tables (Notes)
+		return False
+	old, new = before.get(df.fieldname), now.get(df.fieldname)
+	if df.fieldtype in numeric_fieldtypes:
+		return flt(old) != flt(new)
+	return cstr(old) != cstr(new)
 
 
 # --------------------------------------------------------------------------- check before save (lead.js)
@@ -419,6 +451,8 @@ def address_to_lead(doc, method=None):
 	for link in doc.get("links") or []:
 		if link.link_doctype != "Lead" or not link.link_name:
 			continue
+		if frappe.db.get_value("Lead", link.link_name, "status") == CONVERTED:
+			continue  # kept as it was; the Address belongs to the Customer now
 		current = _current_address(link.link_name)
 		if current != doc.name:
 			continue

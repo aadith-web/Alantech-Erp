@@ -21,14 +21,15 @@ alantech.approval.pick_next = function (frm, action) {
 							fieldtype: "Link",
 							options: "User",
 							label: picker.label,
-							description: __("Who approves next (role: {0}). Leave or cover is applied automatically.", [
-								picker.role,
-							]),
+							description: picker.another
+								? __("You made this document, so another {0} approves it. Leave or cover is applied automatically.", [__(picker.role)])
+								: __("Who approves next (role: {0}). Leave or cover is applied automatically.", [__(picker.role)]),
 							reqd: 1,
 							default: picker.default,
+							filter_description: __("Users with the {0} role", [__(picker.role)]),
 							get_query: () => ({
 								query: "alantech_erp.sales.approval_routing.approver_query",
-								filters: { role: picker.role },
+								filters: { role: picker.role, exclude: picker.exclude },
 							}),
 						},
 					],

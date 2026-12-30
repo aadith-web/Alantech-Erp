@@ -131,3 +131,31 @@ frappe.ui.form.on("Lead", {
 		);
 	},
 });
+
+// A Converted Lead is read only; its Customer is where changes are made. Checked again on the server
+// (sales/lead.py check_converted_is_read_only). Notes and activities stay open.
+frappe.ui.form.on("Lead", {
+	refresh(frm) {
+		const locked = !frm.is_new() && frm.doc.status === "Converted";
+		$(frm.wrapper).toggleClass("alt-lead-converted", locked);
+		if (!locked) return;
+		frm.set_read_only();
+		frm.disable_save();
+		const customer = frm.doc.__onload?.is_customer;
+		const link = customer ? frappe.utils.get_form_link("Customer", customer, true, frappe.utils.escape_html(customer)) : "";
+		frm.set_intro(
+			customer
+				? __("This Lead is converted and read only. Make changes in Customer {0}.", [link])
+				: __("This Lead is converted and read only."),
+			"blue"
+		);
+	},
+});
+
+// Territory is mandatory and picked by the user: a new Lead does not start with the site's default territory
+// "All Territories" (setup/lead_mandatory.py)
+frappe.ui.form.on("Lead", {
+	onload(frm) {
+		if (frm.is_new() && frm.doc.territory === "All Territories") frm.doc.territory = "";
+	},
+});
