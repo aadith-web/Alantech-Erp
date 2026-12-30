@@ -190,3 +190,15 @@ class TestDesignationRoles(IntegrationTestCase):
 		"""Every profile holds Employee: its own-record rows (apply for leave / a loan) stay."""
 		self.assertTrue(frappe.db.exists("Custom DocPerm", {"parent": "Leave Application", "role": "Employee", "create": 1}))
 		self.assertTrue(frappe.db.exists("Custom DocPerm", {"parent": "Loan Application", "role": "Employee", "create": 1}))
+
+
+class TestSalesRolesHaveNoHr(IntegrationTestCase):
+	def test_hr_comes_from_employee(self):
+		from alantech_erp.setup import designation_roles as dr
+
+		for doctype, rights in dr.HR_BY_EMPLOYEE.items():
+			rows = frappe.get_meta(doctype).permissions
+			sales = {r.role for r in rows if r.role in dr.SALES_ROLES and (r.read or r.write or r.create)}
+			self.assertFalse(sales, doctype)
+			for right in rights:
+				self.assertTrue(any(r.get(right) for r in rows if r.role == "Employee" and not r.permlevel), f"{doctype} {right}")

@@ -1,7 +1,7 @@
 // Employee profile (HRMS employee_profile.vue, an island with an open shadow root) > Assets.
 // HRMS shows the assets held and the requests under way. Below them this adds:
-//   Request History   handed over (with a Return Request button), cancelled, withdrawn, rejected
-//   Returned History  the assets given back, from when to when
+//   Asset History  the assets given back, from when to when, and the cancelled, withdrawn and rejected
+//                  requests, latest first. A request whose asset was handed over is not listed: the asset is
 // and a Return Request button on the assets held when HR looks at an employee's profile (the employee has
 // HRMS's own Return button). HRMS is not changed: the parts are added to the rendered section, which Vue
 // drops and draws again when another section is opened. Server: setup/employee_asset_history.py.
@@ -134,7 +134,7 @@
 		return node;
 	}
 
-	function row(title, lines, badge, theme, actions = []) {
+	function row(title, lines, badge, theme) {
 		const item = el("div", "alt-pa__row");
 		const main = el("div", "alt-pa__main");
 		main.append(el("div", "text-base text-ink-gray-8", title));
@@ -143,7 +143,7 @@
 			[].concat(parts).filter(Boolean).forEach((part, i) => line.append(...(i ? [" · "] : []), part));
 			main.append(line);
 		}
-		item.append(main, el("span", `alt-pa__badge alt-pa__badge--${theme}`, badge), ...actions);
+		item.append(main, el("span", `alt-pa__badge alt-pa__badge--${theme}`, badge));
 		return item;
 	}
 
@@ -163,48 +163,36 @@
 		return part;
 	}
 
-	function request_rows(box, data) {
-		const held = new Map(data.held.map((a) => [a.asset, a]));
-		const rows = [];
-		for (const r of data.requests) {
-			const what = r.request_type === "Issue" ? r.asset_category : __("Return of {0}", [r.asset_name || r.asset]);
-			const asked_on = [__("Asked on {0}", [day(r.creation)]), link(REQUEST, r.name)];
-			if (r.state === "Handed Over") {
-				for (const a of r.assets.length ? r.assets : [null]) {
-					const now = a && held.get(a.asset);
-					const given = a && [`${a.asset_name || a.asset} (${a.asset})`, __("handed over on {0}", [day(a.transaction_date)])];
-					const actions = now && !now.open_return && data.can_return ? [return_button(box, data, a.asset, a.asset_name)] : [];
-					const [badge, theme] = now?.open_return
-						? [__("Return requested"), "amber"]
-						: a && !now
-						? [__("Approved, returned"), "gray"]
-						: [__("Approved, handed over"), "green"];
-					rows.push(row(what, [given, asked_on], badge, theme, actions));
-				}
-				continue;
-			}
-			const done = {
-				Cancelled: [__("Cancelled"), "red", __("Cancelled by {0} on {1}", [r.by, day(r.modified)])],
-				Withdrawn: [__("Withdrawn"), "gray", __("Withdrawn by {0} on {1}", [r.by, day(r.modified)])],
-				Rejected: [__("Rejected"), "red", __("Rejected by {0} on {1}", [r.by, day(r.modified)])],
-			}[r.state];
-			rows.push(row(what, [done[2], r.state === "Rejected" && r.rejection_reason, asked_on], done[0], done[1]));
-		}
-		return rows;
+	function request_row(r) {
+		const what = r.request_type === "Issue" ? r.asset_category : __("Return of {0}", [r.asset_name || r.asset]);
+		const [badge, theme, done] = {
+			Cancelled: [__("Request cancelled"), "red", __("Cancelled by {0} on {1}", [r.by, day(r.modified)])],
+			Withdrawn: [__("Request withdrawn"), "gray", __("Withdrawn by {0} on {1}", [r.by, day(r.modified)])],
+			Rejected: [__("Request rejected"), "red", __("Rejected by {0} on {1}", [r.by, day(r.modified)])],
+		}[r.state];
+		const asked_on = [__("Asked on {0}", [day(r.creation)]), link(REQUEST, r.name)];
+		return row(what, [done, r.state === "Rejected" && r.rejection_reason, asked_on], badge, theme);
 	}
 
-	function returned_rows(data) {
-		return data.returned.map((r) =>
-			row(
-				r.qty > 1 ? __("{0} (Qty {1})", [r.asset_name, r.qty]) : r.asset_name,
-				[
-					[r.asset, r.issued_on ? `${day(r.issued_on)} – ${day(r.returned_on)}` : __("Returned on {0}", [day(r.returned_on)])],
-					[r.to_employee_name && __("Given to {0}", [r.to_employee_name]), link(r.document_type, r.document), r.request && link(REQUEST, r.request)],
-				],
-				r.condition === "Damaged" ? __("Returned damaged") : r.to_employee ? __("Transferred") : __("Returned"),
-				r.condition === "Damaged" ? "red" : "gray",
-			),
+	function returned_row(r) {
+		return row(
+			r.qty > 1 ? __("{0} (Qty {1})", [r.asset_name, r.qty]) : r.asset_name,
+			[
+				[r.asset, r.issued_on ? `${day(r.issued_on)} – ${day(r.returned_on)}` : __("Returned on {0}", [day(r.returned_on)])],
+				[r.to_employee_name && __("Given to {0}", [r.to_employee_name]), link(r.document_type, r.document), r.request && link(REQUEST, r.request)],
+			],
+			r.condition === "Damaged" ? __("Returned damaged") : r.to_employee ? __("Transferred") : __("Returned"),
+			r.condition === "Damaged" ? "red" : "gray",
 		);
+	}
+
+	function history_rows(data) {
+		return [
+			...data.returned.map((r) => [r.returned_on, returned_row(r)]),
+			...data.requests.map((r) => [r.modified, request_row(r)]),
+		]
+			.sort(([a], [b]) => String(b).localeCompare(String(a)))
+			.map(([, item]) => item);
 	}
 
 	// HR on an employee's profile: Return Request on each asset held without an open or approved return
@@ -227,8 +215,7 @@
 		}
 		const panel = el("div", "alt-pa");
 		panel.append(
-			section(__("Request History"), request_rows(box, data), __("No past requests")),
-			section(__("Returned History"), returned_rows(data), __("No assets returned yet")),
+			section(__("Asset History"), history_rows(data), __("No returned assets or closed requests yet")),
 		);
 		box.querySelector(":scope > .alt-pa")?.remove();
 		box.append(panel);

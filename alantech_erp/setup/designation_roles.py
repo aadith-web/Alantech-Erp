@@ -71,6 +71,20 @@ PROCESS_ROLES = {
 	# designation could approve Level 2 / 3 or a Purchase Order
 	"Accounts Manager", "Operations Manager Approver", "Finance Manager Approver", "Managing Director Approver",
 }
+# HR is not the sales roles' work: they have no rights on HR documents. Leave, attendance, claims, payslips and
+# so on come from Employee (own records), approving a team's leave or claims from Leave / Expense Approver.
+# {HR DocType a sales role had: what Employee has on it at least}. A right a workflow step gives one of these
+# roles still applies (setup/role_needs.py).
+SALES_ROLES = ("Sales Director", "Sales Manager", "Sales Engineer", "Sales User")
+_READ, _FILL = {"read", "print"}, {"read", "write", "create", "print"}
+HR_BY_EMPLOYEE = {
+	"Attendance": _READ, "Company Policy": _READ, "Disciplinary Case": {"read", "write", "print"},
+	"Disciplinary Letter Log": _READ, "Document": _FILL, "Document Type Master": _READ, "Employee Checkin": _FILL,
+	"Employee Location": _READ, "Employee Notice Period": _READ, "Expense Claim": _FILL, "Leave Application": _FILL,
+	"Loan Rule": _READ, "Salary Slip": _READ, "Session Log": _READ, "Holiday List": {"read"}, "Designation": {"read"},
+}
+HR_MODULES = ("HR", "Payroll")
+
 ALWAYS = ["Employee"]  # every designation: self-service and the workflows' Employee steps
 
 # Approval rows kept as they are on these DocTypes (workflow transitions need them)
@@ -244,6 +258,28 @@ def _current_rows(doctype):
 	return frappe.get_all(table, filters={"parent": doctype}, fields=["role", "permlevel", *PERM_FIELDS])
 
 
+def is_hr(doctype):
+	return doctype in HR_BY_EMPLOYEE or frappe.db.get_value("DocType", doctype, "module") in HR_MODULES
+
+
+def take_hr_from_sales(skip=()):
+	"""Rows of the sales roles on HR DocTypes that are not in the matrix (`skip`), standard ones included."""
+	from frappe.permissions import setup_custom_perms
+
+	changed = []
+	hr = set(HR_BY_EMPLOYEE) | set(frappe.get_all("DocType", filters={"module": ["in", HR_MODULES], "istable": 0}, pluck="name"))
+	for doctype in sorted(hr - set(skip)):
+		if not frappe.db.exists("DocType", doctype):
+			continue
+		if not {p.role for p in frappe.get_meta(doctype).permissions} & set(SALES_ROLES):
+			continue
+		setup_custom_perms(doctype)
+		frappe.db.delete("Custom DocPerm", {"parent": doctype, "role": ["in", SALES_ROLES]})
+		frappe.clear_cache(doctype=doctype)
+		changed.append(doctype)
+	return changed
+
+
 def desired_rows(doctype, grants, needs=None):
 	"""All permission rows `doctype` should have. `grants`: {designation role: [rights words]};
 	`needs`: {role: {rights}} on top of them (setup/role_needs.py)."""
@@ -262,6 +298,8 @@ def desired_rows(doctype, grants, needs=None):
 		role, level = r.role, r.permlevel or 0
 		if role in grants:
 			continue  # the matrix decides
+		if role in SALES_ROLES and is_hr(doctype):
+			continue
 		if role in PROTECTED_ROLES or role in PORTAL_ROLES or role in SELF_SERVICE_ROLES:
 			put(role, level, {f: r.get(f) for f in PERM_FIELDS})
 		elif doctype in WORKFLOW_ROWS.get(role, ()):
@@ -508,8 +546,12 @@ def execute():
 	designations = _designations(spec)
 	ensure_roles(designations)
 	needs = role_needs.collect(spec, designations)
+	for doctype, rights in HR_BY_EMPLOYEE.items():
+		if frappe.db.exists("DocType", doctype):
+			needs.setdefault(doctype, {}).setdefault("Employee", set()).update(rights)
 	changed = apply_doctype_permissions(spec, designations, needs)
 	matrix = {dt for d in designations for dt in spec[d]["doctypes"]}
+	changed += take_hr_from_sales(matrix)
 	changed += role_needs.grant({dt: roles for dt, roles in needs.items() if dt not in matrix})
 	apply_report_roles(spec, designations)
 	apply_workspace_roles(spec, designations)

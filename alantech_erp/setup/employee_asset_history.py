@@ -3,11 +3,11 @@
 """Employee profile > Assets: what HRMS's section leaves out.
 
 HRMS lists the assets held now and the requests still under way (open, approved and not handed over yet,
-rejected in the last days). A request disappears once its asset is handed over or it is cancelled, and a
-returned asset leaves no trace. get_asset_history gives public/js/employee_profile_assets.js the rest:
+rejected in the last days). A cancelled request disappears and a returned asset leaves no trace.
+get_asset_history gives public/js/employee_profile_assets.js the rest, one section "Asset History":
 
-  requests  Issue requests already handed over, with the assets given and whether each can be returned,
-            and the cancelled, withdrawn and older rejected requests
+  requests  the cancelled, withdrawn and older rejected requests. Not one whose asset was handed over: the
+            asset itself is listed, under Assigned Assets or, given back, in the history
   returned  every asset the employee gave back: from which date to which, the condition, the request
             (Asset Movement for single assets, Employee Asset Handover for grouped ones)
   held      the assets held now, with their open return request
@@ -79,63 +79,24 @@ def _past_requests(employee: str) -> list[dict]:
 	requests = frappe.get_all(
 		REQUEST,
 		filters={"employee": employee, "name": ["not in", [r.name for r in shown] or [""]]},
+		# an approved one is handed over or received: its asset is listed
+		or_filters={"docstatus": 2, "status": ["in", ["Cancelled", "Rejected"]]},
 		fields=[
-			"name", "request_type", "status", "docstatus", "asset_category", "asset", "asset_name", "reason",
+			"name", "request_type", "status", "docstatus", "asset_category", "asset", "asset_name",
 			"rejection_reason", "creation", "modified", "modified_by",
 		],
 		order_by="creation desc",
 		limit=LIMIT,
 	)
-	given = _given([r.name for r in requests if r.request_type == "Issue"], employee)
 	user = frappe.db.get_value("Employee", employee, "user_id")
-	out = []
 	for r in requests:
 		if cint(r.docstatus) == 2 or r.status == "Cancelled":
 			# HR's cancel of an approved request leaves its Status as it was
 			r.state = "Withdrawn" if user and r.modified_by == user else "Cancelled"
-			r.by = get_fullname(r.modified_by)
-		elif r.status == "Rejected":
-			r.state = "Rejected"
-			r.by = get_fullname(r.modified_by)
-		elif r.request_type == "Issue":
-			r.state = "Handed Over"
-			r.assets = given.get(r.name, [])
 		else:
-			continue  # a return already received: in the returned history
-		r.pop("modified_by")
-		out.append(r)
-	return out
-
-
-def _given(requests: list[str], employee: str) -> dict:
-	"""{Issue request: the assets its submitted Asset Movement, or handover (grouped), gave the employee}"""
-	if not requests:
-		return {}
-	out = {}
-	for row in frappe.db.sql(
-		"""
-		select m.reference_name, m.transaction_date, i.asset, a.asset_name
-		from `tabAsset Movement` m
-		join `tabAsset Movement Item` i on i.parent = m.name and i.parenttype = 'Asset Movement'
-		left join `tabAsset` a on a.name = i.asset
-		where m.docstatus = 1 and m.reference_doctype = %(doctype)s and m.reference_name in %(names)s
-			and i.to_employee = %(employee)s
-		order by i.idx
-		""",
-		{"doctype": REQUEST, "names": requests, "employee": employee},
-		as_dict=True,
-	):
-		out.setdefault(row.pop("reference_name"), []).append(row)
-	for item in _handover_items(employee, "Issue"):
-		if item.asset_request in requests:
-			out.setdefault(item.asset_request, []).append(
-				frappe._dict(
-					asset=item.asset,
-					asset_name=frappe.db.get_value("Asset", item.asset, "asset_name"),
-					transaction_date=item.date,
-				)
-			)
-	return out
+			r.state = "Rejected"
+		r.by = get_fullname(r.pop("modified_by"))
+	return requests
 
 
 # --- assets given back ---------------------------------------------------------------------------

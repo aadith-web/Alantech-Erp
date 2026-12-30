@@ -74,8 +74,7 @@ class TestEmployeeAssetHistory(IntegrationTestCase):
 		frappe.db.set_value("Asset Request", withdrawn.name, "modified_by", USER, update_modified=False)
 		states = self.states()
 		self.assertEqual({k: v["state"] for k, v in states.items()},
-			{"GIVEN": "Handed Over", "CANCELLED": "Cancelled", "WITHDRAWN": "Withdrawn"})  # the others: HRMS lists them
-		self.assertEqual([a["asset"] for a in states["GIVEN"]["assets"]], [f"{P}-NOW"])
+			{"CANCELLED": "Cancelled", "WITHDRAWN": "Withdrawn"})  # GIVEN: its asset is listed; the others: HRMS lists them
 
 	def test_returned_assets(self):
 		self.handover("ISSUE", "Issue", "GROUP", 3, 40)
