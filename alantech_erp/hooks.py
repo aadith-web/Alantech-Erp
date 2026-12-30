@@ -198,6 +198,8 @@ doctype_js = {
     "Employee Checkin": "public/js/employee_checkin.js",
     # Campaign owner, budget, costs, child campaigns and results (CRM C36)
     "Campaign": "public/js/campaign.js",
+    # Pending supplier bills popup on a supplier payment
+    "Payment Entry": "public/js/payment_entry.js",
     # Permissions, Password, Create User Email and Impersonate inside Bulk Actions (public/js/user.js)
     "User": "public/js/user.js",
 }

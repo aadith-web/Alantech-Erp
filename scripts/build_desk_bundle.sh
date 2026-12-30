@@ -24,6 +24,7 @@ FILES=(
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
+  list_id_print.js
   list_check_toggle.js
   modal_stack.js
   workflow_approved_message.js

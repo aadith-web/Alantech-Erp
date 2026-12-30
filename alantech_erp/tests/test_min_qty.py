@@ -54,3 +54,9 @@ class TestMinQty(TestCase):
 		self.create.side_effect = ValueError
 		self.assertEqual(min_qty.create_requests(), [])
 		self.fake.log_error.assert_called_once()
+
+	def test_run_is_logged(self):
+		min_qty.create_requests()
+		self.fake.log.assert_called_once_with(
+			"Minimum quantity check: 1 rows checked, 1 requests created (MR-1), 0 failed"
+		)

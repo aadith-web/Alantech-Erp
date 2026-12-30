@@ -20,18 +20,22 @@ from erpnext.stock.reorder_item import get_items_for_reorder
 
 NOTIFY_ROLE = "Purchase Manager"
 STANDARD_JOB = "erpnext.stock.reorder_item.reorder_item"
+THIS_JOB = "alantech_erp.purchase.min_qty.create_requests"
 
 
 def create_requests():
 	"""Scheduled job. Returns the names of the Material Requests created."""
 	if not cint(frappe.db.get_single_value("Stock Settings", "auto_indent")):
+		frappe.log("Minimum quantity check skipped: auto re-order is off in Stock Settings")
 		return []
 
 	created = []
+	checked = failed = 0
 	for item_code, rows in get_items_for_reorder().items():
 		for row in rows:
 			if not _is_checked(row):
 				continue
+			checked += 1
 			# one bad item must not stop the others
 			frappe.db.savepoint("min_qty")
 			try:
@@ -41,7 +45,13 @@ def create_requests():
 					created.append(_create_request(item_code, row))
 			except Exception:
 				frappe.db.rollback(save_point="min_qty")
+				failed += 1
 				frappe.log_error(title=f"Minimum quantity request failed: {item_code}")
+	# shown in the Scheduled Job Log of this job
+	frappe.log(
+		f"Minimum quantity check: {checked} rows checked, {len(created)} requests created"
+		f" ({', '.join(created) or 'none'}), {failed} failed"
+	)
 	return created
 
 
@@ -127,6 +137,7 @@ def _create_request(item_code, row):
 def setup_notifications():
 	"""after_migrate: stop ERPNext's reorder job and add the in-app and email Notifications."""
 	frappe.db.set_value("Scheduled Job Type", {"method": STANDARD_JOB}, "stopped", 1)
+	frappe.db.set_value("Scheduled Job Type", {"method": THIS_JOB}, "create_log", 1)
 	for channel in ("System Notification", "Email"):
 		name = f"Minimum Quantity Request ({channel})"
 		if frappe.db.exists("Notification", name):
@@ -141,7 +152,7 @@ def setup_notifications():
 				"channel": channel,
 				"condition_type": "Python",
 				"condition": "doc.auto_created_via_reorder == 1",
-				"message": "{% for d in doc.items %}<p>{{ d.item_code }}: {{ d.qty }} {{ d.uom }} for {{ d.warehouse }}</p>{% endfor %}",
+				"message": "{% for d in doc.items %}<p>{{ d.item_code }}: {{ d.qty }} {{ d.uom }} for {{ d.warehouse }}</p>{% endfor %}<p><a href='{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}'>Open {{ doc.name }}</a></p>",
 				"recipients": [{"receiver_by_role": NOTIFY_ROLE}],
 				"enabled": 1,
 			}
