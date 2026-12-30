@@ -1,6 +1,7 @@
-// Quotation and Sales Order as in Zoho CRM:
-//   item description as a text box on the drawer's cards (drawer_table_cards.js). In the table it is under
-//   the Product Name (alantech_branding form_card.js; its lines and the columns: css/alantech_desk.css)
+// Item tables of every transaction as in Zoho CRM:
+//   item description as a text box under the Product Name in the drawer's table (drawer_table_cards.js), not a
+//   column of its own. On a saved form it is there too (alantech_branding form_card.js; its lines and the columns: css/alantech_desk.css)
+// Quotation, Sales Order, Deal:
 //   Exchange Rate always shown, 1 and locked for the company's own currency (ERPNext hides it then)
 (() => {
 	if (window.__alt_zoho_items) return;
@@ -14,7 +15,11 @@
 		el.innerHTML = frappe.dom.remove_script_and_style(text.replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr)>/gi, "$&\n"));
 		return el.textContent.replace(/\n\s*\n+/g, "\n").trim();
 	};
-	frappe.ui.form.alt_card_text = { "Quotation Item": ["description"], "Sales Order Item": ["description"] };
+	// the child DocTypes with an item and its description: Quotation Item, Sales Invoice Item, Purchase Order Item ...
+	frappe.ui.form.alt_card_text = (doctype) => {
+		const item = frappe.meta.get_docfield(doctype, "item_code");
+		return item?.options === "Item" && frappe.meta.get_docfield(doctype, "description") ? ["description"] : [];
+	};
 	frappe.ui.form.alt_plain_text = plain;
 
 	function show_exchange_rate(frm) {

@@ -2996,14 +2996,14 @@ body .dock .dock-item.sidebar-notification {
 }
 
 /* A Description, Reason, Notes or Remarks box that is the only visible field of its section (Leave Allocation,
-   Salary Withholding, Employee Grievance, ...): half the form wide (20px: the form grid's gap), full width on
+   Salary Withholding, Employee Grievance, ...): two columns wide (20px: the form grid's gap), full width on
    phones; three lines high to start with, then grows with the text.
    Salary Adjustment > Remarks: also once the fields beside it are filled in.
    Not Asset Request: it has its own grid (alantech_asset_request.css). */
 .page-container:not([data-page-route="Asset Request"]) .form-layout .form-section:not(.form-dashboard-section)>.section-body:not(:has(.frappe-control:not(.hide-control, :is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"])))) .frappe-control:is([data-fieldname*="description"], [data-fieldname*="reason"], [data-fieldname*="note"], [data-fieldname*="remark"]):is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]),
 .page-container[data-page-route="Salary Adjustment"] .form-layout .frappe-control[data-fieldname="remarks"][data-fieldtype="Small Text"] {
 	grid-column: 1 / -1 !important;
-	width: calc(50% - 10px);
+	width: min(100%, calc((100% + 20px) / var(--at-form-cols, 3) * 2 - 20px)); /* two of the form's columns, so it ends where a field ends */
 
 	@media (max-width: 700px) {
 		width: 100%;
@@ -3014,11 +3014,11 @@ body .dock .dock-item.sidebar-notification {
 	}
 }
 
-/* Employee Asset Handover > More Info > Remarks: half the form wide (20px: the form grid's gap).
+/* Employee Asset Handover > More Info > Remarks: two columns wide (20px: the form grid's gap).
    Full width on phones. */
 .page-container[data-page-route="Employee Asset Handover"] .form-layout .frappe-control[data-fieldname="remarks"][data-fieldtype="Small Text"] {
 	grid-column: 1 / -1 !important;
-	width: calc(50% - 10px);
+	width: min(100%, calc((100% + 20px) / var(--at-form-cols, 3) * 2 - 20px)); /* two of the form's columns, so it ends where a field ends */
 
 	@media (max-width: 700px) {
 		width: 100%;
@@ -3099,3 +3099,71 @@ html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input .link-field in
 /* Industry dropdown: a name on two lines stays right of its dot */
 [role="option"][data-alt-industry] strong { display: block; position: relative; padding-left: 17px; }
 [role="option"][data-alt-industry] strong::before { position: absolute; left: 0; top: 0.75em; margin: -4.5px 0 0 !important; }
+
+/* item description under the Product Name in the drawer's table (drawer_table_cards.js, put_under) */
+.alt-tc .alt-tc__td.has-under { --alt-tc-col: 180px; flex-grow: 2; }
+.alt-tc__under { display: block; width: 100%; margin: 2px 0 0; }
+.alt-tc__row:has(.alt-tc__under) > .alt-tc__td { justify-content: flex-start; }
+.alt-tc__row:has(.alt-tc__under) > .alt-tc__td > .alt-tc__text { line-height: 30px; }
+.alt-tc__row:has(.alt-tc__under) > :is(.alt-tc__no, .alt-tc__acts) { align-items: flex-start; padding-top: 3px; line-height: 30px; }
+.alt-tc__under > .alt-tc__text { color: var(--text-muted) !important; font-weight: 420 !important; white-space: pre-line; }
+html body .page-container .alt-tc .alt-tc__td .alt-tc__under .alt-tc__input .frappe-control[data-fieldtype] textarea.form-control.form-control { color: var(--text-muted) !important; font-size: 12.5px !important; font-weight: 420 !important; }
+
+/* Lead: Enquiry/Description is a real text box, the full row and two lines high; it still grows with its text */
+html body .page-container .form-layout .form-section .section-body .frappe-control[data-fieldname="enquiry_description"]:is([data-fieldtype="Small Text"], #alt-enquiry) { grid-column: 1 / -1 !important; }
+html body .page-container .form-layout .frappe-control[data-fieldname="enquiry_description"]:is([data-fieldtype="Small Text"], #alt-enquiry) textarea.form-control { min-height: 54px !important; padding-block: 6px !important; resize: vertical; }
+
+/* Item tables in the drawer: compact, every column in view, boxes always shown (drawer_table_cards.js, .is-fit) */
+.alt-tc .is-fit :is(.alt-tc__thead, .alt-tc__list) { width: 100%; min-width: var(--alt-tc-min, 100%); }
+.alt-tc .is-fit .alt-tc__td.alt-tc__td.alt-tc__td { flex: var(--w) 1 0; width: 0; min-width: calc(var(--w) * 0.9px); padding: 4px 3px; }
+.alt-tc .is-fit .alt-tc__no { width: 36px; }
+.alt-tc .is-fit .alt-tc__acts { width: 64px; }
+.alt-tc .is-fit .alt-tc__card .alt-tc__row:hover { background: var(--atg-bg, #fff); }
+.alt-tc .is-fit .alt-tc__thead { min-height: 38px; color: var(--text-muted); font-size: 11px; line-height: 1.25; }
+.alt-tc .is-fit .alt-tc__thead .alt-tc__no { font-size: 11px; }
+.alt-tc .is-fit .alt-tc__thead .alt-tc__td.alt-tc__td.alt-tc__td { padding-inline: 5px; overflow-wrap: normal; }
+.alt-tc .is-fit .alt-tc__td.is-step.is-step.is-step { padding-inline: 3px; }
+html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td .frappe-control:not(.at-reqd-empty, [data-fieldtype="Check"]) :is(input, select, textarea).form-control:not([type="checkbox"], [type="radio"]) { padding-inline: 8px !important; border-color: var(--at-input-border, var(--atg-line, #d9d9d9)) !important; background-color: var(--at-control-bg, #fff) !important; font-size: 12.5px !important; }
+html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td .frappe-control:not(.at-reqd-empty) :is(input, select, textarea).form-control:focus { border-color: var(--primary, #2490ef) !important; }
+html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td .link-field input.form-control:is(#alt-f, .form-control) { padding-right: 24px !important; }
+html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td:not(.is-empty):not(.x) .link-field > .awesomplete:not(.at-clear-on)::after { display: block; }
+.alt-tc .is-fit .alt-tc__text { padding-inline: 6px; font-size: 12.5px; }
+.alt-tc .is-fit .alt-tc__card .alt-tc__td.is-num > .alt-tc__text { color: var(--text-color) !important; font-weight: 600 !important; }
+.alt-tc .is-fit .alt-tc__td:not(.is-qty) .alt-tc__step { display: none; }
+.alt-tc .is-fit .alt-tc__td:not(.is-qty) .alt-tc__stepper { border-color: transparent; }
+.alt-tc .is-fit .alt-tc__td.is-qty .alt-tc__stepper { border-color: var(--at-input-border, var(--atg-line, #d9d9d9)); background: var(--at-control-bg, #fff); }
+.alt-tc .is-fit .alt-tc__td.is-qty .alt-tc__step { width: 24px; padding: 0; opacity: 1; visibility: visible; }
+html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.is-qty .alt-tc__stepper .frappe-control input.form-control:is(#alt-f, .form-control) { padding-inline: 2px !important; border-color: transparent !important; text-align: center; }
+.alt-tc .is-fit .alt-tc__thead .alt-tc__td:has(+ .alt-tc__td) { text-wrap: balance; }
+
+/* These sections have an HTML field, so the form grid left them as two halves (alantech_add_edit.css): on the same
+   columns as every other section. The expanded drawer has its own rule above */
+html body:not(.alt-drawer-full) .page-container .std-form-layout .form-section:is([data-fieldname="purchase_details_section"], [data-fieldname="supplier_response_section"], [data-fieldname="additional_info_section"], [data-fieldname="company_info"]) > .section-body:has(.frappe-control[data-fieldtype="HTML"]) {
+	display: grid;
+	grid-template-columns: repeat(var(--at-form-cols, 3), minmax(0, 1fr));
+	gap: 20px;
+	align-items: start;
+
+	&>.form-column:not(.hide-control),
+	&>.form-column:not(.hide-control)>form {
+		display: contents;
+	}
+
+	&>.form-column>form>.frappe-control {
+		grid-row: auto !important;
+		width: 100%;
+		margin: 0;
+	}
+
+	&>.form-column>form>.frappe-control:is([data-fieldtype="HTML"], [data-fieldtype="Text Editor"], [data-fieldtype="Table"]) {
+		grid-column: 1 / -1;
+	}
+}
+
+/* industry in a list: no empty label, and a long name takes two lines */
+.list-row [data-filter="industry,=,"] { display: inline; padding: 0; border: 0; background: none; }
+.list-row [data-filter="industry,=,"]::before { display: none; }
+html body .page-container .frappe-list .list-row [data-filter^="industry,=,"]:not([data-filter="industry,=,"]) { padding: 2px 9px; border-radius: 12px; font-size: 12px; line-height: 1.25; white-space: normal !important; overflow: visible; }
+html body .page-container .frappe-list .list-row .list-row-col:has([data-filter^="industry,=,"]) { white-space: normal !important; overflow: visible; }
+/* the row buttons cover what scrolls under them */
+.alt-tc .is-fit .alt-tc__acts { z-index: 6; }
