@@ -42,6 +42,7 @@ FILES=(
   vat_template.js
   payment_milestones.js
   industry_colors.js
+  country_dropdown.js
   drawer_table_cards.js
   grid_row_views.js
   name_field_edit.js

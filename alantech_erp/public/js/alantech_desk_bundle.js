@@ -3784,9 +3784,10 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 ;/* ---- bulk_menus.js ---- */
 // Bulk Actions > Menus: the page's "..." menu (Email, Reload, Duplicate, Customize...) as a submenu, for
 // administrators only (System Manager role, which the Administrator user always has).
-// * Where: saved documents (Edit / Details pages) and the List View. Not on new records, so not in the
-//   New Record drawer (form_drawer.js), and not on Report, Kanban and other views.
-// * A page with its own Bulk Actions (Employee form and list) gets Menus as the last row of it. Other
+// * Where: saved documents (Edit / Details pages) only. Not on new records, so not in the New Record
+//   drawer (form_drawer.js), and not on the List View or any other view: a list has Bulk Actions only
+//   when it adds actions of its own (employee_list.js).
+// * A page with its own Bulk Actions (Employee form) gets Menus as the last row of it. Other
 //   pages have none: one with only Menus is added after their buttons, and it gives way if the page
 //   adds its own later.
 // * The rows are Frappe's, read from the page's "..." menu every time it opens: same labels, sections,
@@ -3867,17 +3868,6 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	};
 
 	$(document).on("form-refresh", (e, frm) => setup(frm?.page, () => !frm.is_new()));
-
-	$(document).on("app_ready", () => {
-		const proto = frappe.views?.ListView?.prototype;
-		if (!proto) return;
-		const set_menu_items = proto.set_menu_items;
-		proto.set_menu_items = function (...args) {
-			const result = set_menu_items.apply(this, args);
-			if (this.view_name === "List") setup(this.page, () => true);
-			return result;
-		};
-	});
 })();
 
 ;/* ---- approval_picker.js ---- */
@@ -4300,6 +4290,42 @@ alantech.approval.pick_next = function (frm, action) {
 	Link.prototype.set_input_value = function (value) {
 		const out = set_input.call(this, value);
 		if (is_industry(this)) mark(this, value);
+		return out;
+	};
+})();
+
+;/* ---- country_dropdown.js ---- */
+// Country fields (Link to Country): the dropdown lists every country, not only the first ones (Afghanistan ...).
+// Frappe asks the server for "Link Field Results Limit" rows (10, at most 50) and draws at most 99.
+// Typing narrows the list to the matching countries. Other Link fields keep Frappe's behaviour.
+(() => {
+	const Link = frappe.ui.form.ControlLink;
+	if (!Link || Link.prototype.alt_all_countries) return;
+	Link.prototype.alt_all_countries = true;
+
+	const ALL = 1000; // more than there are countries
+	const is_country = (control) => control.df?.fieldtype === "Link" && control.df.options === "Country";
+
+	const search_args = Link.prototype.get_search_args;
+	Link.prototype.get_search_args = function (...args) {
+		const out = search_args.apply(this, args);
+		if (out && is_country(this)) out.page_length = ALL;
+		return out;
+	};
+
+	const setup = Link.prototype.setup_awesomeplete;
+	Link.prototype.setup_awesomeplete = function (...args) {
+		const out = setup.apply(this, args);
+		if (is_country(this) && this.awesomplete) {
+			this.awesomplete.maxItems = ALL;
+			// the full list is still loaded while a search is on its way: show only its matches.
+			// "Create a new" and "Advanced Search" always stay
+			this.awesomplete.filter = (item, text) => {
+				const term = String(text || "").trim().toLowerCase();
+				if (!term || String(item.value).endsWith("__link_option")) return true;
+				return [item.label, item.value].some((v) => String(v || "").toLowerCase().includes(term));
+			};
+		}
 		return out;
 	};
 })();
