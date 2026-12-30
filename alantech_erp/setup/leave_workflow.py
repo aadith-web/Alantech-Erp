@@ -124,13 +124,14 @@ def get_pending_reminders() -> list[dict]:
 	rows = frappe.get_list(
 		DOCTYPE,
 		filters={"docstatus": 0, "status": "Open"},
-		fields=["name", "employee", "employee_name", "leave_approver", "workflow_state"],
+		fields=["name", "employee", "employee_name", "leave_approver", "workflow_state",
+			"leave_type", "from_date", "to_date"],
 		limit_page_length=0,
 	)
 	user = frappe.session.user
 	is_hr = bool((HR_ROLES | ADMIN_ROLES) & set(frappe.get_roles(user)))
 	return [
-		{"name": r.name, "employee_name": r.employee_name}
+		r
 		for r in rows
 		# after the approver has approved, only HR / Admin still have something to do
 		if can_process(r, user) and (is_hr or r.workflow_state != "Pending HR Approval")
