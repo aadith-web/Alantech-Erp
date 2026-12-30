@@ -17,7 +17,7 @@
 		};
 
 		P.fetch_billing = function () {
-			if (!this.state.company || !this.party) return;
+			if (!this.state?.company || !this.party) return; // not loaded yet: load() calls this again
 			const token = (this.billing_seq = (this.billing_seq || 0) + 1);
 			frappe
 				.xcall("alantech_erp.sales.customer_billing_overview.get_billing_overview", {

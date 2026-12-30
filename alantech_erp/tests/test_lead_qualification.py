@@ -29,11 +29,6 @@ class TestLeadQualification(IntegrationTestCase):
 		self.assertTrue(lead.qualified_on)
 
 	def test_section_is_not_shown_on_a_new_lead(self):
-		execute()
-		section = None
-		for df in frappe.get_meta("Lead").fields:
-			if df.fieldtype == "Section Break":
-				section = df
-			if df.fieldname == "qualification_status":
-				break
-		self.assertEqual(section.depends_on, "eval:!doc.__islocal")
+		# Qualified By and On; the Qualification Status is with the Lead's Status (setup/lead_form_layout.py)
+		section = frappe.get_meta("Lead").get_field("qualification_tab")
+		self.assertIn("alt_has_quotation", section.depends_on)  # never on a new Lead

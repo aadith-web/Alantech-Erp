@@ -234,6 +234,8 @@ doctype_list_js = {
     "Company Policy": "public/js/company_policy_list.js",
     # Search records box also finds Mobile No / WhatsApp (sales lead list)
     "Lead": "public/js/lead_list.js",
+    # the Lead list's columns
+    "Customer": "public/js/customer_list.js",
     "Opportunity": "public/js/opportunity_list.js",
     "Holiday List Assignment": "public/js/holiday_list_assignment_list.js",
     # Add Loan lists the Approved Loan Applications without a Loan (HR-F05-x)
@@ -882,6 +884,8 @@ doc_events = {
     },
     # Email ID / Mobile No / Phone edited on a Lead go to its Contact (ERPNext only sets them on insert)
     "Lead": {
+        # whether its customer has a quotation: the qualification fields show then (setup/lead_form_layout.py)
+        "onload": "alantech_erp.setup.lead_form_layout.onload",
         # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
         "validate": [
             "alantech_erp.sales.lead.validate",
@@ -1372,12 +1376,16 @@ after_migrate = [
     "alantech_erp.setup.zoho_crm_fields.execute",
     # Lead: Lead Analytics section, Campaign then Medium (setup/lead_analytics.py)
     "alantech_erp.setup.lead_analytics.execute",
+    # Lead: order of the sections and fields, Marketing with the Lead Source (setup/lead_form_layout.py)
+    "alantech_erp.setup.lead_form_layout.execute",
     # Lead list: default columns (setup/lead_list_columns.py)
     "alantech_erp.setup.lead_list_columns.execute",
     # Deal form like Zoho CRM's Deal (setup/zoho_deal.py)
     "alantech_erp.setup.zoho_deal.execute",
     # Deal list: default columns, only fields shown on the form (setup/deal_list_columns.py)
     "alantech_erp.setup.deal_list_columns.execute",
+    # Customer list: the Lead list's columns, without its activities (setup/customer_list_columns.py)
+    "alantech_erp.setup.customer_list_columns.execute",
     # Customer: Accounting for accounts roles, Settings after save, Industry in Details (setup/customer_layout.py)
     "alantech_erp.setup.customer_layout.execute",
     # Customer: credit limit fields instead of the table while there is one company (setup/customer_credit_limit.py)
