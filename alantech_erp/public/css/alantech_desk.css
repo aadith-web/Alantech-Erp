@@ -1038,7 +1038,7 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 .alt-tc__row {
 	display: flex;
 	align-items: stretch;
-	min-height: 48px;
+	min-height: 36px;
 	background: var(--atg-bg, #fff);
 }
 
@@ -1077,18 +1077,18 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 
 .alt-tc__no {
 	left: 0;
-	width: 56px;
+	width: 44px;
 }
 
 .alt-tc__acts {
 	right: 0;
 	gap: 4px;
-	width: 76px;
+	width: 60px;
 }
 
-/* columns: spare room is split evenly, as on the Edit page; header and cells share these widths */
+/* columns: 110px as on the Edit page (--atgc-col-w), spare room is split evenly; header and cells share these widths */
 .alt-tc .alt-tc__td {
-	--alt-tc-col: 120px;
+	--alt-tc-col: 110px;
 	display: flex;
 	flex: 1 0 var(--alt-tc-col);
 	flex-direction: column;
@@ -1096,15 +1096,15 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 	width: var(--alt-tc-col);
 	min-width: 0;
 	margin: 0;
-	padding: 6px 4px;
+	padding: 3px 4px;
 }
 
-.alt-tc .alt-tc__td.is-text {
-	--alt-tc-col: 160px;
+.alt-tc .alt-tc__td.is-step {
+	--alt-tc-col: 120px; /* room for − / + */
 }
 
 .alt-tc .alt-tc__td.is-check {
-	--alt-tc-col: 110px;
+	--alt-tc-col: 100px;
 }
 
 /* one text edge per column: 4px cell + 11px here = 4px cell + 1px border + 10px input padding */
@@ -1122,6 +1122,10 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 	overflow-wrap: anywhere;
 }
 
+.alt-tc .alt-tc__thead .alt-tc__td.is-check {
+	padding-right: 4px;
+}
+
 .alt-tc__td.is-num {
 	text-align: right;
 }
@@ -1133,7 +1137,7 @@ html body .alt-tc .alt-tc__td.is-main .alt-tc__text {
 }
 
 .alt-tc__text.is-action {
-	height: 36px;
+	height: 30px;
 	border: 1px solid transparent;
 	border-radius: 8px;
 	background: transparent;
@@ -1151,8 +1155,8 @@ html body .alt-tc .alt-tc__td.is-main .alt-tc__text {
 /* inputs are flat, like the Edit page's values, until the row is hovered or typed in; an empty one keeps
    its box. Not for a missing mandatory value: that one is red (alantech_mandatory.css). */
 html body .alt-tc .alt-tc__td .frappe-control:not([data-fieldtype="Check"]) :is(input, select, textarea).form-control:not([type="checkbox"], [type="radio"]) {
-	height: 36px !important;
-	min-height: 36px !important;
+	height: 30px !important;
+	min-height: 30px !important;
 	padding-left: 10px !important;
 	font-size: 13.5px !important;
 }
@@ -1197,14 +1201,14 @@ html body .alt-tc .alt-tc__row:not(:hover, :focus-within) .alt-tc__td:not(.is-em
 }
 
 /* long text: as high as the other inputs, taller only when its text needs more lines; past six
-   lines it scrolls (129px: border, padding and six whole lines).
+   lines it scrolls (123px: border, padding and six whole lines).
    Browsers without field-sizing: description_auto_grow.js sets --alt-desc-fit. */
 html body .page-container .alt-tc .alt-tc__td .alt-tc__input .frappe-control[data-fieldtype] textarea.form-control.form-control {
 	field-sizing: content;
 	height: var(--alt-desc-fit, auto) !important;
-	min-height: 36px !important;
-	max-height: 129px !important;
-	padding-block: 7px !important;
+	min-height: 30px !important;
+	max-height: 123px !important;
+	padding-block: 4px !important;
 	overflow: hidden auto;
 	line-height: 20px !important;
 	white-space: pre-wrap;
@@ -1234,7 +1238,7 @@ html body .page-container .alt-tc .alt-tc__td .alt-tc__input .frappe-control[dat
 }
 
 html body .alt-tc .alt-tc__td .alt-tc__stepper .frappe-control[data-fieldtype] input.form-control.form-control {
-	height: 34px !important;
+	height: 28px !important;
 	min-height: 0 !important;
 	padding-inline: 4px !important;
 	text-align: right;
@@ -3069,67 +3073,18 @@ html body .frappe-control .control-input[data-alt-industry]:not([data-alt-indust
 html body .frappe-control .control-input[data-alt-industry]:not([data-alt-industry=""])::before { content: ""; position: absolute; z-index: 3; left: 12px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--alt-industry, #cbd5e1); pointer-events: none; }
 html body .frappe-control .control-input[data-alt-industry]:not([data-alt-industry=""]) input.form-control { padding-left: 30px !important; }
 
-/* Drawer tables as compact rows, the labels once on top (public/js/drawer_table_cards.js, row_layout) */
-.alt-tc__cols { display: none; }
-.alt-tc-rows { --at-input-h: 30px; }
-.alt-tc-rows .alt-tc__bar { margin-bottom: 8px; }
-.alt-tc-rows .alt-tc__cols, .alt-tc-rows .alt-tc__card:not(.is-open) { display: grid; grid-template-columns: 22px var(--alt-tc-tracks) 24px 24px; column-gap: 6px; padding: 4px 8px; }
-.alt-tc-rows .alt-tc__cols { align-items: end; padding-block: 6px; border: 1px solid var(--border-color, #e2e8f0); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--subtle-fg, #f8fafc); color: var(--text-muted); font-size: 11px; font-weight: 600; line-height: 1.25; }
-.alt-tc-rows .alt-tc__cols span { min-width: 0; overflow-wrap: break-word; }
-.alt-tc-rows .alt-tc__cols i { font-style: normal; }
-.alt-tc-rows :is(.alt-tc__cols, .alt-tc__card:not(.is-open)) .is-num { text-align: right; }
-.alt-tc-rows .alt-tc__list { gap: 0; border: 1px solid var(--border-color, #e2e8f0); border-radius: 0 0 8px 8px; }
-.alt-tc-rows .alt-tc__card { border: 0; border-radius: 0; box-shadow: none; }
-.alt-tc-rows .alt-tc__card + .alt-tc__card { border-top: 1px solid var(--border-color, #e2e8f0); }
-.alt-tc-rows .alt-tc__card.is-open { padding: 8px; background: var(--subtle-fg, #f8fafc); }
-.alt-tc-rows .alt-tc__card.is-open .alt-tc__grid { margin: 8px 0 -8px; padding-top: 8px; }
-.alt-tc-rows .alt-tc__card.is-open .alt-tc__cell { margin-bottom: 8px; }
-.alt-tc-rows .alt-tc__card.is-open .alt-tc__label { margin-bottom: 3px; }
-.alt-tc-rows .alt-tc__card.is-flash { box-shadow: inset 0 0 0 2px var(--primary, #2490ef); }
-.alt-tc-rows .alt-tc__card:not(.is-open) :is(.alt-tc__head, .alt-tc__grid) { display: contents; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__idx { grid-column: 1; grid-row: 1; min-width: 0; height: 30px; padding: 0; border: 0; justify-content: flex-start; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__title { grid-column: 2; grid-row: 1; align-self: center; gap: 0 6px; font-size: 12.5px; line-height: 1.3; }
-.alt-tc-rows .alt-tc__card:not(.is-open):not(.is-titled) .alt-tc__title { display: none; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__name { min-width: 0; overflow-wrap: anywhere; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__chip { padding: 0; border: 0; background: none; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__edit { grid-column: -3; grid-row: 1; align-self: start; margin-top: 3px; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__del { grid-column: -2; grid-row: 1; align-self: start; margin-top: 3px; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__meta { grid-column: 2 / -1; grid-row: 20; margin: 2px 0 0; font-size: 11.5px; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__cell { display: block; margin: 0; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__cell.is-wide[style*="grid-row: 2"] { margin-top: 4px; }
-html body .page-container .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input textarea.form-control { width: 100%; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__value { display: flex; align-items: center; min-height: 30px; font-size: 12.5px; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .is-num .alt-tc__value { justify-content: flex-end; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__badge { min-width: 0; padding: 0; background: none; font-size: 12.5px; font-weight: 500; overflow-wrap: anywhere; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__cell:not(.is-qty) .alt-tc__step { display: none; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__step { width: 24px; padding: 0; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__cell.is-qty .alt-tc__stepper input.form-control { padding: 2px !important; text-align: center; }
-.alt-tc-rows .alt-tc__cols .is-qty { text-align: center; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__stepper { max-width: none; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input :is(input:not([type="checkbox"]), select).form-control { height: 30px !important; min-height: 0 !important; padding: 2px 8px !important; font-size: 12.5px !important; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__stepper input.form-control { height: 28px !important; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .is-num input.form-control { text-align: right; }
-html body .page-container .alt-tc.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__cell[data-fieldname] .alt-tc__input textarea.form-control { min-height: 30px !important; height: auto !important; max-height: 120px; padding: 5px 8px !important; font-size: 12.5px !important; field-sizing: content; }
-.alt-tc-rows .alt-tc__input .awesomplete > [role="listbox"] { min-width: 230px; }
-.alt-tc-rows .is-right .awesomplete > [role="listbox"] { left: auto; right: 0; }
-.alt-tc-rows .alt-tc__foot { margin-top: 8px; padding-top: 8px; }
-.alt-tc-rows .alt-tc__stat b { font-size: 15px; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input :is(.frappe-control, .form-group, .checkbox, .checkbox label) { min-height: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input:has(input[type="checkbox"]) { display: flex; align-items: center; height: 30px; overflow: hidden; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input .checkbox label { display: flex !important; height: 30px !important; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input .checkbox label > :not(.input-area) { display: none !important; }
-.alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input .checkbox .help-box { display: none; }
-
-/* the same tables on a saved form's page: lower rows (branding's row height, 48px) */
+/* child tables on a saved form's page: lower rows than branding's 48px; the drawer's table (.alt-tc) has the same height */
 html body .form-grid .grid-row, html body .form-grid .grid-heading-row { --atgc-row-h: 36px !important; }
 html body .form-grid .grid-body .grid-row, html body .form-grid .grid-body .grid-row > .row { min-height: 36px !important; }
 
 /* Link fields: a dropdown icon at the end, left of the clear button when there is a value. Not in a saved form's
-   tables; in the compact rows (.alt-tc-rows) only while the field is empty, there is no room for both */
+   tables; in the drawer's table rows (.alt-tc__td) only on a hovered or focused row, and only while the field is
+   empty: there is no room for both */
 html body .frappe-control:is([data-fieldtype="Link"], [data-fieldtype="Dynamic Link"]) .link-field > .link-btn { display: none !important; }
 html body .frappe-control:is([data-fieldtype="Link"], [data-fieldtype="Dynamic Link"]):not(.form-grid *) .link-field > .awesomplete:has(> input:not(:disabled, [readonly]))::after { content: ""; position: absolute; z-index: 3; top: 50%; right: 12px; width: 14px; height: 14px; margin-top: -7px; background: var(--gray-600, #64748b); -webkit-mask: var(--alt-chevron) center / contain no-repeat; mask: var(--alt-chevron) center / contain no-repeat; pointer-events: none; --alt-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 html body .frappe-control:is([data-fieldtype="Link"], [data-fieldtype="Dynamic Link"]):not(.form-grid *) .link-field > .awesomplete.at-clear-on::after { right: 34px !important; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .link-field > .awesomplete::after { right: 7px !important; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .link-field > .awesomplete.at-clear-on::after { display: none; }
-html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input .link-field input.form-control { padding-right: 24px !important; }
+html body .alt-tc .alt-tc__td .link-field > .awesomplete::after { right: 7px !important; }
+html body .alt-tc .alt-tc__td .link-field > .awesomplete.at-clear-on::after,
+html body .alt-tc .alt-tc__row:not(:hover, :focus-within) .alt-tc__td:not(.is-empty) .link-field > .awesomplete::after { display: none; }
+/* the clear button alone (branding's clearButton.js keeps room for two; its selectors carry an id's weight) */
+html body .alt-tc .alt-tc__td:is(#alt-tc-a, .alt-tc__td):is(#alt-tc-b, .alt-tc__td):is(#alt-tc-c, .alt-tc__td) .link-field input.form-control { padding-right: 26px !important; }
