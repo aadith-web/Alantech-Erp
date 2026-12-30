@@ -176,12 +176,12 @@ $(document).on("app_ready", () => {
 				</div>`);
 
       window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
-          { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
-          ...(frappe.model.can_write(lv.doctype)
-            // the form, also where the record can be renamed (rename is on the form's sidebar)
-            ? [{ label: __("Edit"), action: () => frappe.set_route("Form", lv.doctype, name) }]
-            : []),
-          ...window.alt_row_delete_items(lv, name),
+        { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
+        ...(frappe.model.can_write(lv.doctype)
+          // the form, also where the record can be renamed (rename is on the form's sidebar)
+          ? [{ label: __("Edit"), action: () => frappe.set_route("Form", lv.doctype, name) }]
+          : []),
+        ...window.alt_row_delete_items(lv, name),
       ]));
 
       $cell.on("click", (e) => e.stopPropagation());
@@ -190,4 +190,118 @@ $(document).on("app_ready", () => {
   }
 
   $(document).on("click.alt_list_menu", () => $(".alt-emp-menu.show").removeClass("show"));
+});
+// Print column, just before Actions, on every List View whose DocType has a print format.
+// The button opens the print page of that record. "Standard" alone does not count, so lists
+// without a print format get no column.
+// Print permission, role-restricted formats and the draft / cancelled Print Settings are respected.
+$(document).on("app_ready", () => {
+  const WIDTH = 60;
+  const ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>`;
+
+  const style = document.createElement("style");
+  style.textContent = `html body .frappe-list .list-row-col.alt-print-col {
+  flex: 0 0 ${WIDTH}px; width: ${WIDTH}px; display: flex; justify-content: center; }
+html body .page-container .frappe-list .alt-print-col .alt-print-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; min-height: 0; padding: 0 !important; border-radius: 7px; }
+html body .page-container .frappe-list .alt-print-col .alt-print-btn svg {
+  flex: none; width: 17px !important; height: 17px !important; margin: 0; }`;
+  document.head.appendChild(style);
+
+  function print_formats(doctype) {
+    if (!frappe.model.can_print(doctype)) return [];
+    return frappe.meta.get_print_formats(doctype).filter((f) => f !== "Standard");
+  }
+
+  // the same page as Print on the form; it selects the print format itself
+  function open_print(doctype, name) {
+    frappe.set_route("print", doctype, String(name));
+  }
+
+  // Actions is pinned to the right on some lists: pin Print beside it, or it scrolls underneath
+  function pin($cell, $actions) {
+    if (!$actions.length) return;
+    const css = getComputedStyle($actions[0]);
+    if (css.position !== "sticky") return;
+    $cell.css({
+      position: "sticky",
+      right: (parseFloat(css.right) || 0) + $actions.outerWidth(),
+      zIndex: css.zIndex,
+      background: "inherit",
+    });
+  }
+
+  // before the Actions cell when there is one, else last
+  function place($row, $cell, actions_class) {
+    const $actions = $row.children(actions_class);
+    if ($actions.length) {
+      if ($cell.next()[0] !== $actions[0]) $actions.before($cell);
+    } else if (!$cell.parent().length) {
+      $row.append($cell);
+    }
+    pin($cell, $actions);
+  }
+
+  function add_print_column(lv) {
+    if (lv.view !== "List" || !lv.$result) return;
+    const formats = print_formats(lv.doctype);
+    if (!formats.length) return;
+
+    const $head = lv.$result.find(".list-row-head .level-left:not(.checkbox-actions)").first();
+    if ($head.length) {
+      let $cell = $head.children(".alt-print-col");
+      if (!$cell.length) $cell = $(`<div class="list-row-col alt-print-col">${__("Print")}</div>`);
+      place($head, $cell, ".alt-emp-actions-head");
+    }
+
+    lv.$result.find(".list-row").not(".list-row-head").each(function () {
+      const $row = $(this);
+      const $left = $row.find(".level-left").first();
+      let $cell = $left.children(".alt-print-col");
+      if (!$cell.length) {
+        const name = $row.find(".list-row-checkbox").data("name");
+        if (!name) return;
+        const doc = (lv.data || []).find((d) => d.name === String(name)) || {};
+
+        $cell = $(`<div class="list-row-col alt-print-col"></div>`);
+        // a click here must not open the form
+        $cell.on("click", (e) => e.stopPropagation());
+
+        if (frappe.model.can_print_docstatus(lv.doctype, doc.docstatus || 0)) {
+          const $btn = $(`<button type="button" class="btn btn-xs btn-default alt-print-btn"
+            title="${__("Print")}" aria-label="${__("Print")}">${ICON}</button>`).appendTo($cell);
+          $btn.on("click", () => open_print(lv.doctype, name));
+        }
+      }
+      place($left, $cell, ".alt-emp-actions");
+    });
+  }
+
+  // Print page: its back arrow is Frappe's phone-only button, which has no click handler on a desktop
+  // (mobile_nav.js binds it on small screens, and defines frappe.ui.MobileNav when it does)
+  $(document).on("click", ".page-head .page-back-button", () => {
+    const [view, doctype] = frappe.get_route();
+    if (view !== "print" || frappe.ui.MobileNav) return;
+    if (window.alt_can_go_back ? window.alt_can_go_back() : frappe.get_prev_route().length) {
+      window.history.back();
+    } else {
+      frappe.set_route("List", doctype);
+    }
+  });
+
+  const proto = frappe.views.ListView.prototype;
+  const orig_render = proto.render;
+  proto.render = function () {
+    const r = orig_render.apply(this, arguments);
+    // after the Actions column: Employee adds its own from listview_settings.refresh
+    setTimeout(() => {
+      try {
+        add_print_column(this);
+      } catch (e) {
+        console.error("Print column:", e);
+      }
+    });
+    return r;
+  };
 });
