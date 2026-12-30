@@ -33,6 +33,7 @@ FILES=(
   unsaved_guard.js
   save_confirm.js
   form_drawer.js
+  link_create_keep_scroll.js
   bulk_menus.js
   approval_picker.js
   change_log.js
