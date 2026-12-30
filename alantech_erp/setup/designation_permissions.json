@@ -3888,17 +3888,14 @@
     },
     "Purchase Executive": {
       "doctypes": {
+        "Address": [
+          "read"
+        ],
         "Attendance": [
           "read"
         ],
         "Company Policy": [
           "read"
-        ],
-        "Material Request": [
-          "read",
-          "write",
-          "create",
-          "submit"
         ],
         "Delivery Note": [
           "read",
@@ -3955,7 +3952,8 @@
         "Material Request": [
           "read",
           "write",
-          "create"
+          "create",
+          "submit"
         ],
         "Purchase Order": [
           "read",
@@ -3995,6 +3993,9 @@
     },
     "Purchase Manager": {
       "doctypes": {
+        "Address": [
+          "read"
+        ],
         "Attendance": [
           "read"
         ],
@@ -4064,7 +4065,8 @@
         "Material Request": [
           "read",
           "write",
-          "create"
+          "create",
+          "submit"
         ],
         "Purchase Invoice": [
           "read",

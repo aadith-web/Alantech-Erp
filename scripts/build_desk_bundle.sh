@@ -24,6 +24,7 @@ FILES=(
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
+  list_id_print.js
   list_check_toggle.js
   modal_stack.js
   workflow_approved_message.js
@@ -39,6 +40,7 @@ FILES=(
   change_log.js
   zoho_items.js
   vat_template.js
+  industry_colors.js
   drawer_table_cards.js
   grid_row_views.js
   name_field_edit.js

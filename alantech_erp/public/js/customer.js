@@ -62,7 +62,10 @@ frappe.ui.form.on("Customer", {
 		alt_join_name(frm);
 	},
 
-	lead_name: (frm) => alt_industry_from_lead(frm),
+	lead_name(frm) {
+		alt_industry_from_lead(frm);
+		alt_details_from_lead(frm);
+	},
 
 	customer_type(frm) {
 		alt_apply_customer_type(frm);
@@ -182,6 +185,19 @@ function alt_industry_from_lead(frm) {
 	if (!lead || !wanted()) return;
 	frappe.db.get_value("Lead", lead, "industry").then(({ message }) => {
 		if (message?.industry && wanted()) frm.set_value("industry", message.industry);
+	});
+}
+
+// a Lead picked on a new customer: its Territory and, for an Individual, its names, where none is chosen
+// (sales/customer.py territory_from_lead, name_from_lead)
+function alt_details_from_lead(frm) {
+	const lead = frm.doc.lead_name;
+	if (!lead || !frm.is_new()) return;
+	frappe.db.get_value("Lead", lead, ["territory", "first_name", "middle_name", "last_name"]).then(({ message: m }) => {
+		if (!m || !frm.is_new() || frm.doc.lead_name !== lead) return;
+		if (m.territory && ["", "All Territories"].includes(frm.doc.territory || "")) frm.set_value("territory", m.territory);
+		if (frm.doc.customer_type !== ALT_INDIVIDUAL || frm.doc.alt_first_name || frm.doc.alt_last_name) return;
+		frm.set_value({ alt_first_name: [m.first_name, m.middle_name].filter(Boolean).join(" "), alt_last_name: m.last_name });
 	});
 }
 

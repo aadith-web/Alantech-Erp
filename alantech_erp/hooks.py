@@ -101,6 +101,7 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/item_discount.js"),
     # Customer address / phone problems shown when the customer is picked (public/js/party_check.js)
     _versioned("/assets/alantech_erp/js/party_check.js"),
+    _versioned("/assets/alantech_erp/js/leave_pending_reminder.js"),
 
 ]
 
@@ -199,6 +200,8 @@ doctype_js = {
     "Employee Checkin": "public/js/employee_checkin.js",
     # Campaign owner, budget, costs, child campaigns and results (CRM C36)
     "Campaign": "public/js/campaign.js",
+    # Pending supplier bills popup on a supplier payment
+    "Payment Entry": "public/js/payment_entry.js",
     # Permissions, Password, Create User Email and Impersonate inside Bulk Actions (public/js/user.js)
     "User": "public/js/user.js",
 }
@@ -323,6 +326,7 @@ jinja = {
 # own, managers their team's, the Sales Director everything
 _SALES_HIERARCHY = "alantech_erp.sales.hierarchy"
 permission_query_conditions = {
+	
     # Approval Delegation: the approver's own, and those given to the user
     "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.get_permission_query_conditions",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
@@ -359,6 +363,7 @@ permission_query_conditions = {
 	# Uniform Reissue Request: HR all; the employee their own; the store Approved / Issued ones (14yr2e590xt)
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_permission_query_conditions",
 	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.get_permission_query_conditions",
+	"Leave Application": "alantech_erp.setup.leave_validation.leave_query_conditions",
 }
 has_permission = {
 
@@ -380,6 +385,7 @@ has_permission = {
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.has_permission",
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.has_permission",
 	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.has_permission",
+	"Leave Application": "alantech_erp.setup.leave_validation.leave_has_permission",
 	**{
 		doctype: f"{_SALES_HIERARCHY}.has_permission"
 		for doctype in (
@@ -524,6 +530,8 @@ fixtures = [
 ]
 
 doc_events = {
+    # a colour for every industry (setup/industry_colors.py)
+    "Industry Type": {"before_insert": "alantech_erp.setup.industry_colors.before_insert"},
     # Approval Request: one log of every approval step (sales/approval_request.py)
     "*": {
         "on_update": "alantech_erp.sales.approval_request.on_update",
@@ -818,6 +826,10 @@ doc_events = {
     "Leave Application": {
 		"before_validate": "alantech_erp.setup.leave_workflow.leave_application_before_validate",
 		"validate": "alantech_erp.setup.leave_validation.validate_leave_application",
+		"on_trash": "alantech_erp.setup.leave_read_status.on_application_trash",
+		# bell notifications (setup/leave_workflow.py)
+		"after_insert": "alantech_erp.setup.leave_workflow.notify_new_request",
+		"on_update": "alantech_erp.setup.leave_workflow.notify_status_change",
 	},
 	"Leave Allocation": {
 		"validate": "alantech_erp.setup.leave_validation.validate_leave_allocation",
@@ -1336,6 +1348,8 @@ after_migrate = [
     "alantech_erp.setup.zoho_sales_order.execute",
     # Lead, Customer, Deal: fields Zoho CRM does not have are hidden, once (setup/zoho_crm_fields.py)
     "alantech_erp.setup.zoho_crm_fields.execute",
+    # Lead: Lead Analytics section, Campaign then Medium (setup/lead_analytics.py)
+    "alantech_erp.setup.lead_analytics.execute",
     # Deal form like Zoho CRM's Deal (setup/zoho_deal.py)
     "alantech_erp.setup.zoho_deal.execute",
     # Customer: Accounting for accounts roles, Settings after save, Industry in Details (setup/customer_layout.py)
@@ -1344,6 +1358,8 @@ after_migrate = [
     "alantech_erp.setup.hsn_columns.execute",
     # Sales tax template VAT 5% for Overseas customers, picked by the user (setup/vat_template.py)
     "alantech_erp.setup.vat_template.execute",
+    # Industry Type: Colour, as in Zoho CRM (setup/industry_colors.py)
+    "alantech_erp.setup.industry_colors.execute",
     # Employee Checkin: From Mobile App, Face Verified by App, Check-in Photo (api/mobile.py)
     "alantech_erp.setup.mobile_app.execute",
     # Employee Loan Rules: Lending Settings > Require Loan Rule (LR-02)

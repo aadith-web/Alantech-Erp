@@ -98,6 +98,9 @@ def notification_allowed(user, document_type, document_name):
 	if roles is None:
 		return True
 	user_roles = set(frappe.get_roles(user))
+	# Admin is told about leave requests too, though Leave Application is an HR record
+	if document_type == "Leave Application":
+		roles = roles | SYSTEM_ROLES
 	if user_roles & roles:
 		return True
 	# minimum quantity requests are for the purchase team, though Material Request is a Stock record

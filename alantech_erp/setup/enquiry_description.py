@@ -19,15 +19,17 @@ from frappe.utils import cstr
 from alantech_erp.setup.saved_by_user import saved_by_user
 
 FIELD = "enquiry_description"
+LABEL = "Enquiry/Description"
 
 CUSTOM_FIELDS = {
     "Lead": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
             "insert_after": "lead_name",
             "in_list_view": 1,
+            "placeholder": f"Enter {LABEL}",
             # the form's red asterisk and check; the server's check is lead_validate
             "mandatory_depends_on": "eval:1",
         },
@@ -35,7 +37,7 @@ CUSTOM_FIELDS = {
     "Customer": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
             "hidden": 1,
             "print_hide": 1,
@@ -46,7 +48,7 @@ CUSTOM_FIELDS = {
     "Opportunity": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
             "hidden": 1,
             "print_hide": 1,
@@ -56,7 +58,7 @@ CUSTOM_FIELDS = {
     "Quotation": [
         {
             "fieldname": FIELD,
-            "label": "Enquiry Description",
+            "label": LABEL,
             "fieldtype": "Small Text",
             "hidden": 1,
             "print_hide": 1,
@@ -81,9 +83,9 @@ def lead_validate(doc, method=None):
     """Lead validate: Enquiry Description is mandatory when a person saves the Lead."""
     if not cstr(doc.get(FIELD)).strip() and saved_by_user("Lead"):
         frappe.throw(
-            _("Enter the {0} of the lead.").format(frappe.bold(_("Enquiry Description"))),
+            _("Enter the {0} of the lead.").format(frappe.bold(_(LABEL))),
             frappe.MandatoryError,
-            title=_("Enquiry Description Required"),
+            title=_("{0} Required").format(_(LABEL)),
         )
 
 

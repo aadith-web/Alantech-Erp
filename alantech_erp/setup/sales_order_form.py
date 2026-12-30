@@ -4,6 +4,10 @@
 Delivery Date, as the order cannot be submitted without it (sales/sales_order.py before_submit).
 
 Only while they are on another tab: a place given to them later on the Details tab (Customize Form) is kept.
+
+The three are mandatory in the form of a draft, so saving asks for them. Not by "Mandatory" itself: an order
+submitted without an LPO before must stay editable (Update), and one made in the background is a draft, asked
+for its LPO when it is submitted. Set once: Customize Form can take it off again.
 """
 
 import json
@@ -14,6 +18,8 @@ from frappe.custom.doctype.property_setter.property_setter import make_property_
 DOCTYPE = "Sales Order"
 LPO_FIELDS = ("po_no", "po_date", "alt_lpo_attachment")
 AFTER = "delivery_date"
+MANDATORY = "eval:doc.docstatus == 0"
+MANDATORY_FLAG = "alt_sales_order_lpo_mandatory"
 
 
 def execute():
@@ -35,6 +41,12 @@ def execute():
 	# the date was shown only after the number was typed
 	if meta.get_field("po_date").depends_on:
 		make_property_setter(DOCTYPE, "po_date", "depends_on", "", "Code", validate_fields_for_doctype=False)
+	if not frappe.db.get_default(MANDATORY_FLAG):
+		for field in LPO_FIELDS:
+			make_property_setter(
+				DOCTYPE, field, "mandatory_depends_on", MANDATORY, "Code", validate_fields_for_doctype=False
+			)
+		frappe.db.set_default(MANDATORY_FLAG, "1")
 	frappe.clear_cache(doctype=DOCTYPE)
 
 
