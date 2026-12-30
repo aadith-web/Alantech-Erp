@@ -40,6 +40,7 @@ FILES=(
   change_log.js
   zoho_items.js
   vat_template.js
+  payment_milestones.js
   industry_colors.js
   drawer_table_cards.js
   grid_row_views.js

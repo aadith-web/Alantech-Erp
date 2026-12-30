@@ -1654,8 +1654,8 @@ function alt_digits_only(control) {
 ;/* ---- employee_profile_assets.js ---- */
 // Employee profile (HRMS employee_profile.vue, an island with an open shadow root) > Assets.
 // HRMS shows the assets held and the requests under way. Below them this adds:
-//   Request History   handed over (with a Return Request button), cancelled, withdrawn, rejected
-//   Returned History  the assets given back, from when to when
+//   Asset History  the assets given back, from when to when, and the cancelled, withdrawn and rejected
+//                  requests, latest first. A request whose asset was handed over is not listed: the asset is
 // and a Return Request button on the assets held when HR looks at an employee's profile (the employee has
 // HRMS's own Return button). HRMS is not changed: the parts are added to the rendered section, which Vue
 // drops and draws again when another section is opened. Server: setup/employee_asset_history.py.
@@ -1788,7 +1788,7 @@ function alt_digits_only(control) {
 		return node;
 	}
 
-	function row(title, lines, badge, theme, actions = []) {
+	function row(title, lines, badge, theme) {
 		const item = el("div", "alt-pa__row");
 		const main = el("div", "alt-pa__main");
 		main.append(el("div", "text-base text-ink-gray-8", title));
@@ -1797,7 +1797,7 @@ function alt_digits_only(control) {
 			[].concat(parts).filter(Boolean).forEach((part, i) => line.append(...(i ? [" · "] : []), part));
 			main.append(line);
 		}
-		item.append(main, el("span", `alt-pa__badge alt-pa__badge--${theme}`, badge), ...actions);
+		item.append(main, el("span", `alt-pa__badge alt-pa__badge--${theme}`, badge));
 		return item;
 	}
 
@@ -1817,48 +1817,36 @@ function alt_digits_only(control) {
 		return part;
 	}
 
-	function request_rows(box, data) {
-		const held = new Map(data.held.map((a) => [a.asset, a]));
-		const rows = [];
-		for (const r of data.requests) {
-			const what = r.request_type === "Issue" ? r.asset_category : __("Return of {0}", [r.asset_name || r.asset]);
-			const asked_on = [__("Asked on {0}", [day(r.creation)]), link(REQUEST, r.name)];
-			if (r.state === "Handed Over") {
-				for (const a of r.assets.length ? r.assets : [null]) {
-					const now = a && held.get(a.asset);
-					const given = a && [`${a.asset_name || a.asset} (${a.asset})`, __("handed over on {0}", [day(a.transaction_date)])];
-					const actions = now && !now.open_return && data.can_return ? [return_button(box, data, a.asset, a.asset_name)] : [];
-					const [badge, theme] = now?.open_return
-						? [__("Return requested"), "amber"]
-						: a && !now
-						? [__("Approved, returned"), "gray"]
-						: [__("Approved, handed over"), "green"];
-					rows.push(row(what, [given, asked_on], badge, theme, actions));
-				}
-				continue;
-			}
-			const done = {
-				Cancelled: [__("Cancelled"), "red", __("Cancelled by {0} on {1}", [r.by, day(r.modified)])],
-				Withdrawn: [__("Withdrawn"), "gray", __("Withdrawn by {0} on {1}", [r.by, day(r.modified)])],
-				Rejected: [__("Rejected"), "red", __("Rejected by {0} on {1}", [r.by, day(r.modified)])],
-			}[r.state];
-			rows.push(row(what, [done[2], r.state === "Rejected" && r.rejection_reason, asked_on], done[0], done[1]));
-		}
-		return rows;
+	function request_row(r) {
+		const what = r.request_type === "Issue" ? r.asset_category : __("Return of {0}", [r.asset_name || r.asset]);
+		const [badge, theme, done] = {
+			Cancelled: [__("Request cancelled"), "red", __("Cancelled by {0} on {1}", [r.by, day(r.modified)])],
+			Withdrawn: [__("Request withdrawn"), "gray", __("Withdrawn by {0} on {1}", [r.by, day(r.modified)])],
+			Rejected: [__("Request rejected"), "red", __("Rejected by {0} on {1}", [r.by, day(r.modified)])],
+		}[r.state];
+		const asked_on = [__("Asked on {0}", [day(r.creation)]), link(REQUEST, r.name)];
+		return row(what, [done, r.state === "Rejected" && r.rejection_reason, asked_on], badge, theme);
 	}
 
-	function returned_rows(data) {
-		return data.returned.map((r) =>
-			row(
-				r.qty > 1 ? __("{0} (Qty {1})", [r.asset_name, r.qty]) : r.asset_name,
-				[
-					[r.asset, r.issued_on ? `${day(r.issued_on)} – ${day(r.returned_on)}` : __("Returned on {0}", [day(r.returned_on)])],
-					[r.to_employee_name && __("Given to {0}", [r.to_employee_name]), link(r.document_type, r.document), r.request && link(REQUEST, r.request)],
-				],
-				r.condition === "Damaged" ? __("Returned damaged") : r.to_employee ? __("Transferred") : __("Returned"),
-				r.condition === "Damaged" ? "red" : "gray",
-			),
+	function returned_row(r) {
+		return row(
+			r.qty > 1 ? __("{0} (Qty {1})", [r.asset_name, r.qty]) : r.asset_name,
+			[
+				[r.asset, r.issued_on ? `${day(r.issued_on)} – ${day(r.returned_on)}` : __("Returned on {0}", [day(r.returned_on)])],
+				[r.to_employee_name && __("Given to {0}", [r.to_employee_name]), link(r.document_type, r.document), r.request && link(REQUEST, r.request)],
+			],
+			r.condition === "Damaged" ? __("Returned damaged") : r.to_employee ? __("Transferred") : __("Returned"),
+			r.condition === "Damaged" ? "red" : "gray",
 		);
+	}
+
+	function history_rows(data) {
+		return [
+			...data.returned.map((r) => [r.returned_on, returned_row(r)]),
+			...data.requests.map((r) => [r.modified, request_row(r)]),
+		]
+			.sort(([a], [b]) => String(b).localeCompare(String(a)))
+			.map(([, item]) => item);
 	}
 
 	// HR on an employee's profile: Return Request on each asset held without an open or approved return
@@ -1881,8 +1869,7 @@ function alt_digits_only(control) {
 		}
 		const panel = el("div", "alt-pa");
 		panel.append(
-			section(__("Request History"), request_rows(box, data), __("No past requests")),
-			section(__("Returned History"), returned_rows(data), __("No assets returned yet")),
+			section(__("Asset History"), history_rows(data), __("No returned assets or closed requests yet")),
 		);
 		box.querySelector(":scope > .alt-pa")?.remove();
 		box.append(panel);
@@ -4124,6 +4111,128 @@ alantech.approval.pick_next = function (frm, action) {
 			party_name: load,
 		});
 	}
+})();
+
+;/* ---- payment_milestones.js ---- */
+// Payment Terms Template with "Percentage Entered by User" (setup/payment_milestones.py): its milestones come with
+// 0% and the user types the percentages in the Payment Schedule. Here: the amount of a row as soon as its
+// percentage is typed, what is still missing to 100% above the table, and the typed percentages kept when the
+// document's date changes (ERPNext loads the template again then).
+(() => {
+	const TEMPLATE = "Payment Terms Template";
+	const DONE = "Total 100%. Milestones at 0% are removed on saving.";
+	const known = {};
+	const by_user = (template) => {
+		if (!template) return Promise.resolve(false);
+		return (known[template] ??= frappe.db
+			.get_value(TEMPLATE, template, "alt_user_percentage")
+			.then(({ message }) => !!cint(message?.alt_user_percentage), () => false));
+	};
+	const date_of = (frm) => frm.doc.transaction_date || frm.doc.posting_date;
+	const remember = (frm) => {
+		frm.__alt_milestones = { doc: frm.docname, template: frm.doc.payment_terms_template, date: date_of(frm) };
+	};
+
+	function show_total(frm) {
+		const field = frm.fields_dict.payment_terms_template;
+		if (!field) return;
+		const template = frm.doc.payment_terms_template;
+		by_user(template).then((yes) => {
+			if (template !== frm.doc.payment_terms_template) return;
+			let text = "";
+			if (yes && !frm.doc.docstatus) {
+				const total = flt((frm.doc.payment_schedule || []).reduce((sum, row) => sum + flt(row.invoice_portion), 0), 2);
+				const unused = (frm.doc.payment_schedule || []).some((row) => !flt(row.invoice_portion));
+				if (total === 100) text = unused ? __(DONE) : "";
+				else if (total < 100) text = __("Enter the percentage of each milestone below. Total {0}%, {1}% left.", [total, flt(100 - total, 2)]);
+				else text = __("Total {0}%: {1}% too much.", [total, flt(total - 100, 2)]);
+			}
+			// the amount follows from the percentage
+			const grid = frm.fields_dict.payment_schedule?.grid;
+			const locked = yes ? 1 : 0;
+			if (grid && (frm.__alt_amount_locked || 0) !== locked) {
+				frm.__alt_amount_locked = locked;
+				grid.update_docfield_property("payment_amount", "read_only", locked);
+				grid.refresh();
+			}
+			const $table = frm.fields_dict.payment_schedule?.$wrapper;
+			$table?.siblings(".alt-ms-total").remove();
+			if (text && $table) {
+				$('<div class="alt-ms-total"></div>').text(text).toggleClass("is-done", text === __(DONE)).insertBefore($table);
+			}
+		});
+	}
+
+	function set_amount(frm, row) {
+		const total = flt(frm.doc.rounded_total || frm.doc.grand_total);
+		const base = flt(frm.doc.base_rounded_total || frm.doc.base_grand_total);
+		const portion = flt(row.invoice_portion) / 100;
+		row.payment_amount = flt(total * portion, precision("payment_amount", row));
+		row.base_payment_amount = flt(base * portion, precision("base_payment_amount", row));
+		row.outstanding = row.payment_amount;
+		row.base_outstanding = row.base_payment_amount;
+	}
+
+	// ERPNext's handler, also called by it when the date changes
+	function wrap(frm) {
+		const original = frm.cscript.payment_terms_template;
+		if (!original || original.__alt) return;
+		frm.cscript.payment_terms_template = function (...args) {
+			const { template, date, doc } = frm.__alt_milestones || {};
+			const rows = frm.doc.payment_schedule || [];
+			const same = doc === frm.docname && template && template === frm.doc.payment_terms_template && rows.length;
+			if (!same) {
+				remember(frm);
+				return original.apply(this, args);
+			}
+			by_user(template).then((yes) => {
+				if (!yes) {
+					remember(frm);
+					return original.apply(this, args);
+				}
+				const days = moment(date_of(frm)).diff(moment(date), "days");
+				rows.forEach((row) => {
+					if (row.due_date && days) row.due_date = moment(row.due_date).add(days, "days").format("YYYY-MM-DD");
+				});
+				remember(frm);
+				frm.refresh_field("payment_schedule");
+			});
+		};
+		frm.cscript.payment_terms_template.__alt = true;
+	}
+
+	const events = {
+		refresh(frm) {
+			wrap(frm);
+			if ((frm.doc.payment_schedule || []).length || !frm.doc.payment_terms_template) remember(frm);
+			show_total(frm);
+		},
+		payment_terms_template(frm) {
+			show_total(frm);
+		},
+	};
+	for (const doctype of ["Quotation", "Sales Order", "Sales Invoice"]) frappe.ui.form.on(doctype, events);
+
+	frappe.ui.form.on("Payment Schedule", {
+		invoice_portion(frm, cdt, cdn) {
+			const template = frm.doc.payment_terms_template;
+			by_user(template).then((yes) => {
+				const row = locals[cdt]?.[cdn];
+				if (!yes || !row) return;
+				set_amount(frm, row);
+				frm.refresh_field("payment_schedule");
+				show_total(frm);
+			});
+		},
+		payment_schedule_remove: show_total,
+		payment_schedule_add: show_total,
+	});
+
+	frappe.ui.form.on(TEMPLATE, {
+		after_save(frm) {
+			delete known[frm.docname];
+		},
+	});
 })();
 
 ;/* ---- industry_colors.js ---- */

@@ -133,6 +133,8 @@ web_include_js = [_versioned("/assets/alantech_erp/js/alantech_desk.js")]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # previous From Date refused when picked (setup/backdated_leave.py)
+    "Leave Application": "public/js/leave_application.js",
     # Approval Steps fill the States and Transitions (setup/approval_workflow.py)
     "Workflow": "public/js/workflow.js",
     # Income Tax Slab filled as soon as the From Date is set (setup/income_tax_slab.py)
@@ -206,6 +208,8 @@ doctype_js = {
     "User": "public/js/user.js",
 }
 extend_doctype_class = {
+    # a previous date: HR Manager for other employees only (setup/backdated_leave.py)
+    "Leave Application": "alantech_erp.setup.backdated_leave.AlantechLeaveApplication",
     # "Create User Automatically" without an email: no user, no error (setup/employee_user.py)
     "Employee": "alantech_erp.setup.employee_user.AlantechEmployee",
     # Order Type list: Export / Project / International / Trading / Service Sales Order (sales/order_type.py)
@@ -214,6 +218,8 @@ extend_doctype_class = {
     "Opportunity": "alantech_erp.setup.change_log.StatusTrail",
     "Quotation": "alantech_erp.setup.change_log.StatusTrail",
     "Customer": "alantech_erp.setup.change_log.CustomerTrail",
+    # milestones without percentages (setup/payment_milestones.py)
+    "Payment Terms Template": "alantech_erp.setup.payment_milestones.AlantechPaymentTermsTemplate",
 }
 # Employee import summary (setup/employee_user.py): Employee.on_update clears the whole cache
 persistent_cache_keys = ["alt_employee_import_notes|*"]
@@ -930,7 +936,11 @@ doc_events = {
     },
     "Quotation": {
         # Subject, Teams and Carrier when they are not given (setup/zoho_quotation.py)
-        "before_validate": "alantech_erp.setup.zoho_quotation.before_validate",
+        "before_validate": [
+            "alantech_erp.setup.zoho_quotation.before_validate",
+            # payment milestones: 100% together, unused ones out (setup/payment_milestones.py)
+            "alantech_erp.setup.payment_milestones.before_validate",
+        ],
         "validate": [
             "alantech_erp.setup.zoho_quotation.validate",
             "alantech_erp.sales.quotation.validate",
@@ -959,9 +969,16 @@ doc_events = {
     },
     "Sales Order": {
         # made from a Quotation: Order Type to be picked (sales/order_type.py)
-        "after_mapping": "alantech_erp.sales.order_type.after_mapping",
+        "after_mapping": [
+            "alantech_erp.sales.order_type.after_mapping",
+            "alantech_erp.setup.payment_milestones.after_mapping",
+        ],
         # Quote, Deal, Subject and Carrier from its quotation (setup/zoho_sales_order.py)
-        "before_validate": "alantech_erp.setup.zoho_sales_order.before_validate",
+        "before_validate": [
+            "alantech_erp.setup.zoho_sales_order.before_validate",
+            # payment milestones: 100% together, unused ones out (setup/payment_milestones.py)
+            "alantech_erp.setup.payment_milestones.before_validate",
+        ],
         "on_change": "alantech_erp.sales.order_status.on_change",
         "validate": [
             "alantech_erp.sales.sales_order.validate",
@@ -1016,6 +1033,7 @@ doc_events = {
         "on_cancel": "alantech_erp.sales.order_status.delivery_changed",
     },
     "Sales Invoice": {
+        "before_validate": "alantech_erp.setup.payment_milestones.before_validate",
         "validate": [
             "alantech_erp.sales.commission.fill_sales_team",
             # Campaign from the Sales Order / Customer (CRM C24)
@@ -1358,6 +1376,10 @@ after_migrate = [
     "alantech_erp.setup.hsn_columns.execute",
     # Sales tax template VAT 5% for Overseas customers, picked by the user (setup/vat_template.py)
     "alantech_erp.setup.vat_template.execute",
+    # Payment Terms Template "Payment Milestones" (setup/payment_milestones.py)
+    "alantech_erp.setup.payment_milestones.execute",
+    # HR Settings: leave for a previous date only by HR Manager (setup/backdated_leave.py)
+    "alantech_erp.setup.backdated_leave.execute",
     # Industry Type: Colour, as in Zoho CRM (setup/industry_colors.py)
     "alantech_erp.setup.industry_colors.execute",
     # Employee Checkin: From Mobile App, Face Verified by App, Check-in Photo (api/mobile.py)

@@ -3088,3 +3088,14 @@ html body .alt-tc .alt-tc__td .link-field > .awesomplete.at-clear-on::after,
 html body .alt-tc .alt-tc__row:not(:hover, :focus-within) .alt-tc__td:not(.is-empty) .link-field > .awesomplete::after { display: none; }
 /* the clear button alone (branding's clearButton.js keeps room for two; its selectors carry an id's weight) */
 html body .alt-tc .alt-tc__td:is(#alt-tc-a, .alt-tc__td):is(#alt-tc-b, .alt-tc__td):is(#alt-tc-c, .alt-tc__td) .link-field input.form-control { padding-right: 26px !important; }
+html body .alt-tc-rows .alt-tc__card:not(.is-open) .link-field > .awesomplete::after { right: 7px !important; }
+html body .alt-tc-rows .alt-tc__card:not(.is-open) .link-field > .awesomplete.at-clear-on::after { display: none; }
+html body .alt-tc-rows .alt-tc__card:not(.is-open) .alt-tc__input .link-field input.form-control { padding-right: 24px !important; }
+
+/* Payment Milestones: how much is still to be entered (public/js/payment_milestones.js) */
+.alt-ms-total { grid-column: 1 / -1; margin: 2px 0 6px; color: #b45309; font-size: 12.5px; font-weight: 500; line-height: 1.4; }
+.alt-ms-total.is-done { color: #047857; }
+
+/* Industry dropdown: a name on two lines stays right of its dot */
+[role="option"][data-alt-industry] strong { display: block; position: relative; padding-left: 17px; }
+[role="option"][data-alt-industry] strong::before { position: absolute; left: 0; top: 0.75em; margin: -4.5px 0 0 !important; }

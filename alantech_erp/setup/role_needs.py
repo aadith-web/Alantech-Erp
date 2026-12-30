@@ -15,10 +15,13 @@ designation, but not everything those documents take:
   items            read on Item with a form that has item rows, read on Payment Terms Template with a
                    payment schedule: ERPNext reads them when they are picked
 
+  full CRM         Sales Director creates, changes and deletes every CRM record (CRM_DOCTYPES): the sidebar
+                   workbook says so, the DocType matrix lacked it for some. Not Commission Ledger Entry:
+                   the system writes it. Submit, cancel and amend stay as the matrix and workflows give them
   admin delete     System Manager deletes a Lead (duplicates, test entries). Frappe offers Delete, also to
                    Administrator, only when a role has the right, and the workbook gives it to none
 
-Rights are only added. Nothing else here gives create or delete, and submitting or cancelling a Quotation or
+Rights are only added. Nothing but the last two gives create or delete, and submitting or cancelling a Quotation or
 Purchase Order works through the workflow's steps only (sales/workflow_guard.py). Self-service rows
 (Employee) are left alone. Recalculated on every migrate, so a changed workflow is followed.
 """
@@ -34,6 +37,21 @@ SELF_SERVICE = {"Employee", "All", "Desk User", "Guest"}
 MORE = {("Quotation", "Sales User"): {"amend"}, ("Quotation", "Sales Manager"): {"amend"}}
 
 ADMIN_DELETES = ("Lead",)
+
+FULL = {"select", "read", "write", "create", "delete", "report", "export", "print", "email", "share"}
+CRM_ROLES = ("Sales Director",)
+CRM_DOCTYPES = (
+	# the Sales & CRM sidebar
+	"Assignment Rule", "Lead", "Customer", "Contact", "Address", "UTM Source", "Industry Type",
+	"Sub Assembly", "Plant Assembly", "Estimation", "Technical Offer", "Quotation", "Approval Delegation",
+	"Opportunity", "Sales Order", "ToDo", "Event", "Sales Activity", "Communication", "Appointment",
+	"Campaign", "Sales Forecast", "Commission Plan", "Commission Payout", "Sales Partner", "Sales Person",
+	"Sales Stage", "Territory", "Customer Group",
+	# picked in or made from those forms
+	"Lead Enquiry", "Lead Source", "UTM Medium", "UTM Campaign", "Market Segment", "Opportunity Type",
+	"Opportunity Lost Reason", "Quotation Lost Reason", "Competitor", "Prospect", "Email Campaign",
+	"Sales Partner Type", "Contract", "Contract Template",
+)
 
 APPROVER_READS = {
 	"Quotation": ("Customer", "Item", "Item Group", "Item Price", "Price List", "Sales Taxes and Charges Template",
@@ -71,6 +89,10 @@ def collect(spec, designations):
 	_forms(spec, designations, add)
 	for doctype in ADMIN_DELETES:
 		add(doctype, "System Manager", {"delete"})
+	for doctype in CRM_DOCTYPES:
+		if frappe.db.exists("DocType", doctype) and not frappe.get_meta(doctype).istable:
+			for role in CRM_ROLES:
+				add(doctype, role, FULL)
 	return needs
 
 

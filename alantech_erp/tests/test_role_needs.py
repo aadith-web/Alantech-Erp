@@ -91,7 +91,17 @@ class TestRoleNeeds(TestCase):
 				if doctype in role_needs.ADMIN_DELETES and role == "System Manager":
 					self.assertEqual(rights & {"create", "delete"}, {"delete"})  # admin deletes a Lead
 					continue
+				if doctype in role_needs.CRM_DOCTYPES and role in role_needs.CRM_ROLES:
+					continue
 				self.assertFalse(rights & {"create", "delete", "import", "export", "share"}, f"{doctype} {role}")
+
+	def test_sales_director_has_every_crm_doctype(self):
+		for doctype in role_needs.CRM_DOCTYPES:
+			if not frappe.db.exists("DocType", doctype):
+				continue
+			for right in ("read", "write", "create", "delete"):
+				self.assertTrue(self._can(doctype, {"Sales Director"}, right), f"{doctype} {right}")
+		self.assertFalse(self._can("Commission Ledger Entry", {"Sales Director"}, "create"))
 
 	def _quotation(self, owner):
 		self.customer = self.company = None
