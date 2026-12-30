@@ -3784,9 +3784,10 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 ;/* ---- bulk_menus.js ---- */
 // Bulk Actions > Menus: the page's "..." menu (Email, Reload, Duplicate, Customize...) as a submenu, for
 // administrators only (System Manager role, which the Administrator user always has).
-// * Where: saved documents (Edit / Details pages) and the List View. Not on new records, so not in the
-//   New Record drawer (form_drawer.js), and not on Report, Kanban and other views.
-// * A page with its own Bulk Actions (Employee form and list) gets Menus as the last row of it. Other
+// * Where: saved documents (Edit / Details pages) only. Not on new records, so not in the New Record
+//   drawer (form_drawer.js), and not on the List View or any other view: a list has Bulk Actions only
+//   when it adds actions of its own (employee_list.js).
+// * A page with its own Bulk Actions (Employee form) gets Menus as the last row of it. Other
 //   pages have none: one with only Menus is added after their buttons, and it gives way if the page
 //   adds its own later.
 // * The rows are Frappe's, read from the page's "..." menu every time it opens: same labels, sections,
@@ -3867,17 +3868,6 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	};
 
 	$(document).on("form-refresh", (e, frm) => setup(frm?.page, () => !frm.is_new()));
-
-	$(document).on("app_ready", () => {
-		const proto = frappe.views?.ListView?.prototype;
-		if (!proto) return;
-		const set_menu_items = proto.set_menu_items;
-		proto.set_menu_items = function (...args) {
-			const result = set_menu_items.apply(this, args);
-			if (this.view_name === "List") setup(this.page, () => true);
-			return result;
-		};
-	});
 })();
 
 ;/* ---- approval_picker.js ---- */
