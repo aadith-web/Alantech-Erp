@@ -329,6 +329,7 @@ jinja = {
 # own, managers their team's, the Sales Director everything
 _SALES_HIERARCHY = "alantech_erp.sales.hierarchy"
 permission_query_conditions = {
+	
     # Approval Delegation: the approver's own, and those given to the user
     "Approval Delegation": "alantech_erp.alantech.doctype.approval_delegation.approval_delegation.get_permission_query_conditions",
     # Employee record (Overview tab): own record only, unless HR / MD / Finance / Admin (setup/employee_access.py)
@@ -367,6 +368,7 @@ permission_query_conditions = {
 	# Uniform Reissue Request: HR all; the employee their own; the store Approved / Issued ones (14yr2e590xt)
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_permission_query_conditions",
 	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.get_permission_query_conditions",
+	"Leave Application": "alantech_erp.setup.leave_validation.leave_query_conditions",
 }
 has_permission = {
 
@@ -388,6 +390,7 @@ has_permission = {
 	"Disciplinary Letter Log": "alantech_erp.alantech.doctype.disciplinary_letter_log.disciplinary_letter_log.has_permission",
 	"Uniform Reissue Request": "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.has_permission",
 	"Employee Asset Handover": "alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover.has_permission",
+	"Leave Application": "alantech_erp.setup.leave_validation.leave_has_permission",
 	**{
 		doctype: f"{_SALES_HIERARCHY}.has_permission"
 		for doctype in (

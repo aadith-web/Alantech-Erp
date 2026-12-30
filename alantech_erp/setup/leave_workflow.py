@@ -17,7 +17,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html
 
-from alantech_erp.setup.leave_validation import HR_ROLES, can_process, employee_user
+from alantech_erp.setup.leave_validation import HR_ROLES, can_process, check_past_dates, employee_user
 
 WORKFLOW = "Leave Approval"
 DOCTYPE = "Leave Application"
@@ -64,6 +64,7 @@ def leave_application_before_validate(doc, method=None):
 
 		doc.leave_approver = get_employee_leave_approver(doc.employee)
 
+	check_past_dates(doc)
 
 # ---------------------------------------------------------------------- notifications
 ADMIN_ROLES = {"System Manager"}
@@ -137,8 +138,12 @@ def get_pending_reminders() -> list[dict]:
 		if can_process(r, user) and (is_hr or r.workflow_state != "Pending HR Approval")
 	]
 
+def restrict_calendar():
+	# otherwise the leave calendar shows colleagues' requests to employees
+	frappe.db.set_single_value("HR Settings", "show_leaves_of_all_department_members_in_calendar", 0)
 
 def execute():
+	restrict_calendar()
 	if frappe.db.exists("Workflow", WORKFLOW):
 		return
 	for state, *_rest in STATES:

@@ -121,6 +121,7 @@ class TestPhase0Leave(TestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		frappe.flags.mute_emails = True
+		frappe.flags.alt_allow_past_leave = True
 		cleanup()
 		cls.shift_overtime = overtime_off()  # a Session Log here must not need a salary structure
 
@@ -157,6 +158,7 @@ class TestPhase0Leave(TestCase):
 		set_shift_overtime(cls.shift_overtime)
 		cleanup(cls.created_period)
 		frappe.flags.mute_emails = False
+		frappe.flags.alt_allow_past_leave = False
 		super().tearDownClass()
 
 	def tearDown(self):

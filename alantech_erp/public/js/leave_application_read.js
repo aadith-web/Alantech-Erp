@@ -54,7 +54,7 @@
 				state.unread = new Set((unread || []).filter((n) => !state.opened.has(n)));
 				paint(list);
 			})
-			.catch(() => {}); // the list itself still works
+			.catch(() => { }); // the list itself still works
 	}
 
 	const settings = (frappe.listview_settings[DT] ||= {});
@@ -93,4 +93,52 @@
 			)
 			.appendTo(document.head);
 	}
+})();
+
+// Leave Application form: Status is set by the approval workflow, never typed, and is hidden from the
+// employee; past dates cannot be picked. The server enforces the same (setup/leave_validation.py).
+(() => {
+	// this file is loaded for both the form and the list: register the handlers once
+	if (window.__alt_leave_form) return;
+	window.__alt_leave_form = true;
+
+	const MANAGERS = ["System Manager", "HR Manager", "HR User"];
+
+	async function show_status(frm) {
+		frm.set_df_property("status", "read_only", 1);
+		frm.toggle_display("status", false);
+		if (frm.is_new()) return;
+		const name = frm.doc.name;
+		const me = await hrms.get_current_employee();
+		const processor =
+			frm.doc.leave_approver === frappe.session.user || MANAGERS.some((r) => frappe.user_roles.includes(r));
+		if (frm.doc.name === name && processor && frm.doc.employee !== me) frm.toggle_display("status", true);
+	}
+
+	function limit_past_dates(frm) {
+		const today = frappe.datetime.get_today();
+		["from_date", "to_date"].forEach((field) => {
+			// an older saved date stays readable
+			const old = !frm.is_new() && frm.doc[field] && frm.doc[field] < today;
+			const min = old ? null : frappe.datetime.str_to_obj(today);
+			frm.set_df_property(field, "min_date", min);
+			frm.fields_dict[field].datepicker?.update({ minDate: min || "" });
+		});
+	}
+
+	function reject_past(frm, field) {
+		if (frm.doc[field] && frm.doc[field] < frappe.datetime.get_today()) {
+			frm.set_value(field, "");
+			frappe.msgprint(__("Leave cannot be applied for past dates."));
+		}
+	}
+
+	frappe.ui.form.on("Leave Application", {
+		refresh(frm) {
+			show_status(frm);
+			limit_past_dates(frm);
+		},
+		from_date: (frm) => reject_past(frm, "from_date"),
+		to_date: (frm) => reject_past(frm, "to_date"),
+	});
 })();
