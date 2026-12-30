@@ -100,6 +100,7 @@ app_include_js = [
     _versioned("/assets/alantech_erp/js/item_discount.js"),
     # Customer address / phone problems shown when the customer is picked (public/js/party_check.js)
     _versioned("/assets/alantech_erp/js/party_check.js"),
+    _versioned("/assets/alantech_erp/js/leave_pending_reminder.js"),
 
 ]
 
@@ -827,6 +828,9 @@ doc_events = {
 		"before_validate": "alantech_erp.setup.leave_workflow.leave_application_before_validate",
 		"validate": "alantech_erp.setup.leave_validation.validate_leave_application",
 		"on_trash": "alantech_erp.setup.leave_read_status.on_application_trash",
+		# bell notifications (setup/leave_workflow.py)
+		"after_insert": "alantech_erp.setup.leave_workflow.notify_new_request",
+		"on_update": "alantech_erp.setup.leave_workflow.notify_status_change",
 	},
 	"Leave Allocation": {
 		"validate": "alantech_erp.setup.leave_validation.validate_leave_allocation",

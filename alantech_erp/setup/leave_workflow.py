@@ -14,6 +14,10 @@ workflow changed later in the UI is never overwritten.
 """
 
 import frappe
+from frappe import _
+from frappe.utils import escape_html
+
+from alantech_erp.setup.leave_validation import HR_ROLES, can_process, employee_user
 
 WORKFLOW = "Leave Approval"
 DOCTYPE = "Leave Application"
@@ -61,10 +65,82 @@ def leave_application_before_validate(doc, method=None):
 		doc.leave_approver = get_employee_leave_approver(doc.employee)
 
 
+# ---------------------------------------------------------------------- notifications
+ADMIN_ROLES = {"System Manager"}
+
+
+def _notify(users, doc, subject):
+	if not users:
+		return
+	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
+
+	enqueue_create_notification(
+		list(users),
+		{
+			"type": "Alert",
+			"document_type": DOCTYPE,
+			"document_name": doc.name,
+			"subject": subject,
+			"from_user": frappe.session.user,
+		},
+	)
+
+
+def notify_new_request(doc, method=None):
+	"""Bell notification to the Leave Approver, HR and Admin."""
+	if doc.status != "Open":
+		return
+	holders = frappe.get_all(
+		"Has Role",
+		filters={"role": ["in", list(HR_ROLES | ADMIN_ROLES)], "parenttype": "User"},
+		pluck="parent",
+	)
+	users = set(
+		frappe.get_all("User", filters={"name": ["in", holders], "enabled": 1}, pluck="name")
+	)
+	# someone limited to another company is not told about this request
+	users = {u for u in users if frappe.has_permission(DOCTYPE, "read", doc=doc, user=u)}
+	if doc.leave_approver:
+		users.add(doc.leave_approver)
+	users.discard(employee_user(doc.employee))
+	_notify(users, doc, _("New leave request from {0}").format(escape_html(doc.employee_name)))
+
+
+def notify_status_change(doc, method=None):
+	"""Tell the employee once, when the request becomes Approved or Rejected."""
+	before = doc.get_doc_before_save()
+	if not before or before.status == doc.status or doc.status not in ("Approved", "Rejected"):
+		return
+	user = employee_user(doc.employee)
+	if user:
+		_notify([user], doc, _("Your leave request {0} was {1}").format(doc.name, _(doc.status)))
+
+
+@frappe.whitelist()
+def get_pending_reminders() -> list[dict]:
+	"""Requests still waiting that the signed-in user can act on."""
+	if not frappe.has_permission(DOCTYPE, "read"):
+		return []
+	rows = frappe.get_list(
+		DOCTYPE,
+		filters={"docstatus": 0, "status": "Open"},
+		fields=["name", "employee", "employee_name", "leave_approver", "workflow_state"],
+		limit_page_length=0,
+	)
+	user = frappe.session.user
+	is_hr = bool((HR_ROLES | ADMIN_ROLES) & set(frappe.get_roles(user)))
+	return [
+		{"name": r.name, "employee_name": r.employee_name}
+		for r in rows
+		# after the approver has approved, only HR / Admin still have something to do
+		if can_process(r, user) and (is_hr or r.workflow_state != "Pending HR Approval")
+	]
+
+
 def execute():
 	if frappe.db.exists("Workflow", WORKFLOW):
 		return
-	for state, *_ in STATES:
+	for state, *_rest in STATES:
 		if not frappe.db.exists("Workflow State", state):
 			frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state,
 				"style": STATE_STYLE.get(state)}).insert(ignore_permissions=True)

@@ -5,6 +5,24 @@ from frappe import _
 from frappe.utils import cint
 
 GENDER_FIELD = {"Male": "alt_for_male", "Female": "alt_for_female"}
+HR_ROLES = {"HR Manager", "HR User"}
+MANAGER_ROLES = HR_ROLES | {"System Manager"}
+
+
+def is_manager(user):
+	return user == "Administrator" or bool(MANAGER_ROLES & set(frappe.get_roles(user)))
+
+
+def employee_user(employee):
+	return frappe.db.get_value("Employee", employee, "user_id") if employee else None
+
+
+def can_process(doc, user=None):
+	"""Assigned Leave Approver, HR or Admin. Nobody processes their own leave."""
+	user = user or frappe.session.user
+	if employee_user(doc.employee) == user:
+		return False
+	return is_manager(user) or doc.leave_approver == user
 
 
 def is_applicable(leave_type, gender):
