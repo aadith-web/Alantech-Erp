@@ -17,6 +17,8 @@
 //             (doc = row, parent = the form).
 //   footer    Line Items, the total of the quantity column, "+ Pick more assets" (picker) or "+ Add row"
 // A table wider than the drawer scrolls sideways inside its frame; No. and the row actions stay put.
+// Item tables (card_text) are compact instead (.is-fit): every column fits the drawer, the inputs always show
+// their boxes, − / + are on quantities only.
 // PICKERS: a form script registers how rows of a child DocType are picked, e.g.
 //   (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
 //     label, more_label, total_label, empty(frm) -> html, pick(frm, grid),
@@ -71,6 +73,7 @@
 	// a form script (hidden, read_only, options...) are followed.
 	//   listed:    the table's columns, In List View fields only
 	//   main_link: the row's main Link (e.g. the Asset)
+	//   under:     shown in the main Link's cell, below it (the item description)
 	//   all:       every field of the row, each with the Section / Tab Break it is under
 	function plan(grid, row) {
 		const { frm } = grid;
@@ -87,10 +90,14 @@
 			) all.push({ df, section });
 		}
 		// and the text boxes a script asks for (zoho_items.js: the item description)
-		const text = frappe.ui.form.alt_card_text?.[grid.df.options] || [];
+		const text = card_text(grid.df.options);
 		const listed = all.map(({ df }) => df).filter((df) => in_list(df, grid) || text.includes(df.fieldname));
-		const main_link = listed.find((df) => df.fieldtype === "Link" && df.reqd) || listed.find((df) => df.fieldtype === "Link");
-		return { all, listed, main_link };
+		const main_link =
+			(text.length && listed.find((df) => df.fieldname === "item_code")) ||
+			listed.find((df) => df.fieldtype === "Link" && df.reqd) || listed.find((df) => df.fieldtype === "Link");
+		// under the main Link in its cell, not in a column
+		const under = main_link ? listed.filter((df) => text.includes(df.fieldname)) : [];
+		return { all, listed: listed.filter((df) => !under.includes(df)), main_link, under };
 	}
 
 	// The header's columns: a field listed for any row, in the DocType's order (a script may hide a field
@@ -111,13 +118,24 @@
 				fieldtype: df.fieldtype,
 				label: __(own.get(df.fieldname)?.df.label || df.label || ""),
 				reqd: reqd.has(df.fieldname),
-				size: size_of(df),
+				w: fit_width(df, plans[0]),
+				size: size_of(df) + (plans.some((p) => p.under.length && p.main_link?.fieldname === df.fieldname) ? " has-under" : ""),
 			}));
 	}
 
+	// the text boxes a script asks for in a table (zoho_items.js)
+	const card_text = (doctype) => frappe.ui.form.alt_card_text?.(doctype) || [];
+
 	// edited in the opened row only, unless a script asks for it as a text box
 	const is_block = (df, grid) =>
-		BLOCK.includes(df.fieldtype) && !frappe.ui.form.alt_card_text?.[grid.df.options]?.includes(df.fieldname);
+		BLOCK.includes(df.fieldtype) && !card_text(grid.df.options).includes(df.fieldname);
+
+	// width of a column in an item table, in px at the drawer's width; it shrinks to 90% before the table scrolls
+	const FIT = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 80, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
+	const is_qty = (df) => ["Int", "Float"].includes(df.fieldtype) && /qty|quantity/.test(df.fieldname);
+	const fit_width = (df, p) =>
+		p.under.length && df.fieldname === p.main_link?.fieldname ? 195
+			: is_qty(df) ? 104 : /uom/.test(df.fieldname) ? 72 : FIT[df.fieldtype] || 105;
 
 	// column width and alignment (CSS: .is-num, .is-step, .is-check, .is-text)
 	const size_of = (df) =>
@@ -254,6 +272,10 @@
 		const list = $host.find(".alt-tc__list")[0];
 		const plans = new Map(rows.map((row) => [row.name, plan(grid, row)]));
 		const cols = columns(grid, rows.length ? [...plans.values()] : [plan(grid, null)]);
+		const fit = card_text(grid.df.options).length > 0;
+		const frame = $host.find(".alt-tc__frame")[0];
+		frame.classList.toggle("is-fit", fit);
+		if (fit) frame.style.setProperty("--alt-tc-min", `${104 + cols.reduce((sum, c) => sum + c.w * 0.9, 0)}px`);
 		render_header($host, cols);
 		// cards of removed rows go; existing cards are kept (a control being typed in keeps its focus)
 		for (const [name, card] of st.cards) {
@@ -279,7 +301,7 @@
 
 	function render_header($host, cols) {
 		const html = `<div class="alt-tc__no">${__("No.")}</div>
-			${cols.map((c) => `<div class="alt-tc__td ${c.size}" title="${esc(c.label)}"><span class="${c.reqd ? "reqd" : ""}">${esc(c.label)}</span></div>`).join("")}
+			${cols.map((c) => `<div class="alt-tc__td ${c.size}" style="--w: ${c.w}" title="${esc(c.label)}"><span class="${c.reqd ? "reqd" : ""}">${esc(c.label)}</span></div>`).join("")}
 			<div class="alt-tc__acts"></div>`;
 		const head = $host.find(".alt-tc__thead")[0];
 		if (head.__html !== html) head.innerHTML = head.__html = html;
@@ -333,11 +355,12 @@
 		el.querySelector(".alt-tc__del").hidden = !can_delete(grid);
 
 		const shown = p.listed.filter((df) => visible(df, row, frm));
+		const under = p.under.filter((df) => visible(df, row, frm));
 		// as in Frappe's row form, a section's depends_on covers its fields; an In List View field
 		// follows its own only (as in the table), so opening a row never takes a field away
 		const full = p.all.filter(({ df, section }) =>
 			visible(df, row, frm) && (!section || in_list(df, grid) || visible(section, row, frm)));
-		render_edit(grid, row, card, full, shown.filter((df) => !is_block(df, grid)));
+		render_edit(grid, row, card, full, [...shown, ...under].filter((df) => !is_block(df, grid)));
 
 		// the table row. While its fields are open below, its cells only show the values: one input per field
 		const line = el.querySelector(".alt-tc__row");
@@ -351,8 +374,11 @@
 				cell.key = key;
 			}
 			cell.el.classList.add("alt-tc__td", ...col.size.split(" ").filter(Boolean));
+			cell.el.style.setProperty("--w", col.w);
+			cell.el.classList.toggle("is-qty", is_qty(col));
 			cell.el.classList.toggle("is-main", !!df && df === p.main_link);
 			cell.update(row);
+			if (df && df === p.main_link) put_under(grid, row, card, cell, card.open ? [] : under);
 			return cell.el;
 		});
 		place(line, [line.querySelector(".alt-tc__no"), ...cells, line.querySelector(".alt-tc__acts")]);
@@ -425,6 +451,25 @@
 	const cell_key = (grid, row, df) =>
 		JSON.stringify([df.fieldtype, df.label, df.options, read_only(df, row, grid), required(df, row, grid.frm)]);
 
+	// the item description below the item, in the same cell
+	function put_under(grid, row, card, cell, fields) {
+		const old = [...cell.el.querySelectorAll(":scope > .alt-tc__under")];
+		const keep = fields.map((df) => {
+			const name = `under:${df.fieldname}`;
+			const key = cell_key(grid, row, df);
+			let part = card.cells[name];
+			if (!part || part.key !== key) {
+				part = card.cells[name] = make_cell(grid, row, { ...df, placeholder: df.placeholder || __(df.label) }, { card });
+				part.key = key;
+				part.el.classList.add("alt-tc__under");
+			}
+			if (part.el.parentElement !== cell.el) cell.el.appendChild(part.el);
+			part.update(row);
+			return part.el;
+		});
+		old.forEach((el) => !keep.includes(el) && el.remove());
+	}
+
 	const blank_cell = () => ({ el: document.createElement("div"), update() {} });
 
 	// a value as one line of text in the table row
@@ -494,7 +539,7 @@
 		}
 		const is_button = df.fieldtype === "Button"; // its label is on the button
 		el.innerHTML = is_button || opt ? "" : label; // in the table row the column heading is the label
-		const as_text = frappe.ui.form.alt_card_text?.[row.doctype]?.includes(df.fieldname);
+		const as_text = card_text(row.doctype).includes(df.fieldname);
 		if (as_text) df = { ...df, fieldtype: "Small Text" };
 		const body = document.createElement("div");
 		body.className = "alt-tc__input";

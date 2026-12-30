@@ -1368,6 +1368,8 @@ after_migrate = [
     "alantech_erp.setup.zoho_crm_fields.execute",
     # Lead: Lead Analytics section, Campaign then Medium (setup/lead_analytics.py)
     "alantech_erp.setup.lead_analytics.execute",
+    # Lead list: default columns (setup/lead_list_columns.py)
+    "alantech_erp.setup.lead_list_columns.execute",
     # Deal form like Zoho CRM's Deal (setup/zoho_deal.py)
     "alantech_erp.setup.zoho_deal.execute",
     # Customer: Accounting for accounts roles, Settings after save, Industry in Details (setup/customer_layout.py)
