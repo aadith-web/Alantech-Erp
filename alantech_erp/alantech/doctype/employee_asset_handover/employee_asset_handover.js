@@ -45,9 +45,6 @@ frappe.ui.form.on("Employee Asset Handover", {
 		frm.toggle_display("total_assets", false);
 		// each View button only for those who may open what it shows: not employees on their own handover
 		if (frm.doc.docstatus === 1 && frm.doc.asset_movement && frappe.model.can_read("Asset Movement")) {
-		// add form: the total is already under the asset cards; still set and saved (list column)
-		frm.toggle_display("total_assets", !frm.is_new());
-		if (frm.doc.docstatus === 1 && frm.doc.asset_movement) {
 			frm.add_custom_button(__("Asset Movement"), () => frappe.set_route("Form", "Asset Movement", frm.doc.asset_movement), __("View"));
 		}
 		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction)) {
