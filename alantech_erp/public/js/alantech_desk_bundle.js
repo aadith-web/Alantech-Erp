@@ -3791,8 +3791,9 @@ alantech.approval.pick_next = function (frm, action) {
 })();
 
 ;/* ---- vat_template.js ---- */
-// Sales Taxes and Charges Template on the sales documents: "VAT 5%" (setup/vat_template.py) is offered for
-// customers outside India (Customer classification / GST Category Overseas) only. It is never filled by itself.
+// Sales Taxes and Charges Template on the sales documents: "VAT 5%" (setup/vat_template.py) is offered
+// always, except for a customer known to be Local (Customer classification): no VAT inside India. So it is there
+// before a customer is picked and for a Lead too. It is never filled by itself.
 (() => {
 	const VAT = "VAT 5%";
 	const customer_of = (frm) =>
@@ -3802,16 +3803,24 @@ alantech.approval.pick_next = function (frm, action) {
 		const customer = customer_of(frm);
 		if (frm.__alt_vat_customer === customer) return;
 		frm.__alt_vat_customer = customer;
-		frm.__alt_overseas = false;
+		frm.__alt_local = false;
 		if (!customer) return;
 		const { message } = await frappe.db.get_value("Customer", customer, "alt_tax_type");
-		if (frm.__alt_vat_customer === customer) frm.__alt_overseas = message?.alt_tax_type === "Overseas";
+		if (frm.__alt_vat_customer !== customer) return;
+		frm.__alt_local = message?.alt_tax_type === "Local";
+		// VAT picked first, then an Indian customer
+		if (frm.__alt_local && !frm.doc.docstatus && (frm.doc.taxes_and_charges || "").startsWith(VAT)) {
+			frappe.show_alert(
+				{ message: __("{0} is a Local customer: choose a GST template instead of {1}.", [frappe.utils.escape_html(customer), VAT]), indicator: "orange" },
+				10
+			);
+		}
 	};
 
 	const set_query = (frm) =>
 		frm.set_query("taxes_and_charges", () => {
 			const filters = [["company", "=", frm.doc.company || ""], ["docstatus", "!=", 2], ["disabled", "=", 0]];
-			if (!frm.__alt_overseas && frm.doc.gst_category !== "Overseas") filters.push(["title", "!=", VAT]);
+			if (frm.__alt_local && frm.doc.gst_category !== "Overseas") filters.push(["title", "!=", VAT]);
 			return { filters };
 		});
 
@@ -3826,6 +3835,70 @@ alantech.approval.pick_next = function (frm, action) {
 			party_name: load,
 		});
 	}
+})();
+
+;/* ---- industry_colors.js ---- */
+// Industry in its colour (Industry Type > Colour, setup/industry_colors.py), as in Zoho CRM: a coloured label in
+// the lists, a dot in the Industry dropdown and in the field. One style sheet, made from the colours.
+(() => {
+	const DOCTYPE = "Industry Type";
+	const style = document.createElement("style");
+	style.id = "alt-industry-colors";
+
+	const css = (value) => String(value).replace(/["\\]/g, "\\$&").replace(/\n/g, " ");
+	let known = null;
+	const draw = (colors) => {
+		known = colors || {};
+		style.textContent = Object.entries(colors || {})
+			.map(([name, color]) => {
+				const n = css(name);
+				return `[data-alt-industry="${n}"], .list-row [data-filter="industry,=,${n}"], a[data-doctype="${DOCTYPE}"][data-name="${n}"] { --alt-industry: ${color}; }`;
+			})
+			.join("\n");
+		if (!style.isConnected) document.head.append(style);
+	};
+	const load = () => frappe.xcall("alantech_erp.setup.industry_colors.get_colors").then(draw, () => {});
+
+	$(document).on("startup", load);
+	if (frappe.app) load();
+	frappe.ui.form.on(DOCTYPE, { after_save: load });
+
+	const Link = frappe.ui.form.ControlLink;
+	if (!Link) return;
+	// the dot is for an industry only: none in an empty field, nor while a name is being typed
+	const mark = (control, value) => {
+		const shown = value && (!known || value in known) ? value : "";
+		control.$input_area?.[0]?.setAttribute("data-alt-industry", shown);
+	};
+	const is_industry = (control) => control.df?.fieldtype === "Link" && control.df.options === DOCTYPE;
+
+	// dropdown
+	const setup = Link.prototype.setup_awesomeplete;
+	Link.prototype.setup_awesomeplete = function (...args) {
+		const out = setup.apply(this, args);
+		if (is_industry(this) && this.awesomplete) {
+			const item = this.awesomplete.item;
+			this.awesomplete.item = function (row, ...rest) {
+				const el = item.call(this, row, ...rest);
+				const value = this.get_item?.(row.value)?.value || row.value;
+				// not "Create a new" and "Advanced Search"
+				if (value && !String(value).endsWith("__link_option")) el.dataset.altIndustry = value;
+				return el;
+			};
+			const update = () => setTimeout(() => mark(this, this.$input.val()));
+			this.$input.on("input change awesomplete-selectcomplete focus blur", update);
+			this.$input_area.on("click", update); // the clear button empties the field without an event of its own
+		}
+		return out;
+	};
+
+	// field
+	const set_input = Link.prototype.set_input_value;
+	Link.prototype.set_input_value = function (value) {
+		const out = set_input.call(this, value);
+		if (is_industry(this)) mark(this, value);
+		return out;
+	};
 })();
 
 ;/* ---- drawer_table_cards.js ---- */
@@ -3851,6 +3924,10 @@ alantech.approval.pick_next = function (frm, action) {
 //             depends_on is followed (doc = row, parent = the form), so Damage Details appears once
 //             Condition is Damaged; mandatory_depends_on and read_only_depends_on too.
 //   footer    Line Items, the total of the quantity column, "+ Pick more assets" (picker) or "+ Add row"
+// Rows: from 768px up the cards are compact rows of one table, the labels once above them (row_layout). Every
+// column fits the panel's width: what does not is on a small line under the row (read-only details first), long
+// text on its own line with its label as placeholder; the item description in the Product Name column, under it. The expanded row is a card as above;
+// on a phone all of them are.
 // Cards only: no switch back to Frappe's table inside the drawer.
 // PICKERS: a form script registers how rows of a child DocType are picked, e.g.
 //   (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
@@ -3932,7 +4009,61 @@ alantech.approval.pick_next = function (frm, action) {
 			if (df.read_only && !df.read_only_depends_on && META_TYPES.includes(df.fieldtype)) meta.push(df);
 			else cells.push(df);
 		}
-		return { all, main_link, title, meta, cells };
+		return { all, listed, main_link, title, meta, cells };
+	}
+
+	/* ---- rows: one line per row, one header line */
+	const wide_screen = window.matchMedia("(min-width: 768px)");
+	const WIDTH = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 80, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
+	// a quantity to type has its − / + in the row too
+	const is_qty = (df) => ["Int", "Float"].includes(df.fieldtype) && !df.read_only && /qty|quantity/.test(df.fieldname);
+	const width_of = (df) => (is_qty(df) ? 104 : WIDTH[df.fieldtype] || 105);
+	const EDITORS = ["Text Editor", "Code", "HTML Editor", "Markdown Editor"];
+	const LEAD_WIDTH = 150;
+	const TEXT_WIDTH = 200; // with the description under it
+
+	// {lead, cols: [df], lines: [df], facts: [df], text: [fieldname], main: the column the text is under,
+	// width(df)} for all rows of the table; null: draw cards
+	function row_layout(grid, rows, $host) {
+		if (!wide_screen.matches || !rows.length) return null;
+		const { frm } = grid;
+		const plans = rows.map((row) => plan(grid, row));
+		const { title, main_link } = plans[0];
+		// "Item Name (ITEM-001)" is one column, headed as the Link
+		const lead = title && rows.some((row) => row[title.fieldname]) ? main_link || title : null;
+		const text = frappe.ui.form.alt_card_text?.[grid.df.options] || [];
+		const cols = [], lines = [], facts = [];
+		for (const df of plans[0].listed) {
+			if (df === title || df === lead) continue;
+			if (!rows.some((row, i) => visible(plans[i].listed.find((d) => d.fieldname === df.fieldname) || df, row, frm))) continue;
+			(text.includes(df.fieldname) || EDITORS.includes(df.fieldtype) ? lines : cols).push(df);
+		}
+		const room = ($host[0].clientWidth || 700) - 96;
+		const lead_width = lines.some((df) => text.includes(df.fieldname)) ? TEXT_WIDTH : LEAD_WIDTH;
+		const width = (df) => (df === main_link && lead_width === TEXT_WIDTH ? TEXT_WIDTH : width_of(df));
+		const need = () => cols.reduce((sum, df) => sum + width(df) + 6, lead ? lead_width + 6 : 0);
+		const take_out = (test, to) => {
+			for (let i = cols.length - 1; i >= 0 && need() > room; i--) if (test(cols[i])) to.unshift(...cols.splice(i, 1));
+		};
+		take_out((df) => df.read_only && META_TYPES.includes(df.fieldtype), facts);
+		take_out((df) => LONG.includes(df.fieldtype), lines);
+		const main = lead ? 0 : Math.max(0, cols.indexOf(main_link));
+		return { lead, lead_width, width, cols, lines, facts, text, main };
+	}
+
+	function render_head(grid, $host, rows, layout) {
+		$host.toggleClass("alt-tc-rows", !!layout);
+		const $h = $host.find(".alt-tc__cols");
+		if (!layout) return $h.empty();
+		const { lead, lead_width, width, cols } = layout;
+		const tracks = [...(lead ? [lead_width] : []), ...cols.map(width)].map((w) => `minmax(0, ${w}fr)`);
+		$host[0].style.setProperty("--alt-tc-tracks", tracks.join(" "));
+		const head = (df) => {
+			const star = rows.some((row) => !read_only(df, row, grid) && required(df, row, grid.frm));
+			const label = esc(__(df.label)).trim();
+			return `<span class="${is_qty(df) ? "is-qty" : NUMERIC.includes(df.fieldtype) ? "is-num" : ""}" title="${label}">${label}${star ? '&nbsp;<i class="text-danger">*</i>' : ""}</span>`;
+		};
+		$h.html(`<span>#</span>${[...(lead ? [lead] : []), ...cols].map(head).join("")}`);
 	}
 
 	// the quantity column totalled in the footer
@@ -3966,6 +4097,7 @@ alantech.approval.pick_next = function (frm, action) {
 		if (!$host) {
 			$host = $(`<div class="alt-tc">
 				<div class="alt-tc__bar"></div>
+				<div class="alt-tc__cols" aria-hidden="true"></div>
 				<div class="alt-tc__list"></div>
 				<div class="alt-tc__foot"></div>
 			</div>`).appendTo(control);
@@ -4040,6 +4172,8 @@ alantech.approval.pick_next = function (frm, action) {
 	function render_cards(grid, $host, st) {
 		const rows = grid.get_data() || [];
 		const list = $host.find(".alt-tc__list")[0];
+		const layout = row_layout(grid, rows, $host);
+		render_head(grid, $host, rows, layout);
 		// cards of removed rows go; existing cards are kept (a control being typed in keeps its focus)
 		for (const [name, card] of st.cards) {
 			if (!rows.some((r) => r.name === name)) {
@@ -4054,7 +4188,7 @@ alantech.approval.pick_next = function (frm, action) {
 				st.cards.set(row.name, card);
 			}
 			if (list.children[i] !== card.el) list.insertBefore(card.el, list.children[i] || null);
-			update_card(grid, row, card, i);
+			update_card(grid, row, card, i, layout);
 		});
 		if (!rows.length) {
 			list.querySelector(".alt-tc__empty")?.remove();
@@ -4102,7 +4236,7 @@ alantech.approval.pick_next = function (frm, action) {
 		return card;
 	}
 
-	function update_card(grid, row, card, i) {
+	function update_card(grid, row, card, i, layout) {
 		const { frm } = grid;
 		const p = plan(grid, row);
 		const el = card.el;
@@ -4116,8 +4250,17 @@ alantech.approval.pick_next = function (frm, action) {
 		chip.hidden = !(title && link);
 		el.querySelector(".alt-tc__del").hidden = !can_delete(grid);
 
-		const compact = p.cells.filter((df) => visible(df, row, frm));
-		const meta = p.meta.filter((df) => visible(df, row, frm));
+		const in_row = layout && !card.open;
+		const has = (list) => (df) => list.some((d) => d.fieldname === df.fieldname);
+		const shown = (list) => p.listed.filter((df) => has(list)(df) && visible(df, row, frm));
+		const titled = !!(p.title && row[p.title.fieldname]);
+		el.classList.toggle("is-titled", titled);
+		// the Link itself, in the first column, while the row has no name yet
+		const first = in_row && layout.lead && !titled ? shown([layout.lead]).filter((df) => df === p.main_link) : [];
+		const compact = in_row
+			? [...first, ...shown(layout.cols), ...shown(layout.lines)]
+			: p.cells.filter((df) => visible(df, row, frm));
+		const meta = in_row ? shown(layout.facts) : p.meta.filter((df) => visible(df, row, frm));
 		// as in Frappe's row form, a section's depends_on covers its fields; an In List View field
 		// follows its own only (as in the table), so expanding a card never takes a field away
 		const full = p.all.filter(({ df, section }) =>
@@ -4142,6 +4285,19 @@ alantech.approval.pick_next = function (frm, action) {
 				cell.key = key;
 			}
 			cell.update(row);
+			let column = "", line = "", tip = "";
+			if (in_row) {
+				const at = layout.cols.findIndex((d) => d.fieldname === df.fieldname);
+				const below = layout.lines.findIndex((d) => d.fieldname === df.fieldname);
+				const lead = layout.lead ? 1 : 0;
+				column = below >= 0 ? (layout.text.includes(df.fieldname) ? String(2 + layout.main) : "2 / -3") : String(2 + (at < 0 ? 0 : at + lead));
+				line = String(below >= 0 ? 2 + below : 1);
+				if (below < 0 && !["Check", "Button"].includes(df.fieldtype)) tip = String(row[df.fieldname] ?? "");
+				cell.el.classList.toggle("is-right", at >= layout.cols.length / 2);
+			}
+			cell.el.style.gridColumn = column;
+			cell.el.style.gridRow = line;
+			cell.el.title = tip;
 			want.push(cell.el);
 		};
 		if (card.open) {
@@ -4202,7 +4358,7 @@ alantech.approval.pick_next = function (frm, action) {
 	function make_cell(grid, row, df) {
 		const reqd = required(df, row, grid.frm);
 		const el = document.createElement("div");
-		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) ? " is-wide" : "") + (reqd ? " is-reqd" : "");
+		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) ? " is-wide" : "") + (reqd ? " is-reqd" : "") + (NUMERIC.includes(df.fieldtype) ? " is-num" : "") + (is_qty(df) ? " is-qty" : "");
 		el.dataset.fieldname = df.fieldname;
 		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
 		if (df.fieldtype !== "Button" && read_only(df, row, grid)) {
@@ -4229,7 +4385,7 @@ alantech.approval.pick_next = function (frm, action) {
 		body.className = "alt-tc__input";
 		el.appendChild(body);
 		const control = frappe.ui.form.make_control({
-			df: { ...df, label: is_button ? df.label : "", description: "", read_only: 0, reqd: reqd ? 1 : 0 },
+			df: { ...df, label: is_button ? df.label : "", description: "", placeholder: df.placeholder || (LONG.includes(df.fieldtype) ? __(df.label) : ""), read_only: 0, reqd: reqd ? 1 : 0 },
 			parent: body,
 			frm: grid.frm,
 			doc: row,
@@ -4389,6 +4545,7 @@ alantech.approval.pick_next = function (frm, action) {
 			});
 		}, 60);
 	});
+	wide_screen.addEventListener("change", () => grids_of(window.cur_frm).forEach(sync));
 	// every form refresh: patch (first time) and redraw; a parent value can change what a row shows
 	// (depends_on on parent.*)
 	$(document).on("form-refresh", (e, frm) => {

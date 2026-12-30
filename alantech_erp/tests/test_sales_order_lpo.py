@@ -24,3 +24,13 @@ class TestSalesOrderLPO(IntegrationTestCase):
 			before_submit(so)
 		self.assertIn("LPO Attachment", str(error.exception))
 		self.assertNotIn("Order For", str(error.exception))
+
+
+class TestLpoMandatoryInForm(IntegrationTestCase):
+	def test_draft_asks_for_all_three(self):
+		from alantech_erp.setup.sales_order_form import LPO_FIELDS, MANDATORY
+
+		meta = frappe.get_meta("Sales Order")
+		for field in LPO_FIELDS:
+			self.assertEqual(meta.get_field(field).mandatory_depends_on, MANDATORY)
+			self.assertFalse(meta.get_field(field).hidden)

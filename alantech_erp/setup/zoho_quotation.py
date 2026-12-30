@@ -6,7 +6,8 @@ Zoho                               here
   Quote Owner, Quote Date            alt_sales_person, transaction_date
   Subject, Quote Stage, Teams,       alt_subject, alt_quote_stage (sales/quote_stage.py), alt_team,
   Carrier, Quote Reference No        alt_carrier, alt_quote_reference
-  Deal Name                          opportunity
+  Deal Name                          opportunity: read only, filled by Create Deal, or from the Estimation or
+                                     earlier quotation it is made from
   Account Name, Contact Name         party_name (Customer), contact_person: with the addresses, not above
   Quoted Items: List Price, Discount price_list_rate, discount_percentage
   Sub Total, Discount, Tax,          total, discount_amount, total_taxes_and_charges,
@@ -139,6 +140,7 @@ def execute():
 		return
 	first = not frappe.db.exists("Custom Field", "Quotation-alt_subject")
 	create_custom_fields(CUSTOM_FIELDS, update=False)
+	_deal_read_only()
 	if not first:
 		return
 	frappe.clear_cache(doctype="Quotation")
@@ -151,12 +153,21 @@ def execute():
 
 def _layout():
 	set_layout("Quotation", LAYOUT, LABELS, DEPENDS, HIDDEN_IN_LAYOUT)
-	_set("Quotation", "opportunity", "read_only", "0", "Check")
 	_set("Quotation", "quotation_to", "default", "Customer", "Text")
 	# Zoho: Sub Total less Discount, then Tax. Quotations made before keep theirs
 	_set("Quotation", "apply_discount_on", "default", "Net Total", "Text")
 	_set("Quotation", "sec_tax_breakup", "collapsible", "1", "Check")
 	_set("Quotation", "terms_section_break", "collapsible", "0", "Check")
+
+
+def _deal_read_only():
+	"""Once, also where the layout was set before (there it could be picked)."""
+	flag = "alt_quotation_deal_read_only"
+	if frappe.db.get_default(flag):
+		return
+	_set("Quotation", "opportunity", "read_only", "1", "Check")
+	frappe.db.set_default(flag, "1")
+	frappe.clear_cache(doctype="Quotation")
 
 
 def _items():

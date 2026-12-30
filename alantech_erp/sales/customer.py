@@ -35,6 +35,7 @@ OVERSEAS_CATEGORY = "Overseas"
 LOCAL_DEFAULT_CATEGORY = "Registered Regular"
 UNREGISTERED_CATEGORY = "Unregistered"
 INDIA = "India"
+ALL_TERRITORIES = "All Territories"
 STAGE_FIELD = "alt_customer_stage"
 STAGE_ACCOUNT = "Account"
 # fixed after the first submitted transaction (LOCKED_FIELD_EDITORS can still change them)
@@ -73,6 +74,8 @@ def before_validate(doc, method=None):
 	_keep_stage(doc)
 	classify_from_lead(doc)
 	industry_from_lead(doc)
+	territory_from_lead(doc)
+	name_from_lead(doc)
 	fill_individual_name(doc)
 	# Billing Currency defaults to the system currency (Overseas needs it; the form fills it too)
 	if doc.meta.has_field("default_currency") and not doc.get("default_currency"):
@@ -126,6 +129,8 @@ def make_customer_from_lead(source_name: str, target_doc: str | None = None):
 	customer = make_customer(source_name, target_doc)
 	classify_from_lead(customer, chosen=False)
 	industry_from_lead(customer)
+	name_from_lead(customer)
+	fill_individual_name(customer)
 	return customer
 
 
@@ -137,7 +142,32 @@ def make_customer_from_opportunity(source_name: str, target_doc: str | None = No
 	customer = make_customer(source_name, target_doc)
 	classify_from_lead(customer, chosen=False)
 	industry_from_lead(customer)
+	name_from_lead(customer)
+	fill_individual_name(customer)
 	return customer
+
+
+def territory_from_lead(doc):
+	"""A new customer takes the Territory of its Lead, unless one was chosen (the default "All Territories" is
+	not a choice)."""
+	if not doc.is_new() or not doc.get("lead_name") or doc.get("territory") not in (None, "", ALL_TERRITORIES):
+		return
+	territory = frappe.db.get_value("Lead", doc.lead_name, "territory")
+	if territory:
+		doc.territory = territory
+
+
+def name_from_lead(doc):
+	"""A new Individual customer takes First Name (with the middle name) and Last Name of its Lead."""
+	if not doc.is_new() or not is_individual(doc) or not doc.get("lead_name") or not doc.meta.has_field("alt_first_name"):
+		return
+	if doc.get("alt_first_name") or doc.get("alt_last_name"):
+		return
+	lead = frappe.db.get_value("Lead", doc.lead_name, ["first_name", "middle_name", "last_name", "lead_name"], as_dict=True)
+	if not lead:
+		return
+	doc.alt_first_name = join_name(lead.first_name, lead.middle_name) or (None if lead.last_name else lead.lead_name)
+	doc.alt_last_name = lead.last_name
 
 
 def fill_individual_name(doc):

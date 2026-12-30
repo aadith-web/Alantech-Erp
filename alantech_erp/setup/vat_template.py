@@ -4,7 +4,7 @@
 
 One per company, with its own account "VAT 5%" under Duties and Taxes, apart from the GST accounts. It is not
 the default and has no Tax Category or Tax Rule, so nothing fills it by itself: the user picks it in Sales Taxes
-and Charges Template when VAT is needed. public/js/vat_template.js offers it for Overseas customers only.
+and Charges Template when VAT is needed. public/js/vat_template.js offers it except for Local customers.
 
 Made once per company (after_migrate): changed, disabled or deleted on the site, it stays that way.
 """
