@@ -83,3 +83,15 @@ frappe.ui.form.on("User", {
 		alt_user_bulk_actions.setup(frm);
 	},
 });
+
+// Hide the Settings and Connections tabs for all users (screen only, permissions unchanged)
+frappe.ui.form.on("User", {
+	refresh(frm) {
+		const hide = () => (frm.layout.tabs || [])
+			.filter((tab) => ["Settings", "Connections"].includes(tab.df.label))
+			.forEach((tab) => tab.toggle(false));
+
+		hide();
+		setTimeout(hide, 500);
+	},
+});
