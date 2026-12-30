@@ -5043,7 +5043,8 @@ alantech.approval.pick_next = function (frm, action) {
 //   edit     Frappe's own row form (every field, event and fetch as before), with a # chip and the
 //            status badge in the title, View Mode / previous / next / close at the right of the title, row actions below,
 //            single-column sections laid out in 3 columns, the conditional panel as above, and
-//            Cancel (puts the row back as it was when opened) / Save & Close (closes; saves the
+//            Close Preview (puts the row back as it was when opened) / Delete (Frappe's own, only on
+//            phones still in the heading, where the footer is hidden) / Save & Close (closes; saves the
 //            document if it is already saved and has changes) in the footer
 // Per child DocType options (all optional), registered by its parent's form script:
 //   (frappe.ui.form.alt_row_views ||= {})["Employee Asset Handover Item"] = {
@@ -5356,7 +5357,8 @@ alantech.approval.pick_next = function (frm, action) {
 			const $shortcuts = $w.find(".grid-footer-toolbar .grid-shortcuts");
 			$shortcuts.replaceWith(shortcuts_html());
 			$w.find(".grid-footer-toolbar").append(`<div class="alt-rv-foot-actions">
-				<button type="button" class="btn alt-rv-btn" data-act="cancel">${__("Cancel")}</button>
+				<button type="button" class="btn alt-rv-btn" data-act="cancel">${__("Close Preview")}</button>
+				<button type="button" class="btn alt-rv-btn is-danger" data-act="delete">${__("Delete")}</button>
 				<button type="button" class="btn btn-primary alt-rv-btn" data-act="save">${icon("check", 14)}${__("Save & Close")}</button>
 			</div>`);
 			// core closes the row on any click in the heading / footer: handled (and stopped) on our
@@ -5371,6 +5373,7 @@ alantech.approval.pick_next = function (frm, action) {
 				else if (act === "next" && r.has_next()) r.toggle_view(false, () => r.open_next());
 				else if (act === "close") r.toggle_view(false);
 				else if (act === "cancel") cancel_edit(r);
+				else if (act === "delete") $w.find(".grid-delete-row").trigger("click");
 				else if (act === "save") save_edit(r);
 				return false;
 			});
@@ -5384,7 +5387,11 @@ alantech.approval.pick_next = function (frm, action) {
 		refresh_edit_badge(row);
 		decorate_edit_sections(row);
 
-		// what Cancel puts back
+		// Frappe hides its Delete where the table's rows may not be deleted
+		const core_delete = $w.find(".grid-delete-row")[0];
+		$w.find('[data-act="delete"]').toggle(!!core_delete && core_delete.style.display !== "none" && !core_delete.classList.contains("hidden"));
+
+		// what Close Preview puts back
 		row.__alt_rv_snapshot = {};
 		fields_of(row)
 			.filter(RESTORABLE)

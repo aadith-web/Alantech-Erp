@@ -2244,6 +2244,24 @@ html body .form-in-grid.alt-rv-edit .alt-rv-foot-actions .btn.alt-rv-btn {
 	padding: 0 16px;
 }
 
+html body .form-in-grid.alt-rv-edit .alt-rv-foot-actions .btn.alt-rv-btn.is-danger {
+	border-color: #dc2626 !important;
+	background: #dc2626 !important;
+	color: #fff !important;
+}
+
+html body .form-in-grid.alt-rv-edit .alt-rv-foot-actions .btn.alt-rv-btn.is-danger:hover {
+	border-color: #b91c1c !important;
+	background: #b91c1c !important;
+}
+
+/* Delete is in the footer (hidden on phones, where it stays in the heading) */
+@media (min-width: 768px) {
+	html body .form-in-grid.alt-rv-edit .grid-header-toolbar .grid-delete-row {
+		display: none !important;
+	}
+}
+
 /* a single column of fields: three per line, long text full width */
 html body .form-in-grid.alt-rv-edit .form-section.alt-rv-cols>.section-body>.form-column {
 	grid-column: 1 / -1;
