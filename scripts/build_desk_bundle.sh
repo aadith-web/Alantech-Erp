@@ -34,6 +34,7 @@ FILES=(
   unsaved_guard.js
   save_confirm.js
   form_drawer.js
+  link_create_keep_scroll.js
   bulk_menus.js
   approval_picker.js
   change_log.js
@@ -57,6 +58,7 @@ FILES=(
   connections_button.js
   connections_sidebar.js
   profile_first_name.js
+  description_auto_grow.js
 )
 OUT=alantech_desk_bundle.js
 {

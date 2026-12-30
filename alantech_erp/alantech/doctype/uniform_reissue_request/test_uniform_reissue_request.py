@@ -26,7 +26,7 @@ from alantech_erp.alantech.doctype.uniform_deduction.uniform_deduction import CO
 from alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request import (
 	APPROVED, DIRECT, DRAFT, FIXED, FROM_REQUEST, ISSUED, PENDING, REASONS, REGULAR, REJECTED,
 	UniformReissueError, get_deduction_estimate, get_permission_query_conditions, make_uniform_issue,
-	reissue_deduction,
+	get_employee_requests, reissue_deduction, request_uniform,
 )
 
 IGNORE_TEST_RECORD_DEPENDENCIES = [
@@ -344,6 +344,47 @@ class IntegrationTestUniformReissueRequest(IntegrationTestCase):
 		mine.reason_detail = "changed after sending"
 		with self.assertRaises(UniformReissueError):
 			mine.save()
+
+	def test_employee_requests_from_profile(self):
+		"""Request Uniform on the profile: own employee from the session, sent to HR, only own requests listed."""
+		user = "_test_reissue_employee3@example.com"
+		if not frappe.db.exists("User", user):
+			frappe.get_doc({"doctype": "User", "email": user, "first_name": "Reissue3", "send_welcome_email": 0}
+				).insert(ignore_permissions=True)
+		if "Employee" not in frappe.get_roles(user):
+			frappe.get_doc({"doctype": "Has Role", "parent": user, "parenttype": "User", "parentfield": "roles",
+				"role": "Employee"}).db_insert()
+			frappe.clear_cache(user=user)
+		values = {"uniform_item": SHIRT, "qty": 2, "size": "L", "reason": "Torn", "reason_detail": "Sleeve torn."}
+
+		frappe.set_user(user)
+		with self.assertRaises(UniformReissueError):  # no employee linked to the user
+			request_uniform(**values)
+
+		frappe.set_user("Administrator")
+		frappe.db.set_value("Employee", self.employee, "user_id", user)
+		frappe.set_user(user)
+		doc = frappe.get_doc(DOCTYPE, request_uniform(**values))
+		self.assertEqual((doc.employee, doc.status, doc.size, flt(doc.qty), doc.owner),
+			(self.employee, PENDING, "L", 2, user))
+		self.assertIn(doc.name, [r.name for r in get_employee_requests(self.employee)])
+		with self.assertRaises(UniformReissueError):
+			request_uniform(**{**values, "reason": None})
+		with self.assertRaises(frappe.PermissionError):
+			doc.approve()
+		with self.assertRaises(frappe.PermissionError):
+			make_uniform_issue(doc.name)
+
+		# a decided request is not sent again, even when the form claims it is a Draft
+		doc.reload()
+		doc.status = DRAFT
+		with self.assertRaises(UniformReissueError):
+			doc.send_for_approval()
+
+		frappe.set_user("Administrator")
+		doc.reload()
+		doc.approve()
+		self.assertEqual(doc.status, APPROVED)
 
 	def test_back_to_automatic_clears_the_override(self):
 		self.past_issue(add_days(nowdate(), -30))  # automatic: deducted

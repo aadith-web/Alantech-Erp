@@ -21,6 +21,10 @@
 //   button, and on a new Address or Contact, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
 //   page, with its normal buttons.
 //   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
+// * Expand: an icon button at the left of the title. The drawer takes the whole screen; the same button
+//   is then Restore, back to the side panel.
+//   Only the panel's width changes (body.alt-drawer-full), the form is not drawn again. Every drawer
+//   opens at its normal size. Not shown on screens the drawer already fills.
 // * "Create a new ..." in a Link field of an unsaved form opens another drawer. Closing that one goes back to the
 //   unsaved form with everything typed in it, and so does saving it; the cursor is then in that Link field.
 // * The round back arrow of a record's page always opens the list of its DocType (not the page before it).
@@ -29,6 +33,7 @@
 //   were lost by a stray click).
 (() => {
 	const OPEN = "alt-drawer-open";
+	const FULL = "alt-drawer-full"; // expanded to the whole screen
 	let base = null; // last page that was not a drawer
 	let behind = null; // page shown behind the open drawer
 	let overlay = null;
@@ -213,13 +218,13 @@
 	}
 
 	const teardown = () => {
-		document.body.classList.remove(OPEN);
+		document.body.classList.remove(OPEN, FULL);
 		document.querySelectorAll(".alt-drawer").forEach((p) => p.classList.remove("alt-drawer"));
 		// After Save the same form page stays as the full page: without Bulk Actions its own buttons
 		// show again (alantech_desk.css), and Close would do nothing there.
 		actions?.destroy();
 		actions = null;
-		document.querySelectorAll(".alt-drawer-actions, .alt-drawer-close").forEach((el) => el.remove());
+		document.querySelectorAll(".alt-drawer-actions, .alt-drawer-expand, .alt-drawer-close").forEach((el) => el.remove());
 		if (behind) {
 			behind.classList.remove("alt-drawer-behind");
 			behind.style.removeProperty("top");
@@ -295,7 +300,30 @@
 		...(is_off(page.actions_btn_group[0]) ? [] : group_row(__("Actions"), page.actions_dropdown)),
 	];
 
-	// Both go in Frappe's .page-actions, which alantech_branding's toolbar takes over as a whole, so
+	// ---- Expand / Restore ----
+	const EXPAND_ICON = "M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7";
+	const RESTORE_ICON = "M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7";
+
+	const label_expand = (btn) => {
+		const full = document.body.classList.contains(FULL);
+		btn.querySelector("path").setAttribute("d", full ? RESTORE_ICON : EXPAND_ICON);
+		btn.title = full ? __("Restore") : __("Expand");
+		btn.setAttribute("aria-label", btn.title);
+	};
+
+	const make_expand = () => {
+		const btn = $(`<button type="button" class="btn alt-drawer-expand">
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg></button>`)[0];
+		btn.addEventListener("click", () => {
+			document.body.classList.toggle(FULL);
+			label_expand(btn);
+		});
+		label_expand(btn);
+		return btn;
+	};
+
+	// Bulk Actions and Close go in Frappe's .page-actions, which alantech_branding's toolbar takes over as a whole, so
 	// they move along with it: Bulk Actions first, Close right after Save in .standard-actions. Only
 	// changed when needed, so the observer that calls this settles at once.
 	const add_controls = () => {
@@ -328,6 +356,10 @@
 				<span>${__("Close")}</span></button>`).on("click", close)[0];
 		}
 		if (btn.parentNode !== standard || btn.nextElementSibling) standard.appendChild(btn);
+
+		// Expand goes before the title, in the toolbar of alantech_branding (PageActions.vue), once mounted
+		const lead = panel.querySelector(".at-pa__lead");
+		if (lead && !lead.querySelector(".alt-drawer-expand")) lead.prepend(make_expand());
 	};
 
 	let pending = 0;
