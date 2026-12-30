@@ -898,7 +898,8 @@ html body[data-route^="Form/"] .at-pa .at-pa__lead {
 }
 
 /* ---- Drawer table cards (public/js/drawer_table_cards.js) ----------------------------------------
-   Child tables of a form in the drawer as stacked cards: no sideways scrolling inside the panel.
+   Child tables of a form in the drawer, drawn like the table of the Edit / View page (alantech_branding
+   alantech_form_grid.css, alantech_grid_cells.css: same --atg-* colours, lines, radius and row height).
    The real grid stays underneath, hidden; its own custom buttons (grid.add_custom_button) still show. */
 body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .form-grid-container,
 body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-add-row,
@@ -995,10 +996,285 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 	text-decoration: underline;
 }
 
+/* label and "{n} items", as over the Edit page's table */
+.alt-tc__heading {
+	color: var(--alt-rv-text);
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.alt-tc__heading.reqd::after,
+.alt-tc__thead .reqd::after {
+	content: "*";
+	margin-left: 4px;
+	color: var(--atg-red, #e5252a);
+}
+
+/* frame: one border, round corners; a wide table scrolls sideways inside it (Link and date lists float
+   over the page: popupLayer.js) */
+.alt-tc__frame {
+	overflow-x: auto;
+	overflow-y: hidden;
+	border: 1px solid var(--atg-line, #d9d9d9);
+	border-radius: var(--atg-radius, 12px);
+	background: var(--atg-bg, #fff);
+	color: var(--atg-text, #1a1a1a);
+	font-size: 13.5px;
+	font-weight: 400;
+}
+
+/* a table that scrolls sideways: a gap between the last row and the scrollbar (an empty table has its own) */
+.alt-tc__frame.is-scroll:not(:has(.alt-tc__empty)) {
+	padding-bottom: 10px;
+}
+
+/* header and rows grow to the columns' total width, at least the frame */
+.alt-tc__thead,
 .alt-tc__list {
+	width: max-content;
+	min-width: 100%;
+}
+
+.alt-tc__row {
 	display: flex;
+	align-items: stretch;
+	min-height: 48px;
+	background: var(--atg-bg, #fff);
+}
+
+.alt-tc__card .alt-tc__row:hover {
+	background: var(--atg-head-bg, #f3f4f6);
+}
+
+.alt-tc__thead {
+	min-height: 44px;
+	background: var(--atg-head-bg, #f3f4f6);
+	font-size: 13.5px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+/* the line is on the cells: the pinned ones would cover the row's own */
+.alt-tc .alt-tc__thead>* {
+	border-bottom: 1px solid var(--atg-line, #d9d9d9);
+}
+
+.alt-tc__thead .alt-tc__no {
+	font-size: 12px;
+}
+
+/* No. and the row actions stay in view while the table scrolls */
+.alt-tc__no,
+.alt-tc__acts {
+	position: sticky;
+	z-index: 2;
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	background: inherit;
+}
+
+.alt-tc__no {
+	left: 0;
+	width: 56px;
+}
+
+.alt-tc__acts {
+	right: 0;
+	gap: 4px;
+	width: 76px;
+}
+
+/* columns: spare room is split evenly, as on the Edit page; header and cells share these widths */
+.alt-tc .alt-tc__td {
+	--alt-tc-col: 120px;
+	display: flex;
+	flex: 1 0 var(--alt-tc-col);
 	flex-direction: column;
-	gap: 12px;
+	justify-content: center;
+	width: var(--alt-tc-col);
+	min-width: 0;
+	margin: 0;
+	padding: 6px 4px;
+}
+
+.alt-tc .alt-tc__td.is-text {
+	--alt-tc-col: 160px;
+}
+
+.alt-tc .alt-tc__td.is-check {
+	--alt-tc-col: 110px;
+}
+
+/* one text edge per column: 4px cell + 11px here = 4px cell + 1px border + 10px input padding */
+.alt-tc__text {
+	width: 100%;
+	margin: 0;
+	padding-inline: 11px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.alt-tc .alt-tc__thead .alt-tc__td {
+	padding-inline: 15px;
+	overflow-wrap: anywhere;
+}
+
+.alt-tc__td.is-num {
+	text-align: right;
+}
+
+html body .alt-tc .alt-tc__text a,
+html body .alt-tc .alt-tc__td.is-main .alt-tc__text {
+	color: var(--alt-rv-link) !important;
+	font-weight: 600 !important;
+}
+
+.alt-tc__text.is-action {
+	height: 36px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.alt-tc .alt-tc__td> :is(.alt-tc__input, .alt-tc__text) {
+	align-self: stretch;
+	min-width: 0;
+}
+
+/* inputs are flat, like the Edit page's values, until the row is hovered or typed in; an empty one keeps
+   its box. Not for a missing mandatory value: that one is red (alantech_mandatory.css). */
+html body .alt-tc .alt-tc__td .frappe-control:not([data-fieldtype="Check"]) :is(input, select, textarea).form-control:not([type="checkbox"], [type="radio"]) {
+	height: 36px !important;
+	min-height: 36px !important;
+	padding-left: 10px !important;
+	font-size: 13.5px !important;
+}
+
+/* a value that is not being edited has the Edit page's muted text */
+.alt-tc__card :is(.alt-tc__no, .alt-tc__text),
+html body .alt-tc .alt-tc__card .alt-tc__row:not(:focus-within) .alt-tc__td:not(.is-main) .frappe-control:not([data-fieldtype="Check"]) :is(input, select, textarea).form-control:not([type="checkbox"], [type="radio"]) {
+	color: var(--text-muted) !important;
+	font-weight: 420 !important;
+}
+
+/* room for a Link's arrow / clear buttons only while they can show */
+html body .alt-tc .alt-tc__row:not(:hover, :focus-within) .alt-tc__td:not(.is-num) .frappe-control :is(input, select).form-control {
+	padding-right: 10px !important;
+	text-overflow: ellipsis;
+}
+
+/* the field name bubble (developer mode) is cut off by the frame, as in Frappe's own cells */
+html body .alt-tc .alt-tc__td .frappe-control .tooltip-content {
+	display: none !important;
+}
+
+html body .alt-tc .alt-tc__td.is-num .alt-tc__input:not(.alt-tc__stepper) input.form-control {
+	padding-right: 10px !important;
+	text-align: right;
+}
+
+html body .alt-tc .alt-tc__td.is-main .alt-tc__input input.form-control {
+	color: var(--alt-rv-link) !important;
+	font-weight: 600 !important;
+}
+
+html body .alt-tc .alt-tc__row:not(:hover, :focus-within) .alt-tc__td:not(.is-empty) .frappe-control:not(.at-reqd-empty) :is(input, select, textarea).form-control:not([type="checkbox"], [type="radio"]) {
+	border-color: transparent !important;
+	background-color: transparent !important;
+	box-shadow: none !important;
+}
+
+.alt-tc__row:is(:hover, :focus-within) .alt-tc__text.is-action {
+	border-color: var(--at-input-border, var(--atg-line, #d9d9d9));
+	background: var(--at-control-bg, #fff);
+}
+
+/* long text: as high as the other inputs, taller only when its text needs more lines; past six
+   lines it scrolls (129px: border, padding and six whole lines).
+   Browsers without field-sizing: description_auto_grow.js sets --alt-desc-fit. */
+html body .page-container .alt-tc .alt-tc__td .alt-tc__input .frappe-control[data-fieldtype] textarea.form-control.form-control {
+	field-sizing: content;
+	height: var(--alt-desc-fit, auto) !important;
+	min-height: 36px !important;
+	max-height: 129px !important;
+	padding-block: 7px !important;
+	overflow: hidden auto;
+	line-height: 20px !important;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	resize: none;
+}
+
+/* numbers: − / + appear with the box; their room is always kept, so the number does not move */
+.alt-tc__td .alt-tc__stepper {
+	max-width: none;
+	border-color: transparent;
+	background: transparent;
+}
+
+.alt-tc__td .alt-tc__step {
+	width: 24px;
+	opacity: 0;
+}
+
+.alt-tc__row:is(:hover, :focus-within) .alt-tc__stepper {
+	border-color: var(--at-input-border, var(--atg-line, #d9d9d9));
+	background: var(--at-control-bg, #fff);
+}
+
+.alt-tc__row:is(:hover, :focus-within) .alt-tc__step {
+	opacity: 1;
+}
+
+html body .alt-tc .alt-tc__td .alt-tc__stepper .frappe-control[data-fieldtype] input.form-control.form-control {
+	height: 34px !important;
+	min-height: 0 !important;
+	padding-inline: 4px !important;
+	text-align: right;
+}
+
+/* header and plain numbers end where a number between − / + ends */
+.alt-tc__td.is-step>.alt-tc__text {
+	padding-right: 29px;
+}
+
+.alt-tc .alt-tc__thead .alt-tc__td.is-step {
+	padding-right: 33px;
+}
+
+/* switches: the column heading is their label */
+html body .alt-tc .alt-tc__td .frappe-control[data-fieldtype="Check"] :is(.label-area, .help-box) {
+	display: none !important;
+}
+
+html body .alt-tc .alt-tc__td .frappe-control[data-fieldtype="Check"] .checkbox label {
+	display: flex !important;
+	align-items: center;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+}
+
+.alt-tc__td.is-check>.alt-tc__input {
+	padding-inline: 11px;
+}
+
+/* no hover: every box and button is always shown */
+@media (hover: none) {
+	.alt-tc__td .alt-tc__step {
+		opacity: 1;
+	}
+
+	html body .alt-tc .alt-tc__row .alt-tc__td .frappe-control:not(.at-reqd-empty) :is(input, select, textarea).form-control:not([type="checkbox"], [type="radio"]) {
+		border-color: var(--at-input-border, #d9d9d9) !important;
+	}
 }
 
 .alt-tc__empty {
@@ -1006,9 +1282,11 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 	flex-direction: column;
 	align-items: center;
 	gap: 6px;
+	position: sticky;
+	left: 0;
+	box-sizing: border-box;
+	width: var(--alt-tc-w, 100%);
 	padding: 28px 20px;
-	border: 1.5px dashed var(--gray-300, #cbd5e1);
-	border-radius: 12px;
 	color: var(--text-muted);
 	text-align: center;
 	font-size: 12.5px;
@@ -1037,57 +1315,13 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 	color: var(--text-color);
 }
 
-.alt-tc__card {
-	padding: 14px 16px 16px;
-	border: 1px solid var(--border-color, #e2e8f0);
-	border-radius: 12px;
-	background: var(--fg-color, #fff);
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+/* a mandatory table without rows: the frame is red (alantech_mandatory.css tints the box) */
+.frappe-control.at-reqd-empty>.alt-tc .alt-tc__frame:has(.alt-tc__empty) {
+	border-color: var(--at-reqd-line, #e5384f);
 }
 
-.alt-tc__head {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-
-.alt-tc__idx {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex: none;
-	min-width: 24px;
-	height: 24px;
-	padding: 0 6px;
-	border: 1px solid var(--border-color, #e2e8f0);
-	border-radius: 6px;
-	color: var(--text-muted);
-	font-size: 12px;
-	font-weight: 600;
-}
-
-.alt-tc__title {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	flex: 1;
-	min-width: 0;
-	flex-wrap: wrap;
-}
-
-.alt-tc__name {
-	font-weight: 600;
-	color: var(--heading-color, var(--text-color));
-}
-
-.alt-tc__chip {
-	padding: 2px 8px;
-	border: 1px solid color-mix(in srgb, var(--primary, #2490ef) 30%, transparent);
-	border-radius: 6px;
-	background: color-mix(in srgb, var(--primary, #2490ef) 8%, transparent);
-	color: var(--primary, #2490ef);
-	font-family: var(--font-family-monospace, monospace);
-	font-size: 11px;
+.alt-tc__card:not(:last-child) {
+	border-bottom: 1px solid var(--atg-line, #d9d9d9);
 }
 
 .alt-tc__edit,
@@ -1131,30 +1365,17 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 	background: var(--red-600, #dc2626);
 }
 
-.alt-tc__meta {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 4px 14px;
-	margin: 6px 0 0 34px;
-	color: var(--text-muted);
-	font-size: 12px;
-}
-
-.alt-tc__meta:empty {
-	display: none;
-}
-
-.alt-tc__fact-label {
-	color: var(--text-light, #94a3b8);
-}
-
+/* an opened row's fields: as wide as the frame, in place while the table scrolls sideways */
 .alt-tc__grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0 16px;
-	margin: 12px 0 -12px;
-	padding-top: 12px;
-	border-top: 1px solid var(--border-color, #e2e8f0);
+	position: sticky;
+	left: 0;
+	box-sizing: border-box;
+	width: var(--alt-tc-w, 100%);
+	padding: 16px 16px 4px;
+	border-top: 1px solid var(--atg-line, #d9d9d9);
 }
 
 .alt-tc__grid:empty {
@@ -1186,6 +1407,15 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 	grid-row: 2;
 	align-self: center;
 	min-width: 0;
+}
+
+/* inputs start level, also beside a text area that has grown */
+.alt-tc__grid>.alt-tc__cell>.alt-tc__input:has(.form-control) {
+	align-self: start;
+}
+
+html body .page-container .alt-tc__grid .alt-tc__input textarea.form-control {
+	resize: none !important;
 }
 
 .alt-tc__cell>.at-reqd-msg {
@@ -1323,12 +1553,12 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-foo
 }
 
 .alt-tc__card {
-	transition: box-shadow 0.3s, border-color 0.3s;
+	transition: box-shadow 0.3s;
 }
 
+/* inset: the frame clips what is outside the row */
 .alt-tc__card.is-flash {
-	border-color: var(--primary, #2490ef);
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #2490ef) 18%, transparent);
+	box-shadow: inset 0 0 0 2px var(--primary, #2490ef);
 }
 
 /* Add Asset dialog (employee_asset_handover.js, alt_pick_assets) */
@@ -2800,10 +3030,8 @@ html body .page-container .frappe-control[data-fieldname="items"] .form-grid .gr
 html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="discount_percentage"] { flex: 1 0 82px !important; width: 82px !important; min-width: 82px !important; }
 html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="amount"] { flex: 1 0 95px !important; width: 95px !important; min-width: 95px !important; }
 html body .form-grid .grid-body .grid-row .static-area > .al-item-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: pre-line; font-size: 12px; line-height: 17px; }
-/* item description: a small box beside the Product Name, two lines high; it grows with its text */
+/* item description: a box beside the Product Name; one input high, it grows with its text ("Text areas" above) */
 html body .page-container .alt-tc__cell.is-wide:is([data-fieldname="description"], [data-fieldname="cost_head"]):has(textarea) { grid-column: span 2; }
-html body .page-container .alt-tc .alt-tc__cell:is([data-fieldname="description"], [data-fieldname="cost_head"]) .alt-tc__input textarea.form-control { field-sizing: content; height: auto !important; min-height: 48px !important; max-height: 140px !important; padding-top: 5px; padding-bottom: 5px; line-height: 1.35; resize: none; }
-.alt-tc__grid:has(> .alt-tc__cell:is([data-fieldname="description"], [data-fieldname="cost_head"]) textarea) > .alt-tc__cell[data-fieldname="item_code"] > .alt-tc__input { align-self: start; }
 @media (max-width: 575.98px) { html body .page-container .alt-tc__cell.is-wide:is([data-fieldname="description"], [data-fieldname="cost_head"]):has(textarea) { grid-column: 1 / -1; } }
 html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-heading-row .data-row > .col.grid-static-col[data-fieldname] > .static-area { padding-left: 8px; padding-right: 8px; overflow-wrap: normal; }
 html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-body .grid-row .static-area:has(> .al-item-desc) { padding-top: 7px; padding-bottom: 7px; }
