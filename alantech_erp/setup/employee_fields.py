@@ -187,41 +187,10 @@ def sync_user_employee_number(doc, method=None):
     """Employee.on_update: keep User.alt_employee_number equal to the linked employee's number."""
     before = doc.get_doc_before_save()
     old_user = before.user_id if before else None
-    if old_user and old_user != doc.user_id:
-        _set_user_employee_number(old_user)
-    if doc.user_id:
-        _set_user_employee_number(doc.user_id)
-
-
-def clear_user_employee_number(doc, method=None):
-    """Employee.on_trash: the user no longer shows the deleted employee's number."""
-    if doc.user_id:
-        _set_user_employee_number(doc.user_id, deleted=doc.name)
-
-
-def _set_user_employee_number(user, deleted=None):
-    """Number of the employee linked to the user; an Active one first, as an employee who left may
-    still have the same user. Open User lists are told, as db.set_value does not do it."""
-    current = frappe.db.get_value("User", user, ["name", "alt_employee_number"], as_dict=True)
-    if not current:
-        return
-    linked = frappe.get_all(
-        "Employee",
-        filters={"user_id": user, "name": ["!=", deleted or ""]},
-        fields=["employee_number", "status"],
-        order_by="creation desc",
-    )
-    linked.sort(key=lambda e: e.status != "Active")
-    number = linked[0].employee_number if linked else None
-    if (current.alt_employee_number or None) == (number or None):
-        return
-    frappe.db.set_value("User", user, "alt_employee_number", number, update_modified=False)
-    flags = frappe.flags
-    if flags.in_import or flags.in_patch or flags.in_migrate or flags.in_install:
-        return  # as Document.notify_update
-    frappe.publish_realtime(
-        "list_update", {"doctype": "User", "name": user, "user": frappe.session.user}, after_commit=True
-    )
+    if old_user and old_user != doc.user_id and frappe.db.exists("User", old_user):
+        frappe.db.set_value("User", old_user, "alt_employee_number", None, update_modified=False)
+    if doc.user_id and frappe.db.exists("User", doc.user_id):
+        frappe.db.set_value("User", doc.user_id, "alt_employee_number", doc.employee_number, update_modified=False)
 
 
 def fill_user_employee_numbers():

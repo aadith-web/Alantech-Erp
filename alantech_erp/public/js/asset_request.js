@@ -120,40 +120,13 @@ function alt_issue_refresh(frm) {
 	frm.remove_custom_button(__("Asset Movement"), __("Create"));
 	frm.remove_custom_button(__("Asset Movement"));
 	const name = frm.docname;
-	frappe.xcall(`${ALT_ISSUE}.get_state`, { name }).then(({ done, can_give }) => {
+	frappe.xcall(`${ALT_ISSUE}.get_state`, { name }).then((state) => {
+		const { done, can_give } = state;
 		if (frm.docname !== name) return;
 		if (done) {
 			frm.add_custom_button(__(done[0]), () => frappe.set_route("Form", done[0], done[1]));
 		}
-		if (can_give) frm.add_custom_button(__("Give Asset"), () => alt_give_asset(frm)).addClass("btn-primary");
+		if (can_give) frm.add_custom_button(__("Give Asset"), () =>
+			window.alantech_give_asset(state, () => frm.reload_doc())).addClass("btn-primary");
 	});
-}
-
-function alt_give_asset(frm) {
-	const dialog = new frappe.ui.Dialog({
-		title: __("Give Asset to {0}", [frm.doc.employee_name || frm.doc.employee]),
-		fields: [
-			{
-				fieldname: "asset",
-				fieldtype: "Link",
-				options: "Asset",
-				label: __("Asset to Give"),
-				reqd: 1,
-				get_query: () => alt_free_assets(frm),
-				description: __("Free assets of {0}", [frm.doc.asset_category]),
-			},
-		],
-		primary_action_label: __("Give Asset"),
-		primary_action({ asset }) {
-			dialog.disable_primary_action();
-			frappe
-				.xcall(`${ALT_ISSUE}.give_asset`, { name: frm.docname, asset })
-				.then(() => {
-					dialog.hide();
-					frm.reload_doc();
-				})
-				.catch(() => dialog.enable_primary_action());
-		},
-	});
-	dialog.show();
 }

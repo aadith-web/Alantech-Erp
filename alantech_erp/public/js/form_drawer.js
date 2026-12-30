@@ -18,13 +18,16 @@
 //   every other button (Get Items From, Tools...). Those stay in the page, hidden, and the menu is
 //   built from them every time it opens: button groups are submenus, a row clicks its button. So
 //   permissions, handlers and buttons added later by form scripts work as before. Without any such
-//   button, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
+//   button, and on a new Address or Contact, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
 //   page, with its normal buttons.
 //   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
 // * Expand: an icon button at the left of the title. The drawer takes the whole screen; the same button
 //   is then Restore, back to the side panel.
 //   Only the panel's width changes (body.alt-drawer-full), the form is not drawn again. Every drawer
 //   opens at its normal size. Not shown on screens the drawer already fills.
+// * "Create a new ..." in a Link field of an unsaved form opens another drawer. Closing that one goes back to the
+//   unsaved form with everything typed in it, and so does saving it; the cursor is then in that Link field.
+// * The round back arrow of a record's page always opens the list of its DocType (not the page before it).
 // * Close: the Close button (after Save) or Esc, back to the page behind (or the DocType's list when
 //   the form was opened directly). The closed form does not stay in the browser history. A click on the dimmed area does not close it (half-filled forms
 //   were lost by a stray click).
@@ -61,8 +64,9 @@
 		const kept = alt_idx === undefined ? {} : { alt_from, alt_idx };
 		return replace.call(this, state || alt_idx !== undefined ? { ...kept, ...state } : state, ...rest);
 	};
-	// for the back arrow of alantech_branding (PageActions.vue): is there a desk page before this one?
-	window.alt_can_go_back = () => at > 0;
+	// for the back arrow of alantech_branding (PageActions.vue): it steps back in the history when this is
+	// true, else it opens the DocType's list. Always the list.
+	window.alt_can_go_back = () => false;
 
 	// Back never opens an empty new form again: one that was closed, or left (sidebar, a link) without
 	// typing anything. It goes on to the page before it. A form with something typed is kept.
@@ -140,6 +144,16 @@
 		const name = new_name();
 		if (name) closed.add(name);
 		const from = history.state?.alt_from;
+		// opened from a Link field ("Create a new ..."): back to that form, saved or not
+		const link = calling_link();
+		if (link) {
+			delete frappe._from_link; // else the next new record of this DocType would fill that field
+			focus_link(link);
+			const [, doctype, docname] = link.set_route_args;
+			if (from_form(docname)) return history.back();
+			frappe.route_flags.replace_route = true;
+			return frappe.set_route("Form", doctype, docname);
+		}
 		const from_new = /(^|\/)new-[^/]*$/.test(from || ""); // another unsaved form: not a page to go back to
 		if (from && !from_new && (!behind || behind._route === from)) return history.back();
 		// opened directly, or by back / forward: the page takes the closed form's place in the history
@@ -147,6 +161,61 @@
 		if (behind?._route) frappe.set_route(behind._route);
 		else frappe.set_route("List", frappe.get_route()[1]);
 	};
+
+	// ---- Link field that opened this form ----
+	// new form's name -> frappe._from_link when it was opened (one form can open the next, so each has its own)
+	const openers = new Map();
+	const from_form = (name) => decodeURIComponent(history.state?.alt_from || "").endsWith(`/${name}`);
+	const note_opener = () => {
+		const [, doctype, name] = frappe.get_route() || [];
+		const link = frappe._from_link;
+		if (openers.has(name)) frappe._from_link = openers.get(name); // back from a form opened by this one
+		else if (link?.field_obj?.frm && link.field_obj.get_options?.() === doctype && from_form(link.set_route_args[2])) {
+			openers.set(name, link);
+			touched.add(link.set_route_args[2]); // that form is kept for the browser's Back too
+		}
+	};
+	const calling_link = () => {
+		const link = openers.get(frappe.get_route()?.[2]);
+		const [, parent, docname] = link?.set_route_args || [];
+		return link && locals[parent]?.[docname] ? link : null;
+	};
+
+	// The cursor in that field once its form is on screen again. A row's control may have been drawn anew
+	const focus_link = (link) => {
+		const field = link.field_obj;
+		const { fieldname } = field.df;
+		const row = field.doc?.parentfield ? field.doc.name : null;
+		const docname = link.set_route_args[2];
+		const input = () => {
+			if (field.$input?.is(":visible")) return field.$input[0];
+			const control = row && field.frm?.fields_dict[field.doc.parentfield]?.grid?.grid_rows_by_docname?.[row];
+			return control?.on_grid_fields_dict?.[fieldname]?.$input?.filter(":visible")[0];
+		};
+		let tries = 0;
+		const attempt = () => {
+			const el = frappe.get_route()?.[2] === docname && input();
+			if (el) return setTimeout(() => el.focus(), 150); // after the form's own first focus
+			if (tries++ < 40) setTimeout(attempt, 100);
+		};
+		setTimeout(attempt, 100);
+	};
+
+	// Saved, as a form or in Frappe's quick entry dialog
+	const update_calling_link = frappe.ui.form.update_calling_link;
+	if (update_calling_link) {
+		frappe.ui.form.update_calling_link = function (...args) {
+			const link = frappe._from_link;
+			const out = Promise.resolve(update_calling_link.apply(this, args));
+			out.then(() => {
+				if (!link?.field_obj?.frm || frappe._from_link) return;
+				const outer = openers.get(link.set_route_args[2]); // the form we are back in was itself opened from a field
+				if (outer) frappe._from_link = outer;
+				focus_link(link);
+			});
+			return out;
+		};
+	}
 
 	const teardown = () => {
 		document.body.classList.remove(OPEN, FULL);
@@ -221,7 +290,9 @@
 				return group_row(button_label($(el).children("button")), $(el).data("es_dropdown"));
 			});
 
-	const action_rows = (page) => [
+	// a new Address or Contact: only Save and Close
+	const NO_ACTIONS = ["Address", "Contact"];
+	const action_rows = (page) => NO_ACTIONS.includes(frappe.get_route()?.[1]) ? [] : [
 		...toolbar_rows(page.custom_actions),
 		...toolbar_rows(page.custom_mobile_actions),
 		...toolbar_rows(page.icon_group),
@@ -314,6 +385,7 @@
 			base = page;
 			return;
 		}
+		note_opener();
 		document.body.classList.add(OPEN);
 		page.classList.add("alt-drawer");
 		page.scrollTop = 0;

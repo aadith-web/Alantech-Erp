@@ -1,6 +1,6 @@
 // Salutation picked inside the First Name box (a dropdown before the name), not as its own field.
 // The value is still saved in the standard salutation field, which stays hidden.
-// Used by the Employee and Lead forms (employee.js, lead.js): call it on refresh and on a
+// Used by the Employee, Lead and Contact forms (employee.js, lead.js, contact.js): call it on refresh and on a
 // salutation change.
 frappe.provide("alantech");
 

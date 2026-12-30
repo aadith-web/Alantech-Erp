@@ -3,7 +3,6 @@
 
 frappe.ui.form.on("Employee Asset Handover", {
 	setup(frm) {
-		if (alt_self_service()) alt_self_service_fields();
 		// created by this document and cancelled/removed by it, so skip the "cancel all linked" prompt
 		frm.ignore_doctypes_on_cancel_all = ["Asset Movement", "Asset Repair", "Asset Salary Deduction"];
 
@@ -46,12 +45,15 @@ frappe.ui.form.on("Employee Asset Handover", {
 		frm.toggle_display("total_assets", false);
 		// each View button only for those who may open what it shows: not employees on their own handover
 		if (frm.doc.docstatus === 1 && frm.doc.asset_movement && frappe.model.can_read("Asset Movement")) {
+		// add form: the total is already under the asset cards; still set and saved (list column)
+		frm.toggle_display("total_assets", !frm.is_new());
+		if (frm.doc.docstatus === 1 && frm.doc.asset_movement) {
 			frm.add_custom_button(__("Asset Movement"), () => frappe.set_route("Form", "Asset Movement", frm.doc.asset_movement), __("View"));
 		}
-		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction) && frappe.model.can_read("Asset Salary Deduction")) {
+		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction)) {
 			frm.add_custom_button(__("Salary Deductions"), () => frappe.set_route("List", "Asset Salary Deduction", { employee_asset_handover: frm.doc.name }), __("View"));
 		}
-		if (!frm.is_new() && frappe.model.can_read("Asset Repair")) {
+		if (!frm.is_new()) {
 			frm.add_custom_button(__("Asset Repairs"), () => frappe.set_route("List", "Asset Repair", { alt_responsible_employee: frm.doc.employee }), __("View"));
 		}
 	},
@@ -450,7 +452,6 @@ frappe.ui.form.on("Employee Asset Handover Item", {
 // filled when Recover From Salary is ticked on a Damaged return; HR can change it (ClickUp 14yr2e58x82).
 // refresh: the Quantity changed, so the value changes with it.
 function alt_deduction_amount(frm, cdt, cdn, refresh) {
-	if (alt_self_service()) return; // the server fills it for HR
 	const row = locals[cdt][cdn];
 	if (!row.asset || !cint(row.recover_from_salary) || row.condition !== "Damaged" || frm.doc.transaction_type !== "Receipt") return;
 	if (!refresh && flt(row.deduction_amount) > 0) return;

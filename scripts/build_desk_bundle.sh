@@ -20,6 +20,7 @@ FILES=(
   employee_uniform_profile.js
   employee_profile_assets.js
   asset_assign_override.js
+  asset_request_give.js
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
@@ -35,6 +36,8 @@ FILES=(
   bulk_menus.js
   approval_picker.js
   change_log.js
+  zoho_items.js
+  vat_template.js
   drawer_table_cards.js
   grid_row_views.js
   name_field_edit.js

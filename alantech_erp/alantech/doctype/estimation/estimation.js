@@ -14,6 +14,7 @@ frappe.ui.form.on("Estimation", {
 		}));
 		frm.set_query("plant_assembly", () => ({ filters: { disabled: 0 } }));
 		frm.set_query("quote_item", () => ({ filters: { is_sales_item: 1, disabled: 0 } }));
+		frm.set_query("item_code", "items", () => ({ filters: { disabled: 0, has_variants: 0 } }));
 		frm.set_query("sub_assembly", "sections", () => ({ filters: { disabled: 0 } }));
 	},
 
@@ -82,6 +83,32 @@ frappe.ui.form.on("Estimation", {
 		} else {
 			load();
 		}
+	},
+});
+
+// Item of the Item master on a row: its description, unit, make and cost (estimation.py item_cost)
+frappe.ui.form.on("Estimation Item", {
+	item_code(frm, cdt, cdn) {
+		const code = locals[cdt][cdn].item_code;
+		if (!code) return;
+		frappe
+			.xcall(`${ALT_EST_METHOD}.item_cost`, {
+				item_code: code,
+				currency: frm.doc.currency,
+				company: frm.doc.company,
+				date: frm.doc.estimation_date,
+			})
+			.then((d) => {
+				if (locals[cdt]?.[cdn]?.item_code !== code) return; // another item by now
+				const values = { cost_head: d.cost_head, uom: d.uom, unit_cost: d.unit_cost };
+				if (d.make) values.make = d.make;
+				frappe.model.set_value(cdt, cdn, values);
+				frappe.show_alert(
+					d.source
+						? { message: __("Unit Cost of {0} from its {1}", [frappe.utils.escape_html(code), d.source]), indicator: "green" }
+						: { message: __("{0} has no purchase rate yet. Enter its Unit Cost.", [frappe.utils.escape_html(code)]), indicator: "orange" }
+				);
+			});
 	},
 });
 
