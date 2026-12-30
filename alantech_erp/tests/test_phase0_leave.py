@@ -451,3 +451,45 @@ class TestPhase0Leave(TestCase):
 		frappe.set_user(HR_MANAGER)
 		apply_workflow(frappe.get_doc("Leave Application", name), "Approve")
 		self._check_actions(name, [], ["Cancel"])  # Approved
+
+	# ---------------------------------------------------------------- full task
+	def _notes(self, user, name):
+		return frappe.db.count("Notification Log",
+			{"for_user": user, "document_type": "Leave Application", "document_name": name})
+
+	def _new_request(self, nth):
+		frappe.set_user(EMP1)
+		return self._future_leave(self.emp1, nth).insert().name
+
+	def _act(self, user, name, action):
+		frappe.set_user(user)
+		apply_workflow(frappe.get_doc("Leave Application", name), action)
+
+	def test_23_new_request_notifies_once(self):
+		name = self._new_request(12)
+		for user in (APPROVER, HR_MANAGER, "Administrator"):
+			with self.subTest(user=user):
+				self.assertEqual(self._notes(user, name), 1)
+
+	def test_24_employee_notified_on_approve_and_reject(self):
+		approved = self._new_request(13)
+		self._act(APPROVER, approved, "Approve")
+		before = self._notes(EMP1, approved)
+		self._act(HR_MANAGER, approved, "Approve")
+		self.assertGreater(self._notes(EMP1, approved), before, "no approval notice")
+
+		rejected = self._new_request(14)
+		before = self._notes(EMP1, rejected)
+		self._act(APPROVER, rejected, "Reject")
+		self.assertGreater(self._notes(EMP1, rejected), before, "no rejection notice")
+
+	def test_25_employee_cannot_reject(self):
+		name = self._new_request(15)
+		with self.assertRaises((frappe.ValidationError, frappe.PermissionError)):
+			self._act(EMP1, name, "Reject")
+
+	def test_26_hr_and_admin_see_requests(self):
+		name = self._new_request(16)
+		for user in (HR_MANAGER, HR_USER, "Administrator"):
+			with self.subTest(user=user):
+				self.assertTrue(frappe.has_permission("Leave Application", "read", doc=name, user=user))

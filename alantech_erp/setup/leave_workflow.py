@@ -76,7 +76,7 @@ def _notify(users, doc, subject):
 	from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 
 	enqueue_create_notification(
-		list(users),
+		frappe.get_all("User", filters={"name": ["in", list(users)]}, pluck="email"),
 		{
 			"type": "Alert",
 			"document_type": DOCTYPE,
