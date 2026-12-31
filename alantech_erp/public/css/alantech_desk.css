@@ -653,6 +653,12 @@ html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer {
 				min-width: 0;
 				margin-block: 0 !important;
 			}
+
+			/* the last section of the shorter column, down to the end of the other one */
+			&>.alt-fs-fill {
+				align-self: stretch;
+				margin-bottom: 10px !important; /* GAP in form_drawer_sections.js */
+			}
 		}
 
 		& .at-gtd-pane>.form-section.at-gtd-card:not(.at-gtd-card--plain) {
@@ -1205,6 +1211,16 @@ body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards.alt-tc-no-buttons.al
 	text-align: right;
 }
 
+/* a number that is only shown needs no room for an input's border and padding */
+.alt-tc .alt-tc__card .alt-tc__td.is-num>.alt-tc__text {
+	padding-inline: 2px 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+.alt-tc .alt-tc__thead .alt-tc__td.is-num:not(.is-step) {
+	padding-inline: 4px 10px;
+}
+
 html body .alt-tc .alt-tc__text a,
 html body .alt-tc .alt-tc__td.is-main .alt-tc__text {
 	color: var(--alt-rv-link) !important;
@@ -1594,41 +1610,20 @@ html body .page-container .alt-tc__grid .alt-tc__input textarea.form-control {
 .alt-tc__foot {
 	display: flex;
 	align-items: center;
-	gap: 24px;
-	margin-top: 14px;
-	padding-top: 12px;
-	border-top: 1px solid var(--border-color, #e2e8f0);
+	flex-wrap: wrap;
+	gap: 6px 20px;
+	margin-top: 10px;
 }
 
 .alt-tc__stat {
-	display: flex;
-	flex-direction: column;
-	font-size: 12px;
+	font-size: 13px;
 	color: var(--text-muted);
 }
 
-.alt-tc__stat+.alt-tc__stat {
-	padding-left: 24px;
-	border-left: 1px solid var(--border-color, #e2e8f0);
-}
-
 .alt-tc__stat b {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 18px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
 	color: var(--heading-color, var(--text-color));
-}
-
-.alt-tc__auto {
-	padding: 1px 7px;
-	border: 1px solid #a7f3d0;
-	border-radius: 5px;
-	background: #ecfdf5;
-	color: #047857;
-	font-size: 11px;
-	font-style: normal;
-	font-weight: 500;
 }
 
 .alt-tc__card {
@@ -3119,13 +3114,16 @@ body .dock .dock-item.sidebar-notification {
 }
 /* Items tables of all transactions, as in Zoho CRM: a wide Product Name with up to three lines of the description
    (alantech_branding form_card.js), narrow numbers, so the Amount is in view without scrolling */
-html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="item_code"] { flex: 3 0 140px !important; width: 140px !important; min-width: 140px !important; }
-html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="gst_hsn_code"] { flex: 1 0 90px !important; width: 90px !important; min-width: 90px !important; }
-html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="qty"] { flex: 1 0 80px !important; width: 80px !important; min-width: 80px !important; }
-html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="price_list_rate"] { flex: 1 0 92px !important; width: 92px !important; min-width: 92px !important; }
-html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="rate"] { flex: 1 0 95px !important; width: 95px !important; min-width: 95px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="item_code"] { flex: 3 0 108px !important; width: 108px !important; min-width: 108px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="gst_hsn_code"] { flex: 1 0 70px !important; width: 70px !important; min-width: 70px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="qty"] { flex: 1 0 66px !important; width: 66px !important; min-width: 66px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="price_list_rate"] { flex: 1 0 88px !important; width: 88px !important; min-width: 88px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="rate"] { flex: 1 0 88px !important; width: 88px !important; min-width: 88px !important; }
 html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="discount_percentage"] { flex: 1 0 82px !important; width: 82px !important; min-width: 82px !important; }
-html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="amount"] { flex: 1 0 95px !important; width: 95px !important; min-width: 95px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="discount_amount"] { flex: 1 0 72px !important; width: 72px !important; min-width: 72px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="item_tax_template"] { flex: 1 0 72px !important; width: 72px !important; min-width: 72px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:is([data-fieldname="qty"], [data-fieldname="price_list_rate"], [data-fieldname="rate"], [data-fieldname="amount"], [data-fieldname="discount_amount"], [data-fieldname="item_tax_template"])>.static-area { padding-left: 4px !important; padding-right: 4px !important; }
+html body .page-container .frappe-control[data-fieldname="items"] .form-grid .grid-row>.row>.col.grid-static-col:not(.row-check, .row-index, .sortable-handle)[data-fieldname="amount"] { flex: 1 0 102px !important; width: 102px !important; min-width: 102px !important; }
 html body .form-grid .grid-body .grid-row .static-area > .al-item-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: pre-line; font-size: 12px; line-height: 17px; }
 /* item description: a box beside the Product Name; one input high, it grows with its text ("Text areas" above) */
 html body .page-container .alt-tc__cell.is-wide:is([data-fieldname="description"], [data-fieldname="cost_head"]):has(textarea) { grid-column: span 2; }
@@ -3209,18 +3207,28 @@ html body .page-container .form-layout .frappe-control[data-fieldname="enquiry_d
 /* Item tables in the drawer: compact, every column in view, boxes always shown (drawer_table_cards.js, .is-fit) */
 .alt-tc .is-fit :is(.alt-tc__thead, .alt-tc__list) { width: 100%; min-width: var(--alt-tc-min, 100%); }
 .alt-tc .is-fit .alt-tc__td.alt-tc__td.alt-tc__td { flex: var(--w) 1 0; width: 0; min-width: calc(var(--w) * 0.9px); padding: 4px 3px; }
-.alt-tc .is-fit .alt-tc__no { width: 36px; }
-.alt-tc .is-fit .alt-tc__acts { width: 64px; }
+.alt-tc .is-fit .alt-tc__no { width: 30px; }
+.alt-tc .is-fit .alt-tc__acts { width: 58px; }
 .alt-tc .is-fit .alt-tc__card .alt-tc__row:hover { background: var(--atg-bg, #fff); }
 .alt-tc .is-fit .alt-tc__thead { min-height: 38px; color: var(--text-muted); font-size: 11px; line-height: 1.25; }
 .alt-tc .is-fit .alt-tc__thead .alt-tc__no { font-size: 11px; }
 .alt-tc .is-fit .alt-tc__thead .alt-tc__td.alt-tc__td.alt-tc__td { padding-inline: 5px; overflow-wrap: normal; }
 .alt-tc .is-fit .alt-tc__td.is-step.is-step.is-step { padding-inline: 3px; }
+/* the whole name of the tax; its clear button and arrow come with the mouse or the cursor */
+html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td:not(:hover, :focus-within, .is-empty) .frappe-control[data-fieldname="item_tax_template"] {
+	& .link-field input.form-control:is(#alt-f, .form-control):is(#alt-g, .form-control):is(#alt-h, .form-control) { padding-inline: 5px 2px !important; }
+	& .link-field > .awesomplete::after,
+	& .link-field [class*="clear"]:not(.awesomplete),
+	& .link-field .link-btn { display: none !important; }
+}
+/* a price of 64,000.00 fits its box */
+html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td.is-num:not(.is-qty) .frappe-control:not(.x) input.form-control:is(#alt-f, .form-control) { padding-inline: 2px 4px !important; }
 html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td .frappe-control:not(.at-reqd-empty, [data-fieldtype="Check"]) :is(input, select, textarea).form-control:not([type="checkbox"], [type="radio"]) { padding-inline: 8px !important; border-color: var(--at-input-border, var(--atg-line, #d9d9d9)) !important; background-color: var(--at-control-bg, #fff) !important; font-size: 12.5px !important; }
 html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td .frappe-control:not(.at-reqd-empty) :is(input, select, textarea).form-control:focus { border-color: var(--primary, #2490ef) !important; }
 html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td.alt-tc__td.alt-tc__td .link-field input.form-control:is(#alt-f, .form-control) { padding-right: 24px !important; }
 html body .alt-tc .is-fit .alt-tc__row.alt-tc__row .alt-tc__td:not(.is-empty):not(.x) .link-field > .awesomplete:not(.at-clear-on)::after { display: block; }
 .alt-tc .is-fit .alt-tc__text { padding-inline: 6px; font-size: 12.5px; }
+.alt-tc .is-fit .alt-tc__card .alt-tc__td.is-num > .alt-tc__text { padding-inline: 0 3px; }
 .alt-tc .is-fit .alt-tc__card .alt-tc__td.is-num > .alt-tc__text { color: var(--text-color) !important; font-weight: 600 !important; }
 .alt-tc .is-fit .alt-tc__td:not(.is-qty) .alt-tc__step { display: none; }
 .alt-tc .is-fit .alt-tc__td:not(.is-qty) .alt-tc__stepper { border-color: transparent; }
@@ -3281,3 +3289,441 @@ html body #page-Lead .form-section .alt-inline-error { margin-top: 2px !importan
 .alt-tc__help { display: inline-flex; vertical-align: middle; cursor: help; }
 .alt-tc__help svg { width: 12px; height: 12px; margin: 0; }
 html body .frappe-control .info-card { z-index: 20; }
+
+/* ---- Total below the items (setup/item_tax_form.py) ------------------------------------------
+   Sales and purchase forms: the total section comes right after the item section and is drawn as the lower part of
+   its card: a summary panel at the right, with the amounts in the company's currency at its end if another one is used. The rows are put in the order
+   they add up. Only where the two sections follow each other: other forms keep Frappe's section. */
+.form-section:is([data-fieldname="items_section"], [data-fieldname="section_break_42"], [data-fieldname="section_break_30"])+.form-section:is([data-fieldname="totals"], [data-fieldname="totals_section"]):not(#alt-a) {
+	--alt-sum-line: var(--border-color, #e2e8f0);
+	--alt-sum-bg: var(--subtle-fg, #f8fafc);
+	position: relative;
+	/* over the item card's bottom padding and corners, and the gap between the cards */
+	margin-top: -28px !important;
+	padding-top: 14px !important;
+	border-top: 0 !important;
+	border-start-start-radius: 0 !important;
+	border-start-end-radius: 0 !important;
+
+	/* the panel says it itself */
+	&>:is(.at-gtd-sec, .section-head) {
+		display: none !important;
+	}
+
+	&>.section-body {
+		display: grid !important;
+		grid-template-columns: minmax(0, 1fr) minmax(320px, 420px) !important;
+		gap: 24px !important;
+		align-items: start;
+	}
+
+	&>.section-body>.form-column {
+		display: block !important;
+		grid-column: auto !important;
+		width: auto !important;
+		max-width: none !important;
+		min-width: 0;
+		padding: 0 !important;
+	}
+
+	&>.section-body>.form-column>form {
+		display: grid !important;
+		gap: 14px !important;
+		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+	}
+
+	&>.section-body>.form-column>form>.frappe-control {
+		grid-column: auto !important;
+		max-width: 320px !important;
+		margin: 0 !important;
+	}
+
+	/* texts beside the panel: over the whole width there, as high as the panel leaves room for */
+	&>.section-body>.form-column:first-child>form>.frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Text Editor"]) {
+		grid-column: 1 / -1 !important;
+		max-width: none !important;
+
+		& textarea.form-control {
+			height: 62px !important;
+			min-height: 62px !important;
+		}
+	}
+
+	/* one text only: it takes the room of three */
+	&>.section-body>.form-column:first-child>form>.frappe-control:is([data-fieldname="remarks"], [data-fieldname="instructions"]) textarea.form-control {
+		height: 120px !important;
+	}
+
+	.page-container[data-page-route="Sales Order"] &>.section-body>.form-column:first-child>form>.frappe-control[data-fieldname="alt_description"] textarea.form-control {
+		height: 200px !important;
+	}
+
+	/* amounts in the company's currency: at the end of the panel (.alt-sum-base, item_taxes.js) */
+	&>.section-body>.form-column:first-child>form>.frappe-control[data-fieldname^="base_"] {
+		display: none !important;
+	}
+
+	&>.section-body>.form-column:first-child>form>.frappe-control[data-fieldname="total_net_weight"]:not(.hide-control) {
+		display: block !important;
+		grid-column: 1 / -1 !important;
+		grid-row: auto !important;
+		max-width: 400px !important;
+		margin-top: -4px !important;
+
+		&>.form-group {
+			display: flex !important;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 12px;
+			margin: 0 !important;
+		}
+
+		& .clearfix,
+		& .control-label {
+			margin: 0 !important;
+			color: var(--text-muted) !important;
+			font-size: 12.5px !important;
+			font-weight: 500 !important;
+		}
+
+		& .control-value {
+			min-height: 0 !important;
+			height: auto !important;
+			padding: 0 !important;
+			border: 0 !important;
+			background: transparent !important;
+			font-size: 13px !important;
+			font-variant-numeric: tabular-nums;
+			text-align: right !important;
+			white-space: nowrap;
+		}
+	}
+
+	/* the panel */
+	&>.section-body>.form-column:last-child {
+		grid-column: 2 !important;
+		overflow: hidden;
+		border: 1px solid var(--alt-sum-line);
+		border-radius: 14px;
+		background: var(--alt-sum-bg);
+	}
+
+	&>.section-body>.form-column:last-child>form {
+		grid-template-columns: minmax(0, 1fr) 76px 132px !important;
+		gap: 0 !important;
+	}
+
+	/* a row: name at the left, amount at the right */
+	&>.section-body>.form-column:last-child>form>.frappe-control:not(.hide-control) {
+		display: block !important;
+		grid-column: 1 / -1 !important;
+		grid-row: auto !important;
+		order: 9;
+		width: auto !important;
+		max-width: none !important;
+		padding: 0 16px !important;
+
+		&>.form-group {
+			display: flex !important;
+			align-items: center;
+			gap: 12px;
+			min-height: 42px;
+			margin: 0 !important;
+		}
+
+		&>.form-group>.clearfix {
+			flex: 1;
+			min-width: 0;
+			margin: 0 !important;
+		}
+
+		& .control-label {
+			margin: 0 !important;
+			color: var(--text-muted) !important;
+			font-size: 13px !important;
+			font-weight: 500 !important;
+		}
+
+		&>.form-group>.control-input-wrapper {
+			flex: none;
+			max-width: 70%;
+		}
+
+		& .control-value {
+			min-height: 0 !important;
+			height: auto !important;
+			padding: 0 !important;
+			border: 0 !important;
+			background: transparent !important;
+			box-shadow: none !important;
+			color: var(--heading-color, var(--text-color)) !important;
+			font-size: 14px !important;
+			font-weight: 600 !important;
+			font-variant-numeric: tabular-nums;
+			text-align: right !important;
+			white-space: nowrap;
+		}
+
+		& input.form-control {
+			height: 32px !important;
+			min-height: 32px !important;
+			font-variant-numeric: tabular-nums;
+			text-align: right !important;
+		}
+
+		& input.form-control::placeholder {
+			color: transparent !important; /* the row's name says it */
+		}
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="total"] {
+		order: 1 !important;
+		padding-top: 6px !important;
+	}
+
+	/* the discount: percentage and amount on one line, under the name of the first */
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="additional_discount_percentage"]:not(.hide-control) {
+		order: 2 !important;
+		grid-column: 1 / 3 !important;
+		padding-right: 0 !important;
+
+		& .control-input-wrapper {
+			width: 76px;
+		}
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="discount_amount"]:not(.hide-control) {
+		order: 3 !important;
+		grid-column: 3 !important;
+		padding-left: 8px !important;
+
+		& .control-input-wrapper {
+			width: 100%;
+			max-width: none !important;
+		}
+
+		/* still read out by a screen reader */
+		&>.form-group>.clearfix {
+			position: absolute !important;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="total_taxes_and_charges"] {
+		order: 4 !important;
+		padding-bottom: 6px !important;
+	}
+
+	/* the tax lines (item_taxes.js) */
+	& .alt-sum-taxes {
+		grid-column: 1 / -1;
+		order: 4;
+		padding: 0 16px 0 28px;
+		color: var(--text-muted);
+		font-size: 12.5px;
+
+		&:not(:empty) {
+			margin-top: -6px;
+			padding-bottom: 10px;
+		}
+
+		& > div {
+			display: flex;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 3px 0;
+		}
+
+		& i {
+			margin-left: 4px;
+			font-style: normal;
+			opacity: 0.8;
+		}
+
+		& b {
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
+		}
+
+		& .alt-sum-more {
+			padding: 2px 0;
+			border: 0;
+			background: transparent;
+			color: var(--alt-rv-link);
+			font-size: 12px;
+			font-weight: 500;
+			cursor: pointer;
+
+			&:hover {
+				text-decoration: underline;
+			}
+		}
+
+		& p {
+			margin: 0 0 4px;
+			padding: 8px 10px;
+			border-radius: 8px;
+			background: var(--alt-rv-amber-bg);
+			color: var(--alt-rv-amber);
+			line-height: 1.45;
+		}
+	}
+
+	/* the total in the company's currency (item_taxes.js) */
+	& .alt-sum-base {
+		grid-column: 1 / -1;
+		order: 10;
+		margin-top: 6px;
+		padding: 12px 16px 14px;
+		border-top: 1px solid var(--alt-sum-line);
+		background: var(--card-bg, #fff);
+		color: var(--text-muted);
+		font-size: 12.5px;
+
+		& > header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			margin-bottom: 6px;
+			color: var(--heading-color, var(--text-color));
+			font-weight: 600;
+		}
+
+		& em {
+			padding: 2px 8px;
+			border: 1px solid var(--alt-sum-line);
+			border-radius: 999px;
+			background: var(--alt-sum-bg);
+			color: var(--text-muted);
+			font-size: 11.5px;
+			font-style: normal;
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
+		}
+
+		& > div {
+			display: flex;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 3px 0;
+		}
+
+		& b {
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
+		}
+
+		& > .main {
+			margin-top: 5px;
+			padding-top: 8px;
+			border-top: 1px dashed var(--alt-sum-line);
+			color: var(--heading-color, var(--text-color));
+			font-size: 13.5px;
+			font-weight: 600;
+
+			& b {
+				font-weight: 700;
+			}
+		}
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="grand_total"]:not(.hide-control) {
+		order: 5 !important;
+		background: var(--atb-grad, var(--primary, #1a6f9e));
+
+		&>.form-group {
+			min-height: 54px;
+		}
+
+		& .control-label.control-label.control-label {
+			color: var(--atb-on-fill, #fff) !important;
+			font-size: 14.5px !important;
+			font-weight: 600 !important;
+		}
+
+		& .control-value.control-value.control-value {
+			color: var(--atb-on-fill, #fff) !important;
+			font-size: 20px !important;
+			font-weight: 700 !important;
+		}
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="rounding_adjustment"] {
+		order: 6 !important;
+		padding-top: 6px !important;
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="rounded_total"] {
+		order: 7 !important;
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control:is([data-fieldname="total_advance"], [data-fieldname="advance_paid"], [data-fieldname="outstanding_amount"]) {
+		order: 7 !important;
+	}
+
+	& .frappe-control.frappe-control.frappe-control.frappe-control[data-fieldname="in_words"]:not(.hide-control) {
+		order: 8 !important;
+		margin-top: 6px !important;
+		border-top: 1px dashed var(--alt-sum-line);
+
+		&>.form-group>.clearfix {
+			display: none !important;
+		}
+
+		&>.form-group>.control-input-wrapper {
+			flex: 1;
+			max-width: none;
+		}
+
+		& .control-value.control-value.control-value {
+			padding: 10px 0 !important;
+			color: var(--text-muted) !important;
+			font-size: 12.5px !important;
+			font-weight: 500 !important;
+			white-space: normal;
+		}
+	}
+}
+
+@media (max-width: 700px) {
+	.form-section:is([data-fieldname="items_section"], [data-fieldname="section_break_42"], [data-fieldname="section_break_30"])+.form-section:is([data-fieldname="totals"], [data-fieldname="totals_section"]):not(#alt-a) {
+		&>.section-body {
+			grid-template-columns: minmax(0, 1fr) !important;
+			gap: 16px !important;
+		}
+
+		&>.section-body>.form-column:last-child {
+			grid-column: 1 !important;
+		}
+
+		&>.section-body>.form-column>form>.frappe-control {
+			max-width: none !important;
+		}
+	}
+}
+
+.alt-tax-closed .form-section:is([data-fieldname="taxes_section"], [data-fieldname="sec_tax_breakup"], [data-fieldname="tax_breakup"], [data-fieldname="section_gst_breakup"]):not(#alt-a) {
+	display: none !important;
+}
+
+/* the address of the picked party as one line (public/js/address_line.js) */
+html body .page-container .frappe-control.alt-address-line.alt-address-line .control-value {
+	min-height: 0 !important;
+	height: auto !important;
+	max-height: none !important;
+	padding: 0 !important;
+	border: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--text-muted) !important;
+	font-size: 12.5px !important;
+	line-height: 1.45 !important;
+	white-space: normal !important;
+}

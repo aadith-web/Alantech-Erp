@@ -3,7 +3,7 @@
 //   table    eye (view) + pencil (edit, only while the table is editable) on each row; a click on a row opens its details view
 //            (no inline editing on click); "{n} items" + "+ Add Row" at the top (the bottom Add Row
 //            is hidden; it adds the line in the table itself, see drawer_table_cards.js); "Click any row..." hint beside the table label; totals under the table
-//            (Total Quantity when the row has a qty field, plus the child DocType's own totals)
+//            (Total Qty and Count when the row has a qty field, plus the child DocType's own totals)
 //   view     read-only card: # chip, "Row #n Details — {main link}", status badge, Edit Row,
 //            previous / next, close; the row's fields in 3 columns, links with ↗, long text full
 //            width; a labelled section shown only on a condition (depends_on) is a highlighted panel
@@ -465,7 +465,8 @@
 		const qty = fields.find((df) => /^(qty|quantity)$/.test(df.fieldname) && ["Int", "Float"].includes(df.fieldtype));
 		if (qty) {
 			const sum = rows.reduce((s, r) => s + flt(r[qty.fieldname]), 0);
-			items.push(`<span>${__("Total Quantity")}: <b>${format_number(sum, null, qty.fieldtype === "Int" ? 0 : null)}</b></span>`);
+			const decimals = Math.min(3, (String(flt(sum, 3)).split(".")[1] || "").length);
+			items.push(`<span>${__("Total Qty")} - <b>${format_number(sum, null, decimals)}</b></span>`, `<span>${__("Count")} - <b>${rows.length}</b></span>`);
 		}
 		(conf(grid).totals || []).forEach((t) => {
 			let v = 0;

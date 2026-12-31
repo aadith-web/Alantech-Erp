@@ -15,7 +15,8 @@
 //             Delete: after a confirmation when the child DocType has grid_row_views.js' row_delete
 //             option. depends_on, mandatory_depends_on and read_only_depends_on are followed
 //             (doc = row, parent = the form).
-//   footer    Line Items, the total of the quantity column, "+ Pick more assets" (picker) or "+ Add row"
+//   footer    one line: Total Qty - 3  Count - 1, "+ Pick more assets" (picker) or "+ Add row"
+//             (not while the last row is still empty: the cursor goes to that one)
 // A table wider than the drawer scrolls sideways inside its frame; No. and the row actions stay put.
 // Item tables (card_text) are compact instead (.is-fit): every column fits the drawer, the inputs always show
 // their boxes, − / + are on quantities only.
@@ -136,11 +137,11 @@
 		BLOCK.includes(df.fieldtype) && !card_text(grid.df.options).includes(df.fieldname);
 
 	// width of a column in an item table, in px at the drawer's width; it shrinks to 90% before the table scrolls
-	const FIT = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 80, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
+	const FIT = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 86, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
 	const is_qty = (df) => ["Int", "Float"].includes(df.fieldtype) && /qty|quantity/.test(df.fieldname);
 	const fit_width = (df, p) =>
-		p.under.length && df.fieldname === p.main_link?.fieldname ? 195
-			: is_qty(df) ? 104 : /uom/.test(df.fieldname) ? 72 : FIT[df.fieldtype] || 105;
+		p.under.length && df.fieldname === p.main_link?.fieldname ? 165
+			: is_qty(df) ? 104 : /uom/.test(df.fieldname) ? 72 : ["item_tax_template", "gst_hsn_code"].includes(df.fieldname) ? 76 : df.fieldtype === "Currency" && df.read_only ? 108 : FIT[df.fieldtype] || 105; // an amount is the longest number of the row
 
 	// column width and alignment (CSS: .is-num, .is-step, .is-check, .is-text)
 	const size_of = (df) =>
@@ -235,9 +236,46 @@
 	const pencil = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>';
 	const chevron_up = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>';
 
+	// A row nothing was filled in yet. A table with a required Link (or an item) needs that one; in any other table a
+	// single value the user gave is enough, the DocType's own defaults do not count.
+	function is_blank_row(grid, row) {
+		const { listed, main_link } = plan(grid, row);
+		// typed and still being looked up counts too
+		const typed = (df) => grid.__alt_tc?.cards.get(row.name)?.cells[df.fieldname]?.control?.$input?.val?.();
+		if (main_link && (main_link.reqd || main_link.fieldname === "item_code")) {
+			return !(row[main_link.fieldname] || typed(main_link) || (main_link.fieldname === "item_code" && row.item_name));
+		}
+		const given = (df) => {
+			const v = row[df.fieldname] ?? "";
+			if (v === "" || (cint(v) === 0 && flt(v) === 0 && [...NUMERIC, "Check"].includes(df.fieldtype))) return false;
+			// Frappe fills a dropdown with its first option by itself
+			const first = df.fieldtype === "Select" ? String(df.options || "").split("\n")[0] : "";
+			return ![String(df.default ?? ""), first].includes(String(v));
+		};
+		const fields = listed.filter((df) => df.fieldtype !== "Button" && visible(df, row, grid.frm) && !read_only(df, row, grid));
+		return !!fields.length && !fields.some((df) => given(df) || (!["Check", "Select"].includes(df.fieldtype) && !row[df.fieldname] && typed(df)));
+	}
+
+	// the cursor in a row's first field
+	function focus_row(grid, row) {
+		const el = grid.__alt_tc?.cards.get(row.name)?.el;
+		el?.scrollIntoView({ block: "center", inline: "nearest" }); // room for the item list below it
+		el?.querySelector(".alt-tc__row :is(input, textarea, select):not([type=checkbox], [disabled], [readonly])")?.focus({ preventScroll: true });
+	}
+
+	// no second empty row: the last one is filled in first
+	function last_row_blank(grid) {
+		const row = (grid.get_data() || []).at(-1);
+		if (!row || !is_blank_row(grid, row)) return false;
+		frappe.show_alert({ message: __("Fill in row {0} before adding another row.", [row.idx]), indicator: "orange" }, 4);
+		focus_row(grid, row);
+		return true;
+	}
+
 	function open_picker(grid) {
 		const picker = picker_of(grid);
 		if (picker) return picker.pick(grid.frm, grid);
+		if (last_row_blank(grid)) return;
 		if (grid.__alt_tc_page) return frappe.ui.form.alt_add_in_table(grid);
 		grid.add_new_row();
 		sync(grid);
@@ -253,14 +291,13 @@
 			open_picker(grid); // e.g. Add Asset: rows are picked in its own list
 			return true;
 		}
+		if (last_row_blank(grid)) return true;
 		const row = grid.add_new_row(null, null, false, null, true);
 		if (!row) return false;
 		frm.dirty();
 		grid.__alt_tc_page = frm.docname;
 		sync(grid);
-		const el = grid.__alt_tc?.cards.get(row.name)?.el;
-		el?.scrollIntoView({ block: "center", inline: "nearest" }); // room for the item list below it
-		el?.querySelector(".alt-tc__row :is(input, textarea, select):not([type=checkbox], [disabled], [readonly])")?.focus({ preventScroll: true });
+		focus_row(grid, row);
 		return true;
 	};
 
@@ -316,7 +353,7 @@
 		const fit = card_text(grid.df.options).length > 0;
 		const frame = $host.find(".alt-tc__frame")[0];
 		frame.classList.toggle("is-fit", fit);
-		if (fit) frame.style.setProperty("--alt-tc-min", `${104 + cols.reduce((sum, c) => sum + c.w * 0.9, 0)}px`);
+		if (fit) frame.style.setProperty("--alt-tc-min", `${92 + cols.reduce((sum, c) => sum + c.w * 0.9, 0)}px`);
 		render_header($host, cols);
 		// cards of removed rows go; existing cards are kept (a control being typed in keeps its focus)
 		for (const [name, card] of st.cards) {
@@ -641,10 +678,11 @@
 		const qty = qty_field(grid);
 		const picker = picker_of(grid);
 		const total = qty ? rows.reduce((a, r) => a + flt(r[qty.fieldname]), 0) : null;
-		const total_label = picker?.total_label || __("Total {0}", [__(qty?.label || "")]);
+		const total_label = picker?.total_label || (/^(qty|quantity)$/.test(qty?.fieldname) ? __("Total Qty") : __("Total {0}", [__(qty?.label || "")]));
+		const decimals = Math.min(3, (String(flt(total, 3)).split(".")[1] || "").length); // 2.5 is not shown as 3
 		const $f = $host.find(".alt-tc__foot").html(`
-			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat"><span>${__("Line Items")}</span><b>${rows.length}</b></div>`}
-			${qty ? `<div class="alt-tc__stat"><span>${esc(total_label)}</span><b>${format_number(total, null, 0)} <em class="alt-tc__auto">${__("Auto-calculated")}</em></b></div>` : ""}
+			${qty ? `<div class="alt-tc__stat">${esc(total_label)} - <b>${format_number(total, null, decimals)}</b></div>` : ""}
+			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat">${__("Count")} - <b>${rows.length}</b></div>`}
 			<span class="alt-tc__spacer"></span>`);
 		if (can_add(grid) && !picker?.hide_more) {
 			$(`<button type="button" class="btn alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)

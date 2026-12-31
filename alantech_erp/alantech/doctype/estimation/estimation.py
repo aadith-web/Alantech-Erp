@@ -429,7 +429,7 @@ def make_quotation(source_name: str, target_doc=None):
 	One line for the plant (Qty = No. of Trains, Rate = main plant price per train) and one line
 	per Separate Line sub assembly. Optional sub assemblies are only described in the Technical Offer.
 	"""
-	from erpnext.controllers.accounts_controller import _get_default_taxes_and_charges
+	from erpnext.controllers import accounts_controller
 	from erpnext.setup.utils import get_exchange_rate
 
 	est = frappe.db.get_value("Estimation", source_name, ["customer", "opportunity"], as_dict=True)
@@ -487,7 +487,9 @@ def make_quotation(source_name: str, target_doc=None):
 				target.currency, company_currency, target.transaction_date, args="for_selling"
 			)
 		)
-		taxes = _get_default_taxes_and_charges("Sales Taxes and Charges Template", company=target.company)
+		# older ERPNext 16 only has the public function
+		get_taxes = getattr(accounts_controller, "_get_default_taxes_and_charges", None) or accounts_controller.get_default_taxes_and_charges
+		taxes = get_taxes("Sales Taxes and Charges Template", company=target.company)
 		if taxes.get("taxes"):
 			target.update(taxes)
 

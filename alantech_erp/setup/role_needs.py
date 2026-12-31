@@ -57,8 +57,8 @@ CRM_DOCTYPES = (
 
 APPROVER_READS = {
 	"Quotation": ("Customer", "Item", "Item Group", "Item Price", "Price List", "Sales Taxes and Charges Template",
-		"Address", "Contact", "Approval Request"),
-	"Purchase Order": ("Supplier", "Item", "Item Group", "Purchase Taxes and Charges Template", "Address", "Contact",
+		"Item Tax Template", "Address", "Contact", "Approval Request"),
+	"Purchase Order": ("Supplier", "Item", "Item Group", "Purchase Taxes and Charges Template", "Item Tax Template", "Address", "Contact",
 		"Approval Request"),
 }
 
@@ -66,7 +66,7 @@ PARTY_READS = {
 	"Customer", "Supplier", "Address", "Contact", "Price List", "Sales Taxes and Charges Template",
 	"Purchase Taxes and Charges Template",
 }
-ITEM_READS = {"Item", "Item Group", "Item Price"}
+ITEM_READS = {"Item", "Item Group", "Item Price", "Item Tax Template"}
 
 # Who fills these in makes their addresses too; saving a customer reads its primary address (Contact is open to all)
 PARTY_FORMS = ("Lead", "Customer")

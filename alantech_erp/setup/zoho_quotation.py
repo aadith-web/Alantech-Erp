@@ -9,7 +9,7 @@ Zoho                               here
   Deal Name                          opportunity: read only: the customer's Deal, or from the Estimation or
                                      earlier quotation it is made from
   Account Name, Contact Name         party_name (Customer), contact_person: with the addresses, not above
-  Quoted Items: List Price, Discount price_list_rate, discount_percentage
+  Quoted Items: List Price, Discount price_list_rate, discount_amount
   Sub Total, Discount, Tax,          total, discount_amount, total_taxes_and_charges,
   Adjustment, Grand Total            rounding_adjustment, grand_total
   Delivery Period, Payment Terms,    alt_delivery_period, alt_payment_terms, alt_description

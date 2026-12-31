@@ -30,7 +30,7 @@
 
 	let scheduled = false;
 	const schedule = () => {
-		if (scheduled) return;
+		if (scheduled || frappe.get_route?.()?.[0] !== "List") return; // only there; a form changes hundreds of times
 		scheduled = true;
 		// a timer, not requestAnimationFrame (which pauses in a background tab)
 		setTimeout(() => {
