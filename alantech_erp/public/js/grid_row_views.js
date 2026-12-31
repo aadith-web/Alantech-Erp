@@ -2,7 +2,7 @@
 // For every Table field of a form (not tables inside dialogs, not in_place_edit tables):
 //   table    eye (view) + pencil (edit, only while the table is editable) on each row; a click on a row opens its details view
 //            (no inline editing on click); "{n} items" + "+ Add Row" at the top (the bottom Add Row
-//            is hidden); "Click any row..." hint beside the table label; totals under the table
+//            is hidden; it adds the line in the table itself, see drawer_table_cards.js); "Click any row..." hint beside the table label; totals under the table
 //            (Total Quantity when the row has a qty field, plus the child DocType's own totals)
 //   view     read-only card: # chip, "Row #n Details — {main link}", status badge, Edit Row,
 //            previous / next, close; the row's fields in 3 columns, links with ↗, long text full
@@ -436,6 +436,8 @@
 			</div>`);
 			$top.on("click", ".alt-rv-add", (e) => {
 				e.stopPropagation();
+				// a new line to fill in the table itself, as in the new-record form (drawer_table_cards.js)
+				if (frappe.ui.form.alt_add_in_table?.(grid)) return false;
 				const doc = grid.add_new_row(null, null, false, null, true);
 				const row = doc && grid.grid_rows_by_docname && grid.grid_rows_by_docname[doc.name];
 				if (row) row.toggle_view(true);

@@ -4708,7 +4708,9 @@ alantech.approval.pick_next = function (frm, action) {
 //     hide_line_items, hide_more (leave these out of the footer) }
 // The grid stays the real one underneath (hidden): add / remove go through it, so every form script
 // (row add / remove events, totals, fetches) runs as before. Values are set with frappe.model, the
-// way the grid's own row form does. Outside the drawer (after Save: the full page) the grid shows.
+// way the grid's own row form does. Outside the drawer (after Save: the full page) the grid shows,
+// until its Add Row is clicked (grid_row_views.js): the table is then this one, with the new row in it,
+// and the grid again once the form is saved or reloaded (alt_add_in_table, grid.__alt_tc_page).
 // Styles: public/css/alantech_desk.css ("Drawer table cards").
 (() => {
 	if (window.__alt_drawer_cards) return;
@@ -4725,6 +4727,9 @@ alantech.approval.pick_next = function (frm, action) {
 	const in_drawer = (frm) =>
 		!!frm?.page?.wrapper && document.body.classList.contains("alt-drawer-open") &&
 		!!$(frm.page.wrapper).closest(".page-container.alt-drawer").length;
+
+	// drawn as cards now: in the drawer, or on a saved form's page after Add Row
+	const active = (grid) => in_drawer(grid.frm) || !!grid.__alt_tc_page;
 
 	// depends_on, mandatory_depends_on, read_only_depends_on of a row's field; a broken one gives `fallback`
 	function holds(expr, row, frm, fallback) {
@@ -4837,7 +4842,11 @@ alantech.approval.pick_next = function (frm, action) {
 		const frm = grid.frm;
 		const control = grid.wrapper && $(grid.wrapper).closest(".frappe-control")[0];
 		if (!frm || !control) return;
-		const on = in_drawer(frm);
+		// saved, reloaded, another record or no longer editable: the page's own table is back
+		if (grid.__alt_tc_page && (grid.__alt_tc_page !== frm.docname || !frm.is_dirty() || !editable(grid))) {
+			grid.__alt_tc_page = null;
+		}
+		const on = active(grid);
 		const host = control.querySelector(":scope > .alt-tc");
 		control.classList.toggle("alt-tc-cards", on);
 		if (!on) {
@@ -4912,9 +4921,31 @@ alantech.approval.pick_next = function (frm, action) {
 	function open_picker(grid) {
 		const picker = picker_of(grid);
 		if (picker) return picker.pick(grid.frm, grid);
+		if (grid.__alt_tc_page) return frappe.ui.form.alt_add_in_table(grid);
 		grid.add_new_row();
 		sync(grid);
 	}
+
+	// Add Row on a saved form's page: as in the new-record form, no row popup
+	frappe.ui.form.alt_add_in_table = (grid) => {
+		const { frm } = grid;
+		if (!frm || !can_add(grid)) return false;
+		patch_grid(grid);
+		watch(grid);
+		if (picker_of(grid)) {
+			open_picker(grid); // e.g. Add Asset: rows are picked in its own list
+			return true;
+		}
+		const row = grid.add_new_row(null, null, false, null, true);
+		if (!row) return false;
+		frm.dirty();
+		grid.__alt_tc_page = frm.docname;
+		sync(grid);
+		const el = grid.__alt_tc?.cards.get(row.name)?.el;
+		el?.scrollIntoView({ block: "center", inline: "nearest" }); // room for the item list below it
+		el?.querySelector(".alt-tc__row :is(input, textarea, select):not([type=checkbox], [disabled], [readonly])")?.focus({ preventScroll: true });
+		return true;
+	};
 
 	function render_actions(grid, $host) {
 		const frm = grid.frm;
@@ -5335,7 +5366,7 @@ alantech.approval.pick_next = function (frm, action) {
 	}
 	// A script opening a row's form (e.g. the handover's Damage Details on a Damaged row) gets the card
 	// instead: the hidden grid's row form would put Frappe's freeze backdrop over the drawer.
-	const cards_active = (grid) => !!grid?.frm && in_drawer(grid.frm);
+	const cards_active = (grid) => !!grid?.frm && active(grid);
 	function focus_card(grid_row) {
 		const card = grid_row.grid.__alt_tc?.cards.get(grid_row.doc?.name);
 		if (!card) return;
@@ -5421,7 +5452,7 @@ alantech.approval.pick_next = function (frm, action) {
 // For every Table field of a form (not tables inside dialogs, not in_place_edit tables):
 //   table    eye (view) + pencil (edit, only while the table is editable) on each row; a click on a row opens its details view
 //            (no inline editing on click); "{n} items" + "+ Add Row" at the top (the bottom Add Row
-//            is hidden); "Click any row..." hint beside the table label; totals under the table
+//            is hidden; it adds the line in the table itself, see drawer_table_cards.js); "Click any row..." hint beside the table label; totals under the table
 //            (Total Quantity when the row has a qty field, plus the child DocType's own totals)
 //   view     read-only card: # chip, "Row #n Details — {main link}", status badge, Edit Row,
 //            previous / next, close; the row's fields in 3 columns, links with ↗, long text full
@@ -5855,6 +5886,8 @@ alantech.approval.pick_next = function (frm, action) {
 			</div>`);
 			$top.on("click", ".alt-rv-add", (e) => {
 				e.stopPropagation();
+				// a new line to fill in the table itself, as in the new-record form (drawer_table_cards.js)
+				if (frappe.ui.form.alt_add_in_table?.(grid)) return false;
 				const doc = grid.add_new_row(null, null, false, null, true);
 				const row = doc && grid.grid_rows_by_docname && grid.grid_rows_by_docname[doc.name];
 				if (row) row.toggle_view(true);
