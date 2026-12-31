@@ -103,6 +103,7 @@ app_include_js = [
     # Customer address / phone problems shown when the customer is picked (public/js/party_check.js)
     _versioned("/assets/alantech_erp/js/party_check.js"),
     _versioned("/assets/alantech_erp/js/leave_pending_reminder.js"),
+    _versioned("/assets/alantech_erp/js/msme_notification.js"),
 
 ]
 
@@ -537,7 +538,13 @@ fixtures = [
         "General Shift",
         "12 Hour Shift",
     ]]]},
-    {"dt": "Document Type Master"}
+    {"dt": "Document Type Master"},
+    {
+    "dt": "Email Template",
+    "filters": [
+        ["name", "=", "MSME Payment Reminder"]
+    ]
+},
     
 ]
 
@@ -1086,6 +1093,9 @@ scheduler_events = {
             # Relieving Date reached -> employee Left; if refused, login disabled + HR told (setup/employee_exit.py)
             "alantech_erp.setup.employee_exit.mark_exited_employees",
             "alantech_erp.purchase.min_qty.create_requests",
+        ],
+        "0 9 * * *": [
+            "alantech_erp.utils.msme_notification.check_msme_invoices",
         ],
     },
     "daily": [
