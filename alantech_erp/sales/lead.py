@@ -35,6 +35,12 @@ SET_BY_DOCUMENT = {
 	"Lost Quotation": ("has_lost_quotation", "It is set when a Quotation of this Lead is lost."),
 	"Converted": ("has_customer", "It is set when a Customer is created from this Lead: use the Create Customer button."),
 }
+# Nobody picks these: a new Lead is Open, and Inactive comes from the daily check (sales/lead_inactivity.py)
+NOT_SELECTABLE = {
+	"Lead": "Select the status of the follow-up, for example Open.",
+	NOT_QUALIFIED: "Use Junk Lead or Do Not Contact for a Lead that is not followed up.",
+	"Inactive": "It is set by the system when a Lead has no tasks or activities for the days in CRM Settings.",
+}
 
 
 @frappe.whitelist()
@@ -168,8 +174,19 @@ class AlantechLead(StatusTrail, Lead):
 	def check_status_by_hand(self):
 		"""Deal, Quotation, Lost Quotation and Converted follow the document they are named after: ERPNext sets
 		them when it is made. Nobody picks them. A Lead that has one already can still be saved, and old
-		records may be imported with it."""
-		if self.status not in SET_BY_DOCUMENT or frappe.flags.in_import:
+		records may be imported with it. Lead, Not Qualified and Inactive are not picked either (NOT_SELECTABLE)."""
+		if frappe.flags.in_import or frappe.flags.zoho_import:
+			return
+		if self.is_new() and self.status == "Lead":  # ERPNext's own default, from code that names no other
+			self.status = "Open"
+		if self.status in NOT_SELECTABLE and (self.is_new() or self.has_value_changed("status")):
+			frappe.throw(
+				_("Status {0} cannot be selected. {1}").format(
+					frappe.bold(_(self.status, context="Lead")), _(NOT_SELECTABLE[self.status])
+				),
+				title=_("Status Not Available"),
+			)
+		if self.status not in SET_BY_DOCUMENT:
 			return
 		if not self.is_new() and not self.has_value_changed("status"):
 			return

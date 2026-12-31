@@ -24,6 +24,7 @@ from alantech_erp.setup.zoho_layout import set_property
 
 DOCTYPE = "Lead"
 FLAG = "alt_lead_form_layout_2"
+OPEN_FLAG = "alt_lead_default_status_open"
 QUOTATION_FLAG = "alt_lead_qualification_after_quotation"
 HAS_QUOTATION = "eval:doc.__onload && doc.__onload.alt_has_quotation"
 # section -> its fields; the first has no section of its own
@@ -49,6 +50,16 @@ def execute():
 	"""after_migrate"""
 	_layout()
 	_qualification_after_quotation()
+	_new_lead_is_open()
+
+
+def _new_lead_is_open():
+	"""Once: the status of a new Lead. "Lead" cannot be picked any more (sales/lead.py NOT_SELECTABLE)."""
+	if frappe.db.get_default(OPEN_FLAG) or not frappe.db.exists("DocType", DOCTYPE):
+		return
+	set_property(DOCTYPE, "status", "default", "Open", "Text")
+	frappe.db.set_default(OPEN_FLAG, "1")
+	frappe.clear_cache(doctype=DOCTYPE)
 
 
 def _qualification_after_quotation():

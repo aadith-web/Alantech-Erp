@@ -17,7 +17,7 @@ class TestChangeLog(base.TestCase):
 		frappe.set_user("Administrator")
 		self.user = base._user("test-qa-owner@example.com", ["Sales Engineer", "Sales User"])
 		self.lead = frappe.get_doc({
-			"doctype": "Lead", "first_name": "TEST-CL", "company_name": "TEST-CL Co", "status": "Lead",
+			"doctype": "Lead", "first_name": "TEST-CL", "company_name": "TEST-CL Co", "status": "Interested",
 			"email_id": "cl@test-cl.example", "mobile_no": "+91-9847011223", "enquiry_description": "x", "notes": [{"note": "first call"}],
 		}).insert(ignore_permissions=True)
 
@@ -48,7 +48,7 @@ class TestChangeLog(base.TestCase):
 		doc.db_set("status", "Converted")
 		doc.db_set("status", "Converted")  # no change, no line
 		frappe.set_user("Administrator")
-		self.assertEqual(self._lines(), [(frappe.utils.get_fullname(self.user), "Status", "Lead", "Converted")])
+		self.assertEqual(self._lines(), [(frappe.utils.get_fullname(self.user), "Status", "Interested", "Converted")])
 
 	def test_set_value_says_where_it_came_from(self):
 		set_value("Lead", self.lead.name, {"status": "Open"}, via=("Quotation", "QTN-1"))
@@ -92,6 +92,6 @@ class TestLeadStatusByHand(TestChangeLog):
 		doc = frappe.get_doc("Lead", self.lead.name)
 		doc.job_title = "Manager"
 		doc.save()
-		doc.status = "Lead"
+		doc.status = "Open"
 		doc.save()
-		self.assertEqual(frappe.db.get_value("Lead", doc.name, "status"), "Lead")
+		self.assertEqual(frappe.db.get_value("Lead", doc.name, "status"), "Open")

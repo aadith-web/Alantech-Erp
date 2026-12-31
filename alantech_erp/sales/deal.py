@@ -1,7 +1,7 @@
 """Deal (ERPNext Opportunity) from a Quotation: the Quotation's Create Deal button.
 
 The Deal is optional. It is filled from the quotation (customer, contact, quotation link) with
-amount = quote value, the probability %, expected closing date and owner entered in the dialog.
+amount = quote value, expected closing date and owner entered in the dialog, the probability % of its stage.
 A revised quotation updates the amount (sales/quotation.py sync_deal). Closing it as Won comes
 with the Sales Order; Lost is the standard "Declare Lost" (reasons and competitors).
 
@@ -170,6 +170,7 @@ def make_deal(quotation, pipeline=None, probability=None, expected_closing=None,
 	pipelines = [p for p in ((pipeline_field and pipeline_field.options) or "").split("\n") if p]
 	if pipeline and pipeline not in pipelines:
 		frappe.throw(_("Pipeline {0} is not one of: {1}.").format(frappe.bold(pipeline), ", ".join(pipelines)))
+	typed = probability not in (None, "")  # not in the dialog any more: the Sales Stage sets it (read only on the Deal)
 	probability = flt(probability)
 	if probability < 0 or probability > 100:
 		frappe.throw(_("Probability must be between 0 and 100%."))
@@ -210,7 +211,7 @@ def make_deal(quotation, pipeline=None, probability=None, expected_closing=None,
 		deal.meta.get_field("status").options or ""
 	).split("\n"):
 		deal.status = "Quotation"
-	deal.flags.keep_probability = True  # typed in the dialog; the stage's default must not replace it
+	deal.flags.keep_probability = typed  # given by the caller; the stage's default must not replace it
 	deal.insert()
 
 	doc.db_set("opportunity", deal.name)

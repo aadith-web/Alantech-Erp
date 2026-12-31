@@ -132,17 +132,23 @@ frappe.ui.form.on("Lead", {
 });
 
 // Deal, Quotation, Lost Quotation and Converted are set by their document (sales/lead.py check_status_by_hand):
-// they are not in the list, except the one the Lead has now.
-const ALT_LEAD_SET_BY_DOCUMENT = ["Opportunity", "Quotation", "Lost Quotation", "Converted"];
+// they are not in the list, except the one the Lead has now. Nor are Lead, Not Qualified and Inactive
+// (NOT_SELECTABLE there): a new Lead is Open.
+const ALT_LEAD_NOT_SELECTABLE = [
+	"Opportunity", "Quotation", "Lost Quotation", "Converted", "Lead", "Not Qualified", "Inactive",
+];
 frappe.ui.form.on("Lead", {
 	refresh(frm) {
+		// also a copy of an Inactive or Not Qualified Lead
+		if (frm.is_new() && ALT_LEAD_NOT_SELECTABLE.includes(frm.doc.status)) frm.doc.status = "Open";
 		const df = frappe.meta.get_docfield("Lead", "status"); // the field itself, with every option
 		const options = String(df?.options || "").split("\n");
 		frm.set_df_property(
 			"status",
 			"options",
-			options.filter((o) => o === frm.doc.status || !ALT_LEAD_SET_BY_DOCUMENT.includes(o))
+			options.filter((o) => o === frm.doc.status || !ALT_LEAD_NOT_SELECTABLE.includes(o))
 		);
+		frm.refresh_field("status");
 	},
 });
 
