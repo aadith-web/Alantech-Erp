@@ -207,6 +207,7 @@ doctype_js = {
     "Payment Entry": "public/js/payment_entry.js",
     # Permissions, Password, Create User Email and Impersonate inside Bulk Actions (public/js/user.js)
     "User": "public/js/user.js",
+    "BOM": "public/js/bom.js",
 }
 extend_doctype_class = {
     # a previous date: HR Manager for other employees only (setup/backdated_leave.py)
@@ -1063,6 +1064,10 @@ doc_events = {
         "on_submit": "alantech_erp.sales.commission.on_payment_entry_submit",
         "on_cancel": "alantech_erp.sales.commission.on_cancel",
     },
+        "BOM": {
+        "validate": "alantech_erp.setup.approval_workflow.validate_bom_design",
+        "before_update_after_submit": "alantech_erp.setup.approval_workflow.validate_revision_remarks",
+    },
 }
 
  
@@ -1355,6 +1360,8 @@ after_migrate = [
     "alantech_erp.setup.sales_flow.execute",
     # Purchase Order approval by band (Operations / Finance / Managing Director)
     "alantech_erp.setup.purchase_flow.execute",
+    # BOM approval (MD, then Operations Manager)
+    "alantech_erp.setup.approval_workflow.sync_bom_workflow",
     # Email Templates "Quotation to Client" and "Sales Order to Client" for the email form (sales/quotation_email.py)
     "alantech_erp.sales.quotation_email.execute",
     # Sales Order: Order Type list (sales/order_type.py)

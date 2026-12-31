@@ -490,18 +490,26 @@ def _put(workflow, table, old, values, new_values=None):
 	old.idx = len(workflow.get(table)) + 1
 	workflow.append(table, old)
 
-
 def _after_approval(doctype, submitter):
 	"""States and transitions after the approval steps, and the Approved state, per document."""
 	if doctype == "Quotation":
 		from alantech_erp.setup.sales_flow import client_decision
 
 		return client_decision()
+	if doctype == "BOM":
+		return {
+			"approved": ("1", submitter),
+			"states": [("Revision Requested", "1", submitter)],
+			"transitions": [
+				{"state": APPROVED, "action": "Request Revision", "next_state": "Revision Requested",
+					"allowed": role, "self_approval": 0, "condition": None}
+				for role in ("Purchase Executive", "Purchase Manager")
+			],
+		}
 	if doctype in OWN_FLOW:
 		return {}
 	# After approval the submitter's side goes on with it (update items, close, cancel), as their rights allow
 	return {"approved": ("1", submitter)}
-
 
 def _create_masters(states, transitions):
 	for state, doc_status, _role in states:
@@ -558,3 +566,60 @@ def sync_workflow(doctype):
 			workflow.set(SUBMITTER_2_FIELD, DEFAULT_SUBMITTER_2[doctype])
 		frappe.db.set_default(flag, "1")
 	workflow.save(ignore_permissions=True)  # generate() builds the states and transitions
+
+def sync_bom_workflow():
+	"""after_migrate: BOM approval by the MD, then the Operations Manager."""
+	from frappe.permissions import update_permission_property
+
+	from alantech_erp.setup.approval_permissions import _grant, execute as approver_permissions
+
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+	create_custom_fields(BOM_FIELDS, update=True)
+
+	sync_workflow("BOM")
+	approver_permissions()  # approvers can open the documents they approve
+	update_permission_property("BOM", "Operations Manager Approver", 0, "submit", 1)
+	# purchase sees BOMs and asks for a revision (needs submit); production only reads
+	for role in ("Purchase Executive", "Purchase Manager"):
+		_grant("BOM", role, write=1)
+		update_permission_property("BOM", role, 0, "submit", 1)
+	for role in ("Production Manager", "Production Supervisor"):
+		_grant("BOM", role, write=0)
+
+
+
+# --------------------------------------------------------------------------- BOM design files and revision
+BOM_FIELDS = {
+	"BOM": [
+		{"fieldname": "alt_design_tab", "label": "Design", "fieldtype": "Tab Break", "insert_after": "amended_from"},
+		{"fieldname": "alt_design_files", "label": "3D Designs and Drawings", "fieldtype": "Table",
+			"options": "BOM Design File", "insert_after": "alt_design_tab"},
+		{"fieldname": "alt_revision_remarks", "label": "Revision Remarks", "fieldtype": "Small Text",
+			"insert_after": "alt_design_files", "read_only": 1, "no_copy": 1, "allow_on_submit": 1},
+	],
+}
+
+
+def validate_bom_design(doc, method=None):
+	for row in doc.get("alt_design_files") or []:
+		if not row.design_link and not row.drawing_pdf:
+			frappe.throw(_("Row {0}: add a 3D design link or a PDF.").format(row.idx))
+		if row.drawing_pdf and not row.drawing_pdf.lower().endswith(".pdf"):
+			frappe.throw(_("Row {0}: the drawing must be a PDF file.").format(row.idx))
+
+
+def validate_revision_remarks(doc, method=None):
+	if doc.get("workflow_state") == "Revision Requested" and not doc.get("alt_revision_remarks"):
+		frappe.throw(_("Enter the revision remarks."))
+
+
+@frappe.whitelist(methods=["POST"])
+def set_revision_remarks(name, remarks):
+	doc = frappe.get_doc("BOM", name)
+	doc.check_permission("write")
+	remarks = (remarks or "").strip()
+	if doc.get("workflow_state") != APPROVED or not remarks:
+		frappe.throw(_("Remarks are needed, and only an approved BOM can be revised."))
+	doc.db_set("alt_revision_remarks", remarks)
+	doc.add_comment("Comment", _("Revision requested: {0}").format(frappe.utils.escape_html(remarks)))

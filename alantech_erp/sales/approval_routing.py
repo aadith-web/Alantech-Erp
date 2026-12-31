@@ -70,10 +70,15 @@ DEFAULT_FLOWS = {  # seed for the workflow's Approval Steps (default_steps); rou
 		"Pending Finance Approval": {"level": "Level 2", "role": "Accounts Manager"},
 		"Pending Managing Director Approval": {"level": "Level 3", "role": "Managing Director Approver"},
 	},
+	# BOM: every BOM needs both, whatever its cost
+	"BOM": {
+		"Pending MD Approval": {"level": "Level 1", "role": "Managing Director Approver"},
+		"Pending Operations Approval": {"level": "Level 2", "role": "Operations Manager Approver"},
+	},
 }
 
 
-DEFAULT_SUBMITTER = {"Purchase Order": "Purchase User", "Quotation": "Sales User"}
+DEFAULT_SUBMITTER = {"BOM": "Design Engineer", "Purchase Order": "Purchase User", "Quotation": "Sales User"}
 DEFAULT_SUBMITTER_2 = {"Quotation": "Sales Manager"}  # makes quotations too; another Sales Manager approves
 
 # Bands (above, up to) per pending state for the seed; 0 = no limit. Purchase Order: approval matrix.

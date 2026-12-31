@@ -1,4 +1,4 @@
-	// Employee list: upload a Document for an employee without opening the employee first.
+// Employee list: upload a Document for an employee without opening the employee first.
 // Loaded through doctype_list_js in hooks.py. Extends ERPNext's own Employee list settings
 // (status colours, "Import Employees" button) instead of replacing them.
 
@@ -24,7 +24,7 @@
 
 		listview.page.add_actions_menu_item(
 			__("Upload Document"),
-			() => {	
+			() => {
 				const selected = listview.get_checked_items(true);
 				if (selected.length !== 1) {
 					frappe.msgprint(__("Select one employee to upload a document for."));
@@ -356,7 +356,7 @@
 	settings.alt_search_placeholder = __("Search by name, ID, department...");
 	settings.alt_pager = { pages: true, sizes: [10, 20, 50, 100], size: 10 };
 	settings.alt_fit_columns = true; // no sideways scroll on a desktop screen (listGrid.js)
-	settings.alt_fit_reserve = 90; // the Actions column, added after render (alt_add_actions_column)
+	settings.alt_fit_reserve = 150; // the Print and Actions columns, added after render
 	// cards and toolbar are this file's own: the shared list design (alantech_branding listDesign.js)
 	// only adds the Created On column formatter
 	settings.alt_own_list_layout = true;
