@@ -72,3 +72,4 @@ alantech_erp.patches.v16.zoho_source_industry_lists
 alantech_erp.patches.v16.erpnext_deal_stages_to_zoho
 alantech_erp.patches.v16.zoho_stage_probability
 alantech_erp.patches.v16.quotation_customer_with_address
+alantech_erp.patches.v16.add_msme_notification_days
