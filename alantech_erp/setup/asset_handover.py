@@ -104,3 +104,12 @@ def allow_employees_to_read_handover():
     from frappe.permissions import add_permission
 
     add_permission("Employee Asset Handover", "Employee", 0)
+
+def allow_hr_to_assign_asset():
+    """HRMS shows "Assign asset" only to users who can create an Asset Movement."""
+    from frappe.permissions import add_permission, update_permission_property
+
+    for role in ("HR User", "HR Manager"):
+        add_permission("Asset Movement", role, 0)
+        for ptype in ("read", "write", "create"):
+            update_permission_property("Asset Movement", role, 0, ptype, 1)
