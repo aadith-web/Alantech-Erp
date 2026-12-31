@@ -2,7 +2,7 @@
 // Made from a submitted Estimation, a Technical Offer, or directly. Level 1 by the creator's
 // Sales Manager (a Sales Manager's own quotation: another Sales Manager), Level 2 (above the Selling Settings limit) by the Sales Director, both from the
 // Sales Person tree; then the client decision, all through the "ALT Quotation Approval" workflow.
-// Create Deal makes the (optional) Deal from the quotation.
+// Its Deal is the customer's running one (sales/deal_flow.py).
 
 const ALT_CLIENT_APPROVED = "Client Approved";
 const ALT_REJECTED = "Rejected";
@@ -591,67 +591,8 @@ function alt_show_change_approver(frm, step) {
 	});
 }
 
-// Create Deal: the optional Deal, filled from the quotation (amount = quote value).
+// View > Deal. The Deal is made from the Customer; a quotation is linked to it by itself (sales/deal_flow.py).
 function alt_add_deal_button(frm) {
-	if (frm.is_new() || frm.doc.docstatus === 2 || frm.doc.quotation_to !== "Customer") return;
-	if (frm.doc.opportunity) {
-		frm.add_custom_button(__("Deal"), () => frappe.set_route("Form", "Opportunity", frm.doc.opportunity), __("View"));
-		return;
-	}
-	if (!frappe.model.can_create("Opportunity")) return;
-	frm.add_custom_button(__("Create Deal"), () => {
-		// the Pipeline options are the Opportunity's own field (custom field alt_pipeline), read when the dialog opens
-		frappe.model.with_doctype("Opportunity", () => {
-			const pipelines = (frappe.meta.get_docfield("Opportunity", "alt_pipeline")?.options || "")
-				.split("\n")
-				.filter(Boolean);
-			const dialog = new frappe.ui.Dialog({
-				title: __("Create Deal"),
-				fields: [
-					{
-						fieldtype: "HTML",
-						options: `<p class="text-muted">${__(
-							"Deal amount: {0}. The amount, the Sales Stage and its probability follow this quotation (approval, client, revisions).",
-							[format_currency(frm.doc.grand_total, frm.doc.currency)]
-						)}</p>`,
-					},
-					{
-						fieldname: "pipeline",
-						fieldtype: "Select",
-						label: __("Pipeline"),
-						options: [""].concat(pipelines).join("\n"),
-						reqd: 1,
-					},
-					{
-						fieldname: "expected_closing",
-						fieldtype: "Date",
-						label: __("Expected Closing Date"),
-						default: frm.doc.valid_till,
-					},
-					{
-						fieldname: "opportunity_owner",
-						fieldtype: "Link",
-						options: "User",
-						label: __("Deal Owner"),
-						default: frm.doc.owner,
-					},
-				],
-				primary_action_label: __("Create"),
-				primary_action(values) {
-					frappe
-						.call({
-							method: "alantech_erp.sales.deal.make_deal",
-							args: { quotation: frm.doc.name, ...values },
-							freeze: true,
-						})
-						.then(({ message }) => {
-							dialog.hide();
-							frappe.show_alert({ message: __("Deal {0} created", [message]), indicator: "green" });
-							frm.reload_doc();
-						});
-				},
-			});
-			dialog.show();
-		});
-	});
+	if (!frm.doc.opportunity || !frappe.model.can_read("Opportunity")) return;
+	frm.add_custom_button(__("Deal"), () => frappe.set_route("Form", "Opportunity", frm.doc.opportunity), __("View"));
 }

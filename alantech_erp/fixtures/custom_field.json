@@ -3979,7 +3979,7 @@
   "columns": 0,
   "default": null,
   "depends_on": null,
-  "description": "The Deal was created from this quotation; its amount follows the quotation",
+  "description": "The quotation of this Deal; the amount and the Sales Stage follow it",
   "docstatus": 0,
   "doctype": "Custom Field",
   "dt": "Opportunity",

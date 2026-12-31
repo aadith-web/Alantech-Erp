@@ -28,12 +28,14 @@ from alantech_erp.setup.zoho_layout import field, set_layout, set_property
 
 DOCTYPE = "Opportunity"
 EXPECTED = "alt_expected_revenue"
+EXPECTED_LABEL = "Expected Turnover"  # Zoho: Expected Revenue
+EXPECTED_LOCKED = "eval:doc.alt_quotation"
 
 CUSTOM_FIELDS = {
 	DOCTYPE: [
 		field("alt_deal_section", "Deal Information", "Section Break", "naming_series"),
 		field("alt_next_step", "Next Step", "Data", "contact_person"),
-		field(EXPECTED, "Expected Revenue", "Currency", "probability", options="currency", read_only=1, no_copy=1),
+		field(EXPECTED, EXPECTED_LABEL, "Currency", "probability", options="currency", read_only=1, no_copy=1),
 		field("alt_description_section", "Description Information", "Section Break", "conversion_rate"),
 		field("alt_internal_tab", "Internal Details", "Tab Break", "order_lost_reason"),
 		field("alt_internal_section", "", "Section Break", "alt_internal_tab"),
@@ -73,6 +75,8 @@ DEPENDS = {
 
 INTERNAL_FLAG = "alt_deal_no_internal_tab"
 PROBABILITY_FLAG = "alt_deal_probability_read_only"
+CAMPAIGN_FLAG = "alt_deal_campaign_of_campaign_source"
+EXPECTED_FLAG = "alt_deal_expected_turnover_open_2"
 
 
 def execute():
@@ -81,7 +85,10 @@ def execute():
 		return
 	first = not frappe.db.exists("Custom Field", f"{DOCTYPE}-{EXPECTED}")
 	create_custom_fields(CUSTOM_FIELDS, update=False)
+	_expected_turnover()
+	_expected_open()
 	_probability_read_only()
+	_campaign_with_its_source()
 	if not first:
 		_no_internal_tab()
 		return
@@ -95,6 +102,28 @@ def execute():
 	frappe.db.sql(
 		f"update `tabOpportunity` set {EXPECTED} = ifnull(opportunity_amount, 0) * ifnull(probability, 0) / 100"
 	)
+
+
+def _expected_turnover():
+	"""Sites that have the field by its first name; a name given in Customize Form is kept."""
+	name = f"{DOCTYPE}-{EXPECTED}"
+	if frappe.db.get_value("Custom Field", name, "label") == "Expected Revenue":
+		frappe.db.set_value("Custom Field", name, "label", EXPECTED_LABEL)
+		frappe.clear_cache(doctype=DOCTYPE)
+
+
+def _expected_open():
+	"""Once: read only by a condition instead of always (expected_is_open)."""
+	if frappe.db.get_default(EXPECTED_FLAG):
+		return
+	from alantech_erp.setup.crm_field_help import HELP
+
+	set_property(DOCTYPE, EXPECTED, "read_only", "0", "Check")
+	set_property(DOCTYPE, EXPECTED, "read_only_depends_on", EXPECTED_LOCKED, "Code")
+	if (frappe.get_meta(DOCTYPE).get_field(EXPECTED).description or "").startswith("Amount x Probability."):
+		set_property(DOCTYPE, EXPECTED, "description", HELP[DOCTYPE][EXPECTED], "Small Text")
+	frappe.db.set_default(EXPECTED_FLAG, "1")
+	frappe.clear_cache(doctype=DOCTYPE)
 
 
 def _no_internal_tab():
@@ -116,6 +145,16 @@ def _no_internal_tab():
 	frappe.clear_cache(doctype=DOCTYPE)
 
 
+def _campaign_with_its_source():
+	"""Once: Campaign Source shows only with Lead Source Campaign. A campaign taken from the Lead or Quotation
+	(sales/campaign.py) stays on the Deal while hidden, for the campaign results."""
+	if frappe.db.get_default(CAMPAIGN_FLAG):
+		return
+	set_property(DOCTYPE, "utm_campaign", "depends_on", "eval:doc.utm_source=='Campaign'", "Code")
+	frappe.db.set_default(CAMPAIGN_FLAG, "1")
+	frappe.clear_cache(doctype=DOCTYPE)
+
+
 def _probability_read_only():
 	"""Once: the probability is the Sales Stage's (CRM Settings > Deal Stages), nobody types it."""
 	if frappe.db.get_default(PROBABILITY_FLAG):
@@ -130,14 +169,32 @@ def expected(doc):
 	return flt(flt(doc.get("opportunity_amount")) * flt(doc.get("probability")) / 100, 2)
 
 
+def expected_is_open(doc) -> bool:
+	"""The user may type it, in every stage, until the Deal has a Quotation: it follows that one. As EXPECTED_LOCKED."""
+	return not doc.get("alt_quotation")
+
+
 def set_expected(doc, method=None):
-	"""onload and validate"""
-	if doc.meta.has_field(EXPECTED):
-		doc.set(EXPECTED, expected(doc))
+	"""onload and validate. A typed value is kept while the field is open; one that was not typed (it was Amount x
+	Probability before too) goes on following them."""
+	if not doc.meta.has_field(EXPECTED):
+		return
+	if expected_is_open(doc):
+		if method == "onload":
+			return
+		value = flt(doc.get(EXPECTED), 2)
+		before = doc.get_doc_before_save()
+		if before:
+			old = flt(before.get(EXPECTED), 2)
+			if value != old or old != expected(before):
+				return
+		elif value:
+			return
+	doc.set(EXPECTED, expected(doc))
 
 
 def on_change(doc, method=None):
 	"""Also when the stage follows the quotation without a save (db_set)."""
-	if doc.meta.has_field(EXPECTED) and flt(doc.get(EXPECTED), 2) != expected(doc):
+	if doc.meta.has_field(EXPECTED) and not expected_is_open(doc) and flt(doc.get(EXPECTED), 2) != expected(doc):
 		doc.set(EXPECTED, expected(doc))
 		frappe.db.set_value(DOCTYPE, doc.name, EXPECTED, doc.get(EXPECTED), update_modified=False)

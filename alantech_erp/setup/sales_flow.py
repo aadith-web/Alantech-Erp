@@ -7,7 +7,7 @@ Lead -> Customer (Company / Individual) -> Estimation (optional, Sales Manager) 
   Reject (either level) needs remarks; the salesperson resubmits and it starts again at Level 1
   Client: accepts / asks for revision / rejects (recorded by the salesperson)
 -> Sales Order (only from a Client Approved quotation, with the client's LPO)
-Deal: optional, created from the Quotation (Create Deal); its amount and Sales Stage follow the
+Deal: made from the Customer (sales/deal_flow.py); its amount and Sales Stage follow the
 quotation (the Alantech sales stages replace ERPNext's pre-quote ones such as Prospecting).
 Prospect: not used (sales/prospect.py); left to System Managers only.
 Customer: Tax Type Local (GSTIN + GST address mandatory) or Overseas (sales/customer.py); Mobile No
@@ -232,7 +232,7 @@ CUSTOM_FIELDS = {
 			"insert_after": "expected_closing",
 			"read_only": 1,
 			"no_copy": 1,
-			"description": "The Deal was created from this quotation; its amount follows the quotation",
+			"description": "The quotation of this Deal; the amount and the Sales Stage follow it",
 		},
 	],
 	"Customer": [
@@ -562,10 +562,12 @@ def _deal_stage_follows_quotation():
 	if not meta.has_field("sales_stage"):
 		return
 	df = meta.get_field("sales_stage")
+	from alantech_erp.setup.crm_field_help import HELP
+
 	for prop, value, prop_type in (
 		("default", STAGE_DRAFT, "Data"),
 		("read_only_depends_on", "", "Code"),
-		("description", "", "Small Text"),
+		("description", HELP["Opportunity"]["sales_stage"], "Small Text"),
 	):
 		if (df.get(prop) or "") != value:
 			make_property_setter("Opportunity", "sales_stage", prop, value, prop_type, validate_fields_for_doctype=False)

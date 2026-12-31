@@ -18,7 +18,7 @@
   "modified": "2026-12-09 12:27:01.118063",
   "module": null,
   "name": "Customer - Hide Create Options",
-  "script": "frappe.ui.form.on(\"Customer\", {\r\n    refresh(frm) {\r\n        // Other apps (ERPNext, Lending) add these buttons during their own refresh handlers,\r\n        // so remove ours after they have run.\r\n        setTimeout(() => {\r\n            [\"Loan Application\", \"Pricing Rule\", \"Sales Order\", \"Opportunity\"].forEach((label) => {\r\n                frm.remove_custom_button(__(label), __(\"Create\"));\r\n            });\r\n        }, 500);\r\n    },\r\n});",
+  "script": "frappe.ui.form.on(\"Customer\", {\r\n    refresh(frm) {\r\n        // Other apps (ERPNext, Lending) add these buttons during their own refresh handlers,\r\n        // so remove ours after they have run.\r\n        setTimeout(() => {\r\n            [\"Loan Application\", \"Pricing Rule\", \"Sales Order\"].forEach((label) => {\r\n                frm.remove_custom_button(__(label), __(\"Create\"));\r\n            });\r\n        }, 500);\r\n    },\r\n});",
   "view": "Form"
  },
  {

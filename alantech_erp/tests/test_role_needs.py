@@ -57,6 +57,12 @@ class TestRoleNeeds(TestCase):
 	def _can(self, doctype, roles, right):
 		return any(p.get(right) for p in frappe.get_meta(doctype).permissions if p.role in roles and not p.permlevel)
 
+	def test_party_forms_come_with_addresses(self):
+		for designation in ("Sales Engineer", "Sales Manager", "Sales Co-ordinator", "Marketing Executive"):
+			roles = set(dr.profile_roles(designation))
+			for right in ("read", "write", "create"):
+				self.assertTrue(self._can("Address", roles, right), (designation, right))
+
 	def test_every_workflow_step_is_possible(self):
 		wrong = []
 		for name in frappe.get_all("Workflow", filters={"is_active": 1}, pluck="name"):
@@ -93,6 +99,8 @@ class TestRoleNeeds(TestCase):
 					continue
 				if doctype in role_needs.CRM_DOCTYPES and role in role_needs.CRM_ROLES:
 					continue
+				if doctype == "Address":
+					rights = rights - {"create"}  # with a Lead or Customer form (PARTY_FORMS)
 				self.assertFalse(rights & {"create", "delete", "import", "export", "share"}, f"{doctype} {role}")
 
 	def test_sales_director_has_every_crm_doctype(self):

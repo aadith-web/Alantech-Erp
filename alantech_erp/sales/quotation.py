@@ -35,6 +35,7 @@ from alantech_erp.sales import (
 	REJECTED,
 	REVISION_REQUESTED,
 	STAGE_COMPETITION,
+	STAGE_REVISION,
 	workflow_is_active,
 )
 
@@ -47,6 +48,9 @@ def validate(doc, method=None):
 		)
 	keep_deal_on_revision(doc)
 	validate_estimation(doc)
+	from alantech_erp.sales.deal_flow import link_quotation
+
+	link_quotation(doc)
 	link_technical_offer(doc)
 	check_estimation_price(doc)
 	track_approval(doc)
@@ -396,7 +400,13 @@ def on_change(doc, method=None):
 		_notify(
 			doc.get("alt_level_1_user"),
 			doc,
-			_("Quotation {0} from {1} is waiting for your approval").format(doc.name, actor),
+			# another text than the first time: the same one within 10 minutes is taken for a duplicate and
+			# not sent (setup/notification_routing.py)
+			(
+				_("Quotation {0} was changed by {1} and is waiting for your approval again")
+				if old == REJECTED
+				else _("Quotation {0} from {1} is waiting for your approval")
+			).format(doc.name, actor),
 			_("{0} for {1}: {2}").format(doc.name, doc.customer_name or doc.party_name, doc.get_formatted("grand_total")),
 		)
 	elif new == REJECTED:
@@ -531,14 +541,21 @@ def sync_deal(doc):
 	)
 	if not deal or deal.status == "Closed":
 		return
+	from alantech_erp.sales.deal_flow import clear_lost, is_old_quotation, reopens
+
+	if is_old_quotation(doc, deal):
+		return
 
 	values = {}
 	stage = sales_stage_for(doc)
-	if stage_exists(stage) and deal.sales_stage != stage and not keeps_stage(stage, deal):
+	again = reopens(doc, deal)
+	if again:
+		clear_lost(deal.name, doc.name)
+	if stage_exists(stage) and deal.sales_stage != stage and (again or not keeps_stage(stage, deal)):
 		values["sales_stage"] = stage
 
 	# a cancelled version (revision requested) or a lost deal only moves the stage
-	if doc.docstatus != 2 and (deal.status != "Lost" or awaits_revision(deal)):
+	if doc.docstatus != 2 and (again or deal.status != "Lost" or awaits_revision(deal)):
 		if flt(deal.opportunity_amount) != flt(doc.grand_total):
 			values["opportunity_amount"] = doc.grand_total
 			values["base_opportunity_amount"] = doc.base_grand_total
@@ -559,10 +576,29 @@ def sync_deal(doc):
 		if reopened:
 			values["lost_on"] = None
 		values.update(stage_values(values["sales_stage"], None if reopened else deal.status, won=bool(won)))
+	elif stage == STAGE_REVISION and deal.sales_stage == stage and deal.status == "Open":
+		# ERPNext opens the Deal again after its quotation is cancelled for the revision
+		from alantech_erp.sales.deal import status_for
+
+		if status_for(stage) != deal.status:
+			values["status"] = status_for(stage)
+	_expected_turnover(doc.opportunity, values)
 	if values:
 		from alantech_erp.setup.change_log import set_value
 
 		set_value("Opportunity", doc.opportunity, values, via=("Quotation", doc.name))
+
+
+def _expected_turnover(deal, values):
+	"""Amount x Probability of a Deal with a quotation, kept with the values set past its save (setup/zoho_deal.py)."""
+	from alantech_erp.setup.zoho_deal import EXPECTED, expected
+
+	if not frappe.get_meta("Opportunity").has_field(EXPECTED):
+		return
+	row = frappe.db.get_value("Opportunity", deal, ["opportunity_amount", "probability", EXPECTED], as_dict=True)
+	amount = expected({**row, **values})
+	if amount != flt(row[EXPECTED], 2):
+		values[EXPECTED] = amount
 
 
 def validate_estimation(doc):

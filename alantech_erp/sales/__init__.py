@@ -2,7 +2,7 @@
 
 Lead -> Customer (Company = Zoho Account, Individual = Zoho Contact) -> Estimation (optional,
 prepared by the Sales Manager) -> Technical Offer -> Quotation -> approval -> client -> Sales Order
-(with the client's LPO). The Deal is optional: the Quotation's Create Deal button makes it.
+(with the client's LPO). The Deal is made from the Customer, before or after the Quotation (sales/deal_flow.py).
 
 Internal approval, value based and routed up the sales hierarchy (sales/hierarchy.py):
   Level 1: the creator's own Sales Manager (Sales Person tree) approves every quotation before it

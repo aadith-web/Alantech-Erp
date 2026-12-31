@@ -1,4 +1,4 @@
-// Deal (Opportunity): created from the Quotation (Create Deal), not the other way round.
+// Deal (Opportunity): made from the Customer; its Estimation and Quotation are made here (sales/deal_flow.py).
 // Its amount and Sales Stage follow the quotation; the Estimation belongs to the Customer.
 // No Prospect flow (alantech_erp/sales/prospect.py).
 
@@ -115,37 +115,44 @@ function stage_defaults(stage) {
 	return frappe.xcall("alantech_erp.sales.forecast.stage_defaults_for_form", { stage });
 }
 
-// Sales Stage and Probability on the Deal form: each gets a link to the Sales Stage record. The probability
-// also shows the stage's default, which it is set from when the stage changes.
+// Create > Estimation / Quotation: while the Deal has none, or its quotation was lost or cancelled. What is there
+// already is under View.
+function show_create_buttons(frm) {
+	const FLOW = "alantech_erp.sales.deal_flow";
+	const name = frm.doc.name;
+	const make = (method) => () => {
+		if (frm.is_dirty()) return frappe.show_alert({ message: __("Save the Deal first"), indicator: "orange" });
+		frappe.model.open_mapped_doc({ method: `${FLOW}.${method}`, frm });
+	};
+	const create = { Quotation: make("make_quotation"), Estimation: make("make_estimation") };
+	let state = {};
+	// the + in Connections follows the same rule
+	frm.make_methods = { ...frm.make_methods, ...create };
+	frm.can_make_methods = { ...frm.can_make_methods, Quotation: () => !!state.can_quote, Estimation: () => !!state.can_estimate };
+	frappe.xcall(`${FLOW}.deal_state`, { deal: name }).then((r) => {
+		if (frm.doc.name !== name) return;
+		state = r;
+		const add = (doctype) => {
+			if (!frappe.model.can_create(doctype)) return;
+			const $item = frm.add_custom_button(__(doctype), create[doctype], __("Create"));
+			$item && $item.prependTo($item.parent());
+		};
+		if (r.can_quote) add("Quotation");
+		if (r.can_estimate) add("Estimation"); // first in the menu
+		for (const [doctype, doc] of [["Estimation", r.estimation], ["Quotation", r.quotation]]) {
+			if (doc && frappe.model.can_read(doctype)) {
+				frm.add_custom_button(__(doctype), () => frappe.set_route("Form", doctype, doc), __("View"));
+			}
+		}
+	});
+}
+
+// View > Sales Stage. What the two fields mean is their help text (setup/crm_field_help.py)
 function show_stage_links(frm) {
 	const stage = frm.doc.sales_stage;
-	const slug = frappe.router.slug("Sales Stage");
-	const url = `/app/${slug}/${encodeURIComponent(stage || "")}`;
-
 	if (frm.page && stage) {
 		frm.add_custom_button(__("Sales Stage"), () => frappe.set_route("Form", "Sales Stage", stage), __("View"));
 	}
-
-	if (!stage) {
-		frm.set_df_property("sales_stage", "description", "");
-		frm.set_df_property("probability", "description", "");
-		return;
-	}
-
-	const link = `<a href="${url}" class="alt-stage-link" data-stage="${frappe.utils.escape_html(stage)}">${frappe.utils.escape_html(stage)}</a>`;
-	frm.set_df_property("sales_stage", "description", __("Open {0}", [link]));
-
-	show_probability_hint(frm);
-}
-
-function show_probability_hint(frm) {
-	const stage = frm.doc.sales_stage;
-	if (!stage) return;
-	const link = `<a href="/app/${frappe.router.slug("Sales Stage")}/${encodeURIComponent(stage)}" class="alt-stage-link" data-stage="${frappe.utils.escape_html(stage)}">${frappe.utils.escape_html(stage)}</a>`;
-	stage_defaults(stage).then((d) => {
-		if (frm.doc.sales_stage !== stage) return;
-		frm.set_df_property("probability", "description", __("Default for {0}: {1}%", [link, flt(d.probability)]));
-	});
 }
 
 // "Verify Details" before a Deal is marked Closed: its Won Amount and Won Date. Cancel puts the category back.
@@ -193,9 +200,17 @@ $(document).on("click", ".alt-stage-link", function (e) {
 	frappe.set_route("Form", "Sales Stage", $(this).data("stage"));
 });
 
+const expected_turnover = (doc) => flt((flt(doc.opportunity_amount) * flt(doc.probability)) / 100, 2);
+
+// A typed Expected Turnover is kept while it may be typed (setup/zoho_deal.py expected_is_open)
 function show_expected(frm) {
 	if (!frm.fields_dict.alt_expected_revenue) return;
-	frm.set_value("alt_expected_revenue", flt((flt(frm.doc.opportunity_amount) * flt(frm.doc.probability)) / 100, 2));
+	if (!frm.doc.alt_quotation && frm._alt_expected_typed) return;
+	frm.set_value("alt_expected_revenue", expected_turnover(frm.doc));
+}
+
+function note_expected(frm) {
+	frm._alt_expected_typed = flt(frm.doc.alt_expected_revenue, 2) !== expected_turnover(frm.doc);
 }
 
 // ERPNext opens "Set as Lost" when the status becomes Lost and stops the save with "Lost Reasons are required" (and
@@ -237,7 +252,6 @@ frappe.ui.form.on("Opportunity", {
 			if (frm.doc.sales_stage !== stage) return; // changed again while loading
 			if (d.probability !== null && d.probability !== undefined) frm.set_value("probability", flt(d.probability));
 			if (d.status) frm.set_value("status", d.status); // the Deal's status follows its stage
-			show_probability_hint(frm);
 		});
 	},
 
@@ -251,12 +265,14 @@ frappe.ui.form.on("Opportunity", {
 		verify_won(frm, frm._alt_category_before);
 	},
 
-	// Expected Revenue = Amount x Probability (setup/zoho_deal.py)
+	// Expected Turnover = Amount x Probability (setup/zoho_deal.py)
 	opportunity_amount: (frm) => show_expected(frm),
 	probability: (frm) => show_expected(frm),
+	alt_expected_revenue: (frm) => note_expected(frm),
 
 	refresh(frm) {
 		frm._alt_category_before = frm.doc.alt_forecast_category;
+		note_expected(frm);
 		if (!frm.is_dirty()) {
 			frm._alt_saved_stage = frm.doc.sales_stage;
 			frm._alt_stage_asked = null;
@@ -267,15 +283,26 @@ frappe.ui.form.on("Opportunity", {
 		}
 
 		// ERPNext adds its buttons after this handler runs
-		setTimeout(() => frm.remove_custom_button(__("Quotation"), __("Create")), 0);
+		setTimeout(() => {
+			frm.remove_custom_button(__("Quotation"), __("Create"));
+			// asked from suppliers: for the purchase roles; without any item left the Create button goes too
+			const purchase = frappe.user.has_role(["Purchase User", "Purchase Executive", "Purchase Manager", "Purchase Master Manager"]);
+			for (const [doctype, label] of [
+				["Supplier Quotation", __("Supplier Quotation")],
+				["Request for Quotation", __("Request For Quotation")],
+			]) {
+				if (!purchase || !frappe.model.can_create(doctype)) frm.remove_custom_button(label, __("Create"));
+			}
+		}, 0);
 
+		show_create_buttons(frm);
 		show_stage_links(frm);
 		show_stage_bar(frm);
 
 		if (frm.doc.alt_quotation) {
 			frm.add_custom_button(__("Quotation"), () => frappe.set_route("Form", "Quotation", frm.doc.alt_quotation), __("View"));
 			frm.set_intro(
-				__("Created from Quotation {0}; the amount and the Sales Stage follow the quotation and its revisions.", [
+				__("The amount and the Sales Stage follow Quotation {0} and its revisions.", [
 					`<b>${frappe.utils.escape_html(frm.doc.alt_quotation)}</b>`,
 				]),
 				"blue"

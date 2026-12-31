@@ -6,7 +6,7 @@ Zoho                               here
   Quote Owner, Quote Date            alt_sales_person, transaction_date
   Subject, Quote Stage, Teams,       alt_subject, alt_quote_stage (sales/quote_stage.py), alt_team,
   Carrier, Quote Reference No        alt_carrier, alt_quote_reference
-  Deal Name                          opportunity: read only, filled by Create Deal, or from the Estimation or
+  Deal Name                          opportunity: read only: the customer's Deal, or from the Estimation or
                                      earlier quotation it is made from
   Account Name, Contact Name         party_name (Customer), contact_person: with the addresses, not above
   Quoted Items: List Price, Discount price_list_rate, discount_percentage

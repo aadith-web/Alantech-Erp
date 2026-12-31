@@ -41,8 +41,12 @@ def lead(data):
 
 
 def opportunity(data):
-	"""Deal dashboard: its Sales Activities."""
-	return _add_activities(data, "Opportunity")
+	"""Deal dashboard: its Sales Activities, and its Estimations next to the Quotations."""
+	_add_activities(data, "Opportunity")
+	for group in data["transactions"]:
+		if "Quotation" in group["items"] and "Estimation" not in group["items"]:
+			group["items"].insert(group["items"].index("Quotation"), "Estimation")
+	return data
 
 
 def campaign(data):

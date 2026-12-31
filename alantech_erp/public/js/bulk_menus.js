@@ -7,7 +7,9 @@
 //   pages have none: one with only Menus is added after their buttons, and it gives way if the page
 //   adds its own later.
 // * The rows are Frappe's, read from the page's "..." menu every time it opens: same labels, sections,
-//   shortcuts, permissions and handlers. That menu itself is unchanged, for every user.
+//   shortcuts, permissions and handlers.
+// * For everyone else that "..." menu, on the form of every DocType, has no Rename, Jump to field, Show Links,
+//   Undo, Redo, Settings, Customize and Documentation (ADMIN_ROWS). Their keyboard shortcuts still work.
 (() => {
 	const LABEL = __("Bulk Actions");
 	const OWN = "alt-bulk-menus";
@@ -15,6 +17,24 @@
 	const extended = new WeakSet(); // the pages' own Bulk Actions dropdowns that have Menus
 
 	const is_admin = () => frappe.user.has_role("System Manager");
+
+	const ADMIN_ROWS = [
+		"Rename", "Jump to field", "Show Links", "Undo", "Redo", "Settings", "Customize", "Edit DocType", "Documentation",
+	];
+	const Toolbar = frappe.ui.form.Toolbar?.prototype;
+	if (Toolbar?.make_menu_items) {
+		const make_menu_items = Toolbar.make_menu_items;
+		Toolbar.make_menu_items = function (...args) {
+			const out = make_menu_items.apply(this, args);
+			if (!is_admin()) {
+				const labels = ADMIN_ROWS.map((label) => encodeURIComponent(__(label)));
+				this.page.menu.find(".menu-item-label").each((_, el) => {
+					if (labels.includes(el.dataset.label)) $(el).closest("li").remove();
+				});
+			}
+			return out;
+		};
+	}
 
 	const menu_rows = (page) => {
 		if (!is_admin() || !pages.get(page)?.() || page.menu_btn_group.hasClass("hide")) return [];

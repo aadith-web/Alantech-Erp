@@ -3276,3 +3276,8 @@ html body #page-Lead .std-form-layout .form-section[data-fieldname="address_sect
 html body #page-Lead .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control),
 html body #page-Lead .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body > .form-column:not(.hide-control) > form { display: contents !important; }
 html body #page-Lead .form-section .alt-inline-error { margin-top: 2px !important; font-size: 12px !important; line-height: 14px !important; }
+
+/* help text of a field (setup/crm_field_help.py): the icon in an item row, and the opened card above the inputs */
+.alt-tc__help { display: inline-flex; vertical-align: middle; cursor: help; }
+.alt-tc__help svg { width: 12px; height: 12px; margin: 0; }
+html body .frappe-control .info-card { z-index: 20; }
