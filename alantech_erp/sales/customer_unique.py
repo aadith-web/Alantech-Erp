@@ -14,6 +14,8 @@ Customer (doc_events)
                                         the same name only warned
                    Disabled customers count: the message asks to enable the existing one instead.
                    Runs for the form, quick entry, Lead -> Customer and Data Import alike.
+Lead               not saved with the mobile, email or company name of a customer (check_lead_is_not_a_customer), and
+                   Create Customer says it on the Lead for older ones (check_lead_can_become_customer).
 Contact (doc_events)  a contact of a customer cannot take another customer's mobile / email; the
                    Primary Contact's mobile and email are copied to its customers.
 
@@ -260,7 +262,7 @@ def new_tab_link(doctype, name, label):
 	return get_link_to_form(doctype, name, label).replace("<a ", '<a target="_blank" rel="noopener" ', 1)
 
 
-def _duplicate_message(found):
+def _duplicate_message(found, what_to_do=None):
 	lines = []
 	for label, value, name, customer_name, disabled in found:
 		if not frappe.has_permission("Customer", "read", name):  # another team's customer: no name, no link
@@ -275,7 +277,7 @@ def _duplicate_message(found):
 		if disabled:
 			line += " " + _("(disabled: enable that customer instead of creating a new one)")
 		lines.append(f"<li>{line}</li>")
-	return f"<ul>{''.join(lines)}</ul>" + _("Open the existing customer instead of creating a new one.")
+	return f"<ul>{''.join(lines)}</ul>" + (what_to_do or _("Open the existing customer instead of creating a new one."))
 
 
 def _warn_similar_names(doc, exact=False):
@@ -361,6 +363,16 @@ def contact_on_update(doc, method=None):
 		current = frappe.db.get_value("Customer", customer, list(values), as_dict=True)
 		if any(cstr(current.get(k)) != cstr(v) for k, v in values.items()):
 			frappe.db.set_value("Customer", customer, values, update_modified=False)
+			_to_lead(customer, current, values)
+
+
+def _to_lead(customer, before, now):
+	from alantech_erp.sales.lead import customer_to_lead
+
+	changed = [f for f in ("mobile_no", "email_id") if cstr(before.get(f)) != cstr(now.get(f))]
+	row = frappe.db.get_value("Customer", customer, ["name", "lead_name", "customer_type", "mobile_no", "email_id"], as_dict=True)
+	if changed and row.lead_name:
+		customer_to_lead(row, changed)
 
 
 # --------------------------------------------------------------------------- check before save (customer.js)
@@ -382,6 +394,64 @@ def _conflicts_for(customer, mobile_no=None, email_id=None):
 			for c in customers_with_email(ekey, customer)
 		]
 	return found
+
+
+# --------------------------------------------------------------------------- Lead (sales/lead.py, sales/customer.py)
+def customers_of_lead_values(mobile_no=None, email_id=None, company_name=None, exclude=()):
+	"""[(label, value, customer, customer name, disabled, fieldname of the Lead)]: the customers a Lead with these values
+	could not become, because they have the mobile number, the email or the company name (as check_duplicates)."""
+	if not _has_keys():
+		return []
+	found = []
+	key = mobile_key(mobile_no) if mobile_no else None
+	if key:
+		found += [(_("Mobile No"), mobile_no, *c, "mobile_no") for c in customers_with_mobile(key)]
+	key = email_key(email_id)
+	if key:
+		found += [(_("Email ID"), email_id, *c, "email_id") for c in customers_with_email(key)]
+	name = re.sub(r"\s+", " ", cstr(company_name)).strip()
+	if name:
+		found += [(_("Company"), name, *c, "company_name") for c in _customers({"customer_name": name}, None)]
+	return [row for row in found if row[2] not in exclude]
+
+
+def made_from_lead(lead):
+	return frappe.get_all("Customer", filters={"lead_name": lead}, pluck="name") if lead else []
+
+
+def check_lead_is_not_a_customer(doc):
+	"""Lead validate: somebody who is a customer already is not entered as a Lead again. New leads and changed values
+	only, and not the customer made from this Lead."""
+	if _skip():
+		return
+	values = {f: doc.get(f) for f in ("mobile_no", "email_id", "company_name") if doc.is_new() or _changed(doc, f)}
+	found = customers_of_lead_values(**values, exclude=made_from_lead(None if doc.is_new() else doc.name)) if values else []
+	if found:
+		frappe.throw(
+			_duplicate_message(
+				[row[:5] for row in found], _("Open the existing customer and create the Deal or Quotation there, or change the value here.")
+			),
+			frappe.DuplicateEntryError,
+			title=_("Already a Customer"),
+		)
+
+
+def check_lead_can_become_customer(lead):
+	"""Create Customer on a Lead saved before check_lead_is_not_a_customer: said on the Lead, where the value can be
+	changed, and not when the new customer is saved."""
+	values = frappe.db.get_value("Lead", lead, ["mobile_no", "email_id", "company_name"], as_dict=True) if lead else None
+	found = customers_of_lead_values(**values) if values else []
+	if found:
+		frappe.throw(
+			_duplicate_message(
+				[row[:5] for row in found],
+				_("Use the existing customer, or change the value in Lead {0} and create the customer again.").format(
+					new_tab_link("Lead", lead, lead)
+				),
+			),
+			frappe.DuplicateEntryError,
+			title=_("Customer Already Exists"),
+		)
 
 
 @frappe.whitelist()

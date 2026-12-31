@@ -24,6 +24,13 @@ from alantech_erp.setup.zoho_layout import set_property
 
 DOCTYPE = "Lead"
 FLAG = "alt_lead_form_layout_2"
+ADDRESS_FLAG = "alt_lead_address_until_it_exists"
+NO_ADDRESS = "eval:!(doc.__onload && doc.__onload.addr_list && doc.__onload.addr_list.length)"
+ADDRESS_BLOCK = (
+	"address_section", "address_line1", "column_break_38", "city", "state", "country",
+	"address_html", "column_break2", "contact_html",
+	"alt_address_row_2", "alt_address_col_2", "alt_address_row_3",
+)
 OPEN_FLAG = "alt_lead_default_status_open"
 QUOTATION_FLAG = "alt_lead_qualification_after_quotation"
 HAS_QUOTATION = "eval:doc.__onload && doc.__onload.alt_has_quotation"
@@ -51,6 +58,31 @@ def execute():
 	_layout()
 	_qualification_after_quotation()
 	_new_lead_is_open()
+	_address_until_it_exists()
+
+
+def _address_until_it_exists():
+	"""Once: the address typed on a Lead becomes an Address when it is saved (sales/lead.py address_on_update). From then
+	on its card shows it, under the same title, and the four fields are hidden; they still follow the Address. They
+	are back when the Lead has no Address. (The sections of patches/v16/lead_address_pairs.py are left empty; a new
+	site never had them.)"""
+	if frappe.db.get_default(ADDRESS_FLAG) or not frappe.db.exists("DocType", DOCTYPE):
+		return
+	order = [df.fieldname for df in frappe.get_meta(DOCTYPE).fields]
+	block = [f for f in ADDRESS_BLOCK if f in order]
+	if "address_section" not in block:
+		return
+	at = order.index("address_section")
+	order = [f for f in order[:at] if f not in block] + block + [f for f in order[at:] if f not in block]
+	set_property(DOCTYPE, None, "field_order", json.dumps(order), "Data")
+	for fieldname in ("address_line1", "city", "state", "country"):
+		if fieldname in block:
+			set_property(DOCTYPE, fieldname, "depends_on", NO_ADDRESS, "Code")
+	for fieldname in ("address_html", "contact_html"):
+		if fieldname in block:
+			set_property(DOCTYPE, fieldname, "depends_on", "eval:!doc.__islocal", "Code")
+	frappe.db.set_default(ADDRESS_FLAG, "1")
+	frappe.clear_cache(doctype=DOCTYPE)
 
 
 def _new_lead_is_open():

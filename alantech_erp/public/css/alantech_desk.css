@@ -3264,6 +3264,11 @@ html body .page-container .frappe-list .list-row .list-row-col:has([data-filter^
 /* Lead form: less space between the rows, also when "... is required." is under a field (setup/lead_form_layout.py) */
 html body #page-Lead.at-gtd .at-gtd-pane > .form-section.at-gtd-card > .section-body { row-gap: 10px !important; }
 /* its four address fields fill rows of two, not column by column */
+/* the address and contact cards are in this section too: the theme lays such a section out in one flex column */
+html body #page-Lead .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body { display: grid !important; gap: 10px 20px !important; }
+@media (max-width: 768px) {
+	html body #page-Lead .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body { grid-template-columns: minmax(0, 1fr) !important; }
+}
 @media (min-width: 769px) {
 	html body #page-Lead .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 	html body.alt-drawer-full #page-Lead .std-form-layout .form-section[data-fieldname="address_section"]:not(.form-dashboard-section) > .section-body { grid-template-columns: repeat(var(--at-form-cols, 3), minmax(0, 1fr)) !important; }

@@ -17,6 +17,7 @@ import frappe
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 FLAG = "alt_customer_layout"
+TAX_ID_FLAG = "alt_customer_tax_id_overseas"
 BILLING_FLAG = "alt_customer_billing_label"
 DETAILS_FLAG = "alt_customer_overview_after_more_info"
 SETTINGS_FLAG = "alt_customer_settings_system_manager"
@@ -31,6 +32,7 @@ def execute():
 	_settings_for_system_manager()
 	_details_first()
 	_billing_label()
+	_tax_id_overseas_only()
 
 
 def _billing_label():
@@ -69,6 +71,15 @@ def _details_first():
 			"Customer", None, "field_order", json.dumps(order), "Data", for_doctype=True, validate_fields_for_doctype=False
 		)
 	frappe.db.set_default(DETAILS_FLAG, "1")
+	frappe.clear_cache(doctype="Customer")
+
+
+def _tax_id_overseas_only():
+	"""Once: Tax ID (VAT / TRN number) is for an Overseas customer; a Local one has its GSTIN and PAN."""
+	if frappe.db.get_default(TAX_ID_FLAG):
+		return
+	_set(frappe.get_meta("Customer"), "tax_id", "depends_on", "eval:doc.alt_tax_type=='Overseas'", "Code")
+	frappe.db.set_default(TAX_ID_FLAG, "1")
 	frappe.clear_cache(doctype="Customer")
 
 
