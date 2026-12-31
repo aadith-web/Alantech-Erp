@@ -52,11 +52,6 @@ class PettyCash(Document):
         if journal_entry.docstatus == 0:
             journal_entry.submit()
 
-        self.db_set(
-            "journal_entry",
-            journal_entry.name
-        )
-
     def on_cancel(self):
 
         journal_entry_name = self.get_journal_entry()
@@ -137,12 +132,6 @@ class PettyCash(Document):
         })
 
         journal_entry.save()
-
-        if self.get("journal_entry") != journal_entry.name:
-            self.db_set(
-                "journal_entry",
-                journal_entry.name
-            )
 
 
 @frappe.whitelist()
