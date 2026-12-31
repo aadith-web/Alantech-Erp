@@ -222,7 +222,7 @@ def opportunity_validate(doc, method=None):
 		category, probability = stage_defaults(doc.get("sales_stage"))
 		if category and (not doc.is_new() or not doc.get(CATEGORY_FIELD)):
 			doc.set(CATEGORY_FIELD, category)
-		# a new Deal keeps the probability typed in the Create Deal dialog (sales/deal.py make_deal)
+		# a new Deal keeps a probability given to sales/deal.py make_deal
 		if probability is not None and not doc.flags.keep_probability:
 			doc.probability = flt(probability)
 

@@ -41,3 +41,12 @@ class TestZohoDeal(IntegrationTestCase):
 		for doctype, hidden in (("Lead", 0), ("Customer", 1), ("Opportunity", 1), ("Quotation", 1)):
 			self.assertEqual(frappe.get_meta(doctype).get_field("enquiry_description").hidden, hidden, doctype)
 		self.assertFalse(frappe.get_meta("Sales Order").has_field("enquiry_description"))
+
+	def test_no_internal_details(self):
+		meta = frappe.get_meta("Opportunity")
+		names = [df.fieldname for df in meta.fields]
+		self.assertEqual(meta.get_field("alt_internal_tab").hidden, 1)
+		self.assertEqual(meta.get_field("status").read_only, 1)
+		self.assertEqual(meta.get_field("probability").read_only, 1)
+		for fieldname in ("transaction_date", "status", "alt_quotation"):
+			self.assertLess(names.index(fieldname), names.index("alt_internal_tab"), fieldname)
