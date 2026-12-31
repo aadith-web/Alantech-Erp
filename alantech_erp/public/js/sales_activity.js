@@ -261,6 +261,7 @@ frappe.provide("alantech.activity");
 
 	function add_buttons(frm) {
 		if (frm.is_new() || !frappe.model.can_create("Sales Activity")) return;
+		if (frm.doctype === "Lead" && frm.doc.status === "Converted") return; // its Customer has the menu
 		const group = __("Activity");
 		frm.add_custom_button(__("Log Call"), () => alantech.activity.new(frm, "Call"), group);
 		frm.add_custom_button(__("Schedule Meeting"), () => alantech.activity.new(frm, "Meeting"), group);

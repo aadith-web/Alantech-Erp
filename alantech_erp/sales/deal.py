@@ -1,4 +1,5 @@
-"""Deal (ERPNext Opportunity) from a Quotation: the Quotation's Create Deal button.
+"""Deal (ERPNext Opportunity): its stage and amount follow its Quotation. make_deal: one from a Quotation (no button).
+The usual way is Customer > Deal > Estimation > Quotation (sales/deal_flow.py).
 
 The Deal is optional. It is filled from the quotation (customer, contact, quotation link) with
 amount = quote value, expected closing date and owner entered in the dialog, the probability % of its stage.
@@ -128,7 +129,7 @@ STAGE_SELECT_FIELD = "alt_deal_stage"  # Select copy of sales_stage for the Kanb
 
 
 def validate_opportunity(doc, method=None):
-	"""Opportunity validate: no Prospect flow (Deals are for Customers, made from the Quotation)."""
+	"""Opportunity validate: no Prospect flow (Deals are for Customers)."""
 	if doc.meta.has_field(STAGE_SELECT_FIELD):
 		doc.set(STAGE_SELECT_FIELD, doc.get("sales_stage") or None)
 	if doc.get("sales_stage") and (doc.is_new() or doc.has_value_changed("sales_stage")):
@@ -141,7 +142,7 @@ def validate_opportunity(doc, method=None):
 			doc.status = stage_status(doc.sales_stage) or doc.status
 	if doc.get("opportunity_from") == "Prospect":
 		frappe.throw(
-			_("Prospects are not used. Convert the Lead to a Customer and create the Deal from its Quotation."),
+			_("Prospects are not used. Convert the Lead to a Customer and create the Deal from the Customer."),
 			title=_("Prospect Not Used"),
 		)
 
@@ -215,5 +216,7 @@ def make_deal(quotation, pipeline=None, probability=None, expected_closing=None,
 	deal.insert()
 
 	doc.db_set("opportunity", deal.name)
+	if doc.get("alt_estimation") and not frappe.db.get_value("Estimation", doc.alt_estimation, "opportunity"):
+		frappe.db.set_value("Estimation", doc.alt_estimation, "opportunity", deal.name)
 	doc.add_comment("Info", _("Deal {0} created").format(get_link_to_form("Opportunity", deal.name)))
 	return deal.name

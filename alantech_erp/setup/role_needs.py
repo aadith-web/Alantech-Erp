@@ -12,6 +12,8 @@ designation, but not everything those documents take:
   approval steps   `select` on what the document points to, for the roles of a workflow built from steps
   link fields      `select` (pick it in a field; not open it, not its list) on the master records the
                    forms a designation may fill in point to, e.g. Account in a Journal Entry
+  party address    read, write and create on Address with a form in PARTY_FORMS: a customer made from a lead
+                   could not be saved without it
   items            read on Item with a form that has item rows, read on Payment Terms Template with a
                    payment schedule: ERPNext reads them when they are picked
 
@@ -21,7 +23,7 @@ designation, but not everything those documents take:
   admin delete     System Manager deletes a Lead (duplicates, test entries). Frappe offers Delete, also to
                    Administrator, only when a role has the right, and the workbook gives it to none
 
-Rights are only added. Nothing but the last two gives create or delete, and submitting or cancelling a Quotation or
+Rights are only added. Nothing but party address and the last two gives create or delete, and submitting or cancelling a Quotation or
 Purchase Order works through the workflow's steps only (sales/workflow_guard.py). Self-service rows
 (Employee) are left alone. Recalculated on every migrate, so a changed workflow is followed.
 """
@@ -65,6 +67,9 @@ PARTY_READS = {
 	"Purchase Taxes and Charges Template",
 }
 ITEM_READS = {"Item", "Item Group", "Item Price"}
+
+# Who fills these in makes their addresses too; saving a customer reads its primary address (Contact is open to all)
+PARTY_FORMS = ("Lead", "Customer")
 
 # Link targets that are not master data to pick from, or say more than a name
 NOT_PICKED = {
@@ -207,6 +212,8 @@ def _forms(spec, designations, add):
 				add("Item", designation, LOOK)
 			if payment_schedule:
 				add("Payment Terms Template", designation, LOOK)
+			if doctype in PARTY_FORMS:
+				add("Address", designation, ACT | {"create"})
 
 
 def grant(needs):

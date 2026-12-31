@@ -923,6 +923,9 @@ doc_events = {
     },
     # Deal: no Prospect; Sales Stage follows the quotation (alantech_erp/sales/deal.py)
     "Opportunity": {
+        # made after the customer's quotation / estimation: linked to them (sales/deal_flow.py)
+        "before_insert": "alantech_erp.sales.deal_flow.deal_before_insert",
+        "after_insert": "alantech_erp.sales.deal_flow.deal_after_insert",
         "validate": [
             "alantech_erp.sales.deal.validate_opportunity",
             # Forecast Category / probability from the Sales Stage, Sales Person from the owner
@@ -931,7 +934,7 @@ doc_events = {
             "alantech_erp.sales.campaign.opportunity_validate",
             # Enquiry Description from the Lead (setup/enquiry_description.py)
             "alantech_erp.setup.enquiry_description.sync",
-            # Expected Revenue = Amount x Probability (setup/zoho_deal.py)
+            # Expected Turnover = Amount x Probability (setup/zoho_deal.py)
             "alantech_erp.setup.zoho_deal.set_expected",
         ],
         "onload": "alantech_erp.setup.zoho_deal.set_expected",
@@ -1487,6 +1490,8 @@ after_migrate = [
 
     # Series (naming_series) hidden on every DocType, IDs automatic; after every other set-up
     "alantech_erp.setup.naming_series.execute",
+    # Help text of the CRM fields, after their forms are set up (setup/crm_field_help.py)
+    "alantech_erp.setup.crm_field_help.execute",
     # demo / UAT sites only (site_config "alantech_demo_data": 1): keep last
     "alantech_erp.demo.data.after_migrate",
     "alantech_erp.setup.asset_handover.allow_employees_to_read_handover",

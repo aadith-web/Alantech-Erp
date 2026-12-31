@@ -2319,6 +2319,7 @@ frappe.provide("alantech.activity");
 
 	function add_buttons(frm) {
 		if (frm.is_new() || !frappe.model.can_create("Sales Activity")) return;
+		if (frm.doctype === "Lead" && frm.doc.status === "Converted") return; // its Customer has the menu
 		const group = __("Activity");
 		frm.add_custom_button(__("Log Call"), () => alantech.activity.new(frm, "Call"), group);
 		frm.add_custom_button(__("Schedule Meeting"), () => alantech.activity.new(frm, "Meeting"), group);
@@ -4039,7 +4040,9 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 //   pages have none: one with only Menus is added after their buttons, and it gives way if the page
 //   adds its own later.
 // * The rows are Frappe's, read from the page's "..." menu every time it opens: same labels, sections,
-//   shortcuts, permissions and handlers. That menu itself is unchanged, for every user.
+//   shortcuts, permissions and handlers.
+// * For everyone else that "..." menu, on the form of every DocType, has no Rename, Jump to field, Show Links,
+//   Undo, Redo, Settings, Customize and Documentation (ADMIN_ROWS). Their keyboard shortcuts still work.
 (() => {
 	const LABEL = __("Bulk Actions");
 	const OWN = "alt-bulk-menus";
@@ -4047,6 +4050,24 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	const extended = new WeakSet(); // the pages' own Bulk Actions dropdowns that have Menus
 
 	const is_admin = () => frappe.user.has_role("System Manager");
+
+	const ADMIN_ROWS = [
+		"Rename", "Jump to field", "Show Links", "Undo", "Redo", "Settings", "Customize", "Edit DocType", "Documentation",
+	];
+	const Toolbar = frappe.ui.form.Toolbar?.prototype;
+	if (Toolbar?.make_menu_items) {
+		const make_menu_items = Toolbar.make_menu_items;
+		Toolbar.make_menu_items = function (...args) {
+			const out = make_menu_items.apply(this, args);
+			if (!is_admin()) {
+				const labels = ADMIN_ROWS.map((label) => encodeURIComponent(__(label)));
+				this.page.menu.find(".menu-item-label").each((_, el) => {
+					if (labels.includes(el.dataset.label)) $(el).closest("li").remove();
+				});
+			}
+			return out;
+		};
+	}
 
 	const menu_rows = (page) => {
 		if (!is_admin() || !pages.get(page)?.() || page.menu_btn_group.hasClass("hide")) return [];
@@ -5101,7 +5122,9 @@ alantech.approval.pick_next = function (frm, action) {
 		const el = document.createElement("div");
 		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) && !opt ? " is-wide" : "") + (reqd ? " is-reqd" : "");
 		el.dataset.fieldname = df.fieldname;
-		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
+		const help = df.description ? frappe.utils.html2text(__(df.description)) : ""; // setup/crm_field_help.py
+		const icon = help ? `&nbsp;<span class="alt-tc__help" title="${esc(help)}">${frappe.utils.icon("info", "xs")}</span>` : "";
+		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${icon}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
 		if (df.fieldtype !== "Button" && read_only(df, row, grid)) {
 			el.innerHTML = `${label}<div class="alt-tc__value"></div>`;
 			return {

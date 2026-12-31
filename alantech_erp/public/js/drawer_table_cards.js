@@ -520,7 +520,9 @@
 		const el = document.createElement("div");
 		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) && !opt ? " is-wide" : "") + (reqd ? " is-reqd" : "");
 		el.dataset.fieldname = df.fieldname;
-		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
+		const help = df.description ? frappe.utils.html2text(__(df.description)) : ""; // setup/crm_field_help.py
+		const icon = help ? `&nbsp;<span class="alt-tc__help" title="${esc(help)}">${frappe.utils.icon("info", "xs")}</span>` : "";
+		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${icon}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
 		if (df.fieldtype !== "Button" && read_only(df, row, grid)) {
 			el.innerHTML = `${label}<div class="alt-tc__value"></div>`;
 			return {

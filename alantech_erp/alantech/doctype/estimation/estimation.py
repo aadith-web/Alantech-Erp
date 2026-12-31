@@ -27,7 +27,7 @@ warehouse or valuation impact. All costs are per train:
 
 Flow: Lead -> Customer -> Estimation (optional, Sales Manager) -> Technical Offer -> Quotation
 -> approval up the sales hierarchy -> client -> Sales Order. Once submitted the Estimation is fixed;
-a revised quotation keeps the same Estimation. The Deal is created from the Quotation. A quotation made from it is
+a revised quotation keeps the same Estimation. It is made from the Deal, or on its own. A quotation made from it is
 warned about below the Selling Price and cannot go for approval below the cost (sales/quotation.py
 check_estimation_price).
 """
@@ -50,8 +50,9 @@ from alantech_erp.proposal import (
 	section_title_of,
 )
 from alantech_erp.sales.campaign import estimation_campaign
+from alantech_erp.sales.deal_flow import check_can_quote, check_estimation_deal
 
-CLOSED_DEAL_STATUSES = ("Lost", "Closed", "Converted")
+CLOSED_DEAL_STATUSES = ("Closed", "Converted")  # a lost one is opened again (sales/deal_flow.py)
 
 # Copied from a Plant Assembly into an Estimation
 ASSEMBLY_FIELDS = (
@@ -175,6 +176,7 @@ class Estimation(Document):
 	def validate(self):
 		self.set_company_and_currency()
 		self.validate_customer()
+		check_estimation_deal(self)
 		# Campaign (CRM C24): from the Deal or the Customer when not chosen
 		estimation_campaign(self)
 		if cint(self.no_of_trains) < 1:
@@ -436,6 +438,8 @@ def make_quotation(source_name: str, target_doc=None):
 	if frappe.db.get_value("Customer", est.customer, "disabled"):
 		frappe.throw(_("Customer {0} is disabled.").format(frappe.bold(est.customer)))
 	deal_open = est.opportunity and frappe.db.get_value("Opportunity", est.opportunity, "status") not in CLOSED_DEAL_STATUSES
+	if deal_open:
+		check_can_quote(est.opportunity)
 
 	def set_missing_values(source, target):
 		target.quotation_to = "Customer"

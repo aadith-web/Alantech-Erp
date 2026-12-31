@@ -36,12 +36,27 @@ frappe.ui.form.on("Estimation", {
 			);
 		}
 		if (frm.doc.docstatus === 1 && frappe.model.can_create("Quotation")) {
-			frm.add_custom_button(
-				__("Quotation"),
-				() => frappe.model.open_mapped_doc({ method: `${ALT_EST_METHOD}.make_quotation`, frm }),
-				__("Create")
-			);
-			frm.page.set_inner_btn_group_as_primary(__("Create"));
+			const add = () => {
+				frm.add_custom_button(
+					__("Quotation"),
+					() => frappe.model.open_mapped_doc({ method: `${ALT_EST_METHOD}.make_quotation`, frm }),
+					__("Create")
+				);
+				frm.page.set_inner_btn_group_as_primary(__("Create"));
+			};
+			// its Deal has one quotation at a time (sales/deal_flow.py)
+			if (!frm.doc.opportunity) add();
+			else {
+				const name = frm.doc.name;
+				frappe.xcall("alantech_erp.sales.deal_flow.deal_state", { deal: frm.doc.opportunity }).then((state) => {
+					if (frm.doc.name !== name) return;
+					if (!state.quotation) add();
+					else frm.add_custom_button(__("Quotation"), () => frappe.set_route("Form", "Quotation", state.quotation), __("View"));
+				});
+			}
+		}
+		if (frm.doc.opportunity && !frm.is_new()) {
+			frm.add_custom_button(__("Deal"), () => frappe.set_route("Form", "Opportunity", frm.doc.opportunity), __("View"));
 		}
 		if (!frm.is_new() && frappe.model.can_create("Plant Assembly")) {
 			frm.add_custom_button(__("Save as Plant Assembly"), () => save_as_assembly(frm), __("Create"));
@@ -50,6 +65,7 @@ frappe.ui.form.on("Estimation", {
 
 	customer(frm) {
 		frm.set_value("contact_person", null);
+		if (frm.doc.opportunity) frm.set_value("opportunity", null); // the Deal of the other customer
 		// Campaign (CRM C24): the customer's campaign, unless one is already chosen
 		if (frm.doc.customer && !frm.doc.utm_campaign) {
 			frappe.db.get_value("Customer", frm.doc.customer, "alt_campaign").then(({ message }) => {

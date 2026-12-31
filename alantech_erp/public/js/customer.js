@@ -65,6 +65,16 @@ frappe.ui.form.on(
 	Object.fromEntries(Object.keys(ALT_CREDIT_FIELDS).map((field) => [field, (frm) => alt_write_credit_row(frm)]))
 );
 
+// Create > Payment Entry is for these roles (ACCOUNTS_ROLES in setup/customer_layout.py)
+const ALT_ACCOUNTS_ROLES = [
+	"Accounts User",
+	"Accounts Manager",
+	"Accounts Head",
+	"Accounts Executive",
+	"Accountant",
+	"Finance Manager",
+];
+
 frappe.ui.form.on("Customer", {
 	setup(frm) {
 		// no Rename (page title, sidebar pencil) once the customer has an invoice
@@ -90,7 +100,10 @@ frappe.ui.form.on("Customer", {
 		setTimeout(() => {
 			frm.remove_custom_button(__("Loan Application"), __("Create"));
 			frm.remove_custom_button(__("Pricing Rule"), __("Create"));
+			const accounts = frappe.user.has_role(ALT_ACCOUNTS_ROLES) && frappe.model.can_create("Payment Entry");
+			if (!accounts) frm.remove_custom_button(__("Payment Entry"), __("Create"));
 		}, 0);
+		alt_deal_button(frm);
 		if (frappe.model.can_create("Estimation")) {
 			frm.add_custom_button(
 				__("Estimation"),
@@ -278,6 +291,31 @@ function alt_join_name(frm) {
 	if (frm.doc.customer_type !== ALT_INDIVIDUAL) return;
 	const name = [frm.doc.alt_first_name, frm.doc.alt_last_name].map((p) => (p || "").trim()).filter(Boolean).join(" ");
 	if (name && name !== frm.doc.customer_name) frm.set_value("customer_name", name);
+}
+
+// Create > Deal, hidden while the customer has a Deal that is not lost or cancelled: that one is under View
+// (sales/deal_flow.py)
+function alt_deal_button(frm) {
+	const name = frm.doc.name;
+	const create = () => frappe.model.open_mapped_doc({ method: "alantech_erp.sales.deal_flow.make_deal", frm });
+	frm.__alt_can_deal = false;
+	frm.can_make_methods = { ...frm.can_make_methods, Opportunity: () => frm.__alt_can_deal }; // + in Connections
+	// ERPNext's own one makes a Deal whatever there is; "Opportunity" reads Deal here
+	if (frm.make_methods) delete frm.make_methods.Opportunity;
+	const drop = () => frm.remove_custom_button(__("Opportunity"), __("Create"));
+	setTimeout(drop, 0);
+	frappe.xcall("alantech_erp.sales.deal_flow.customer_state", { customer: name }).then((state) => {
+		if (frm.doc.name !== name) return;
+		drop();
+		frm.__alt_can_deal = state.can_create;
+		frm.make_methods = { ...frm.make_methods, Opportunity: create };
+		if (state.can_create && frappe.model.can_create("Opportunity")) {
+			const $item = frm.add_custom_button(__("Deal"), create, __("Create"));
+			$item && $item.prependTo($item.parent());
+		} else if (state.can_open) {
+			frm.add_custom_button(__("Deal"), () => frappe.set_route("Form", "Opportunity", state.deal), __("View"));
+		}
+	});
 }
 
 function alt_apply_lock(frm) {

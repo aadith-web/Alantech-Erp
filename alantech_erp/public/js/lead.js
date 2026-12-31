@@ -1,5 +1,5 @@
 // Lead: a verified lead becomes a Customer (Company or Individual) before any estimation or quote.
-// No Deal or Quotation straight from the Lead: the Deal is made from the Quotation (Create Deal).
+// No Deal or Quotation straight from the Lead: the Deal is made from the Customer.
 // No Prospect flow either (alantech_erp/sales/prospect.py).
 frappe.ui.form.on("Lead", {
   setup(frm) {
