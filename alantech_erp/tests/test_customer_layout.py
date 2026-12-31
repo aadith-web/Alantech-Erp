@@ -32,7 +32,10 @@ class TestCustomerLayout(IntegrationTestCase):
 	def test_accounts_and_settings_conditions(self):
 		for fieldname in ACCOUNTS_ONLY:
 			self.assertIn("Accounts User", self.meta.get_field(fieldname).depends_on)
-		self.assertEqual(self.meta.get_field("settings_tab").depends_on, "eval:!doc.__islocal")
+		tabs = [df.fieldname for df in self.meta.fields if df.fieldtype == "Tab Break"]
+		self.assertEqual(tabs[0], "details_tab")
+		self.assertEqual(tabs[tabs.index("more_info_tab") + 1], "overview_tab")
+		self.assertEqual(self.meta.get_field("settings_tab").depends_on, 'eval:!doc.__islocal && frappe.user.has_role("System Manager")')
 
 	def test_the_fields_of_other_tabs_stay(self):
 		for fieldname, tab in (("credit_limits", "accounting_tab"), ("disabled", "settings_tab"), ("sales_team", "sales_team_tab")):

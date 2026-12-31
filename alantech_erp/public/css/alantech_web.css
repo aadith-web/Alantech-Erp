@@ -31,6 +31,24 @@
 	box-shadow: var(--al-ring);
 }
 
+/* Web form text areas: one input high, taller only as the text grows (as on the desk,
+   alantech_desk.css "Text areas"). A browser without field-sizing keeps Frappe's height.
+   !important: Frappe sets the height inline. */
+@supports (field-sizing: content) {
+	.web-form .frappe-control:is([data-fieldtype="Small Text"], [data-fieldtype="Text"], [data-fieldtype="Long Text"]):not(.data-row *) textarea.form-control {
+		field-sizing: content;
+		box-sizing: border-box;
+		height: auto !important;
+		min-height: var(--input-height, 28px);
+		max-height: none !important;
+		padding-block: 4px;
+		line-height: 20px;
+		resize: none;
+		overflow: hidden auto;
+		overflow-wrap: anywhere;
+	}
+}
+
 /* ==========================================================================
    LOGIN / UPDATE PASSWORD
    ========================================================================== */

@@ -8,6 +8,8 @@
 (() => {
 	const settings = (frappe.listview_settings["Lead"] = frappe.listview_settings["Lead"] || {});
 	settings.alt_search_fields = ["mobile_search"];
+	// 12 columns: as wide as their values, the list scrolls sideways (alantech_branding listGrid.js)
+	settings.alt_fit_columns = false;
 	settings.alt_search_digit_fields = ["mobile_search"];
 	settings.alt_search_placeholder = __("Search by name, ID, mobile no...");
 })();
@@ -58,12 +60,17 @@
 		? `<span class="text-ink-gray-7">${frappe.utils.icon("small-message", "sm")} ${entry.notes}</span>`
 		: `<span class="text-ink-gray-4">–</span>`);
 
+	// right after the lead's name and organisation, as in the Zoho list: visible without scrolling the table
+	const beside = ($row) => {
+		const $company = $row.children('[data-fieldname="company_name"]').first();
+		return $company.length ? $company : $row.find(".list-subject").first();
+	};
+
 	function add_headers(lv) {
 		const $head = lv.$result.find(".list-row-head .level-left").first();
 		if (!$head.length || $head.find(`.${COLUMNS}`).length) return;
-		// right after the lead name, as in the Zoho list: visible without scrolling the table
 		const head = (label) => $(`<div class="list-row-col ${COLUMNS}">${label}</div>`);
-		const $title = $head.find(".list-subject").first();
+		const $title = beside($head);
 		if ($title.length) $title.after(head(__("Notes")), head(__("Open Activities")));
 		else $head.append(head(__("Notes")), head(__("Open Activities")));
 	}
@@ -88,7 +95,7 @@
 				const $left = $row.find(".level-left").first();
 				const notesCell = cell("alt-lead-notes", notes(entry));
 				const openCell = cell("alt-lead-open", chips(entry));
-				const $title = $left.find(".list-subject").first();
+				const $title = beside($left);
 				if ($title.length) $title.after(notesCell, openCell);
 				else $left.append(notesCell, openCell);
 			});
@@ -195,4 +202,41 @@
 
 	if (window.frappe && frappe.views && frappe.views.ListView) install();
 	else $(document).on("app_ready", install);
+})();
+
+// The columns of the Lead list until someone picks others (Columns menu / List Settings, a saved layout):
+// Lead Name · Organisation Name · Notes · Open Activities (both above) · Status · Territory · Industry ·
+// Enquiry/Description · ID · Mobile No · Email ID · Created On.
+// Frappe's first column is the title, which ERPNext fills with the organisation; its status is always second.
+(() => {
+	const proto = frappe.views?.ListView?.prototype;
+	if (!proto || proto.__alt_lead_default_columns) return;
+	proto.__alt_lead_default_columns = true;
+	const { setup_columns } = proto;
+
+	proto.setup_columns = async function (fields_override = null) {
+		const out = await setup_columns.call(this, fields_override);
+		if (this.doctype !== "Lead" || this.view !== "List") return out;
+		const layout = this.list_filter?.active_layout_name;
+		if (fields_override?.length || this.list_view_settings?.fields || (layout && layout !== "default_layout")) return out;
+		const field = (type, fieldname, label) => {
+			const df = frappe.meta.get_docfield("Lead", fieldname);
+			return df && { type, df: { ...df, ...(label ? { label } : {}) } };
+		};
+		this.columns = [
+			field("Subject", "lead_name", __("Lead Name")),
+			...this.columns.filter((col) => col.type === "Tag"),
+			field("Field", "company_name", __("Organisation Name")),
+			{ type: "Status" },
+			field("Field", "territory"),
+			field("Field", "industry"),
+			field("Field", "enquiry_description"),
+			{ type: "Field", df: { fieldname: "name", label: __("ID") } },
+			field("Field", "mobile_no", __("Mobile No")),
+			field("Field", "email_id", __("Email ID")),
+			{ type: "Field", df: { fieldname: "creation", label: __("Created On"), fieldtype: "Date" } },
+		].filter(Boolean);
+		await this.ensure_column_fields_fetched();
+		return out;
+	};
 })();

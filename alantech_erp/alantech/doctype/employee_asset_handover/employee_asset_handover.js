@@ -25,14 +25,26 @@ frappe.ui.form.on("Employee Asset Handover", {
 	},
 
 	refresh(frm) {
+		alt_handover_employee_code(frm);
+		if (alt_self_service()) {
+			// employees only return assets; HR issues them. An Issue draft saved earlier can still be
+			// changed to a Receipt
+			if (frm.is_new() && frm.doc.transaction_type !== "Receipt") frm.set_value("transaction_type", "Receipt");
+			frm.set_df_property("transaction_type", "read_only", frm.is_new() || frm.doc.transaction_type === "Receipt" ? 1 : 0);
+			if (frm.is_new() && !frm.doc.employee) frm.set_value("employee", frappe.boot.alantech_employee);
+			frm.set_df_property("employee", "read_only", 1);
+			frm.toggle_display(["inspection_section", "inspection_required"], false);
+			if (frm.doc.docstatus === 0) frm.set_intro(__("Save this as a draft. HR checks and submits it."), "blue");
+		}
 		// the server refuses a handover with no asset: listed in the "Required" banner, while the
 		// table itself stays not mandatory (no red border on a new form, ClickUp 14yr2e58jwx)
 		frm.set_df_property("items", "alt_banner_reqd", 1);
 		alt_handover_columns(frm);
 		alt_total_assets(frm);
-		// add form: the total is already under the asset cards; still set and saved (list column)
-		frm.toggle_display("total_assets", !frm.is_new());
-		if (frm.doc.docstatus === 1 && frm.doc.asset_movement) {
+		// never on the form: Total Quantity under the table is enough; still set and saved (list column)
+		frm.toggle_display("total_assets", false);
+		// each View button only for those who may open what it shows: not employees on their own handover
+		if (frm.doc.docstatus === 1 && frm.doc.asset_movement && frappe.model.can_read("Asset Movement")) {
 			frm.add_custom_button(__("Asset Movement"), () => frappe.set_route("Form", "Asset Movement", frm.doc.asset_movement), __("View"));
 		}
 		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction)) {
@@ -124,6 +136,42 @@ frappe.ui.form.on("Employee Asset Handover", {
 			});
 	},
 });
+
+// A read-only Employee shows the employee code only (HR-EMP-00074), not "code: name": the name has its
+// own field, Employee Name. alantech_branding (linkName.js) also puts the name below the link when it runs
+// before Employee Name is fetched (first open of a new form); that line is hidden here.
+function alt_handover_employee_code(frm) {
+	const control = frm.get_field("employee");
+	if (!control.__alt_code_only) {
+		control.__alt_code_only = true;
+		frappe.dom.set_style(
+			".alt-code-only .at-link-name { display: none !important; }",
+			"alt-code-only-style",
+		);
+		control.$wrapper.addClass("alt-code-only");
+		const set_disp_area = control.set_disp_area;
+		control.set_disp_area = function (...args) {
+			set_disp_area.apply(this, args);
+			if (!this.disp_area || !frm.doc.employee) return;
+			const link = $(this.disp_area).find("a");
+			(link.length ? link : $(this.disp_area)).text(frm.doc.employee);
+		};
+	}
+	frm.refresh_field("employee");
+}
+
+// An employee adding their own handover: they save a draft, HR submits it. The server enforces the same
+// (restrict_self_service, has_permission); this only hides what is HR's.
+function alt_self_service() {
+	return !frappe.model.can_submit("Employee Asset Handover");
+}
+
+function alt_self_service_fields() {
+	const field = (name) => frappe.meta.get_docfield("Employee Asset Handover Item", name) || {};
+	["recover_from_salary", "deduction_amount"].forEach((name) => (field(name).hidden = 1));
+	// filled by Add Asset; employees cannot search Asset or Location
+	["asset", "return_location"].forEach((name) => (field(name).read_only = 1));
+}
 
 // Assets table columns that only apply to some handovers are shown only then, so the table never
 // shows empty columns that cannot be edited: Return To Location on a Receipt; Damage Details while a

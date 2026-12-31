@@ -1,7 +1,7 @@
 """Deal (ERPNext Opportunity) from a Quotation: the Quotation's Create Deal button.
 
 The Deal is optional. It is filled from the quotation (customer, contact, quotation link) with
-amount = quote value, the probability %, expected closing date and owner entered in the dialog.
+amount = quote value, expected closing date and owner entered in the dialog, the probability % of its stage.
 A revised quotation updates the amount (sales/quotation.py sync_deal). Closing it as Won comes
 with the Sales Order; Lost is the standard "Declare Lost" (reasons and competitors).
 
@@ -74,6 +74,18 @@ def awaits_revision(deal):
 	return deal.sales_stage == STAGE_REVISION and not (
 		deal.get("name") and frappe.db.exists("Opportunity Lost Reason Detail", {"parenttype": "Opportunity", "parent": deal.name})
 	)
+
+
+class RevisionStatus:
+	"""Opportunity (extend_doctype_class): "Revised required" may be picked while the quotation is still active.
+
+	Its status Lost is only Zoho CRM's mapping until the revised quotation moves on, so ERPNext's "Cannot declare as
+	Lost because an active Quotation exists" is not for it. An ordered quotation still refuses it."""
+
+	def validate_status_against_quotations(self, quotation_status):
+		if self.status == "Lost" and self.sales_stage == STAGE_REVISION and quotation_status == "Quotation":
+			return
+		super().validate_status_against_quotations(quotation_status)
 
 
 WON_STATUS = "Converted"  # the Sales Order is submitted (ERPNext sets it too)
@@ -158,6 +170,7 @@ def make_deal(quotation, pipeline=None, probability=None, expected_closing=None,
 	pipelines = [p for p in ((pipeline_field and pipeline_field.options) or "").split("\n") if p]
 	if pipeline and pipeline not in pipelines:
 		frappe.throw(_("Pipeline {0} is not one of: {1}.").format(frappe.bold(pipeline), ", ".join(pipelines)))
+	typed = probability not in (None, "")  # not in the dialog any more: the Sales Stage sets it (read only on the Deal)
 	probability = flt(probability)
 	if probability < 0 or probability > 100:
 		frappe.throw(_("Probability must be between 0 and 100%."))
@@ -198,7 +211,7 @@ def make_deal(quotation, pipeline=None, probability=None, expected_closing=None,
 		deal.meta.get_field("status").options or ""
 	).split("\n"):
 		deal.status = "Quotation"
-	deal.flags.keep_probability = True  # typed in the dialog; the stage's default must not replace it
+	deal.flags.keep_probability = typed  # given by the caller; the stage's default must not replace it
 	deal.insert()
 
 	doc.db_set("opportunity", deal.name)

@@ -4446,9 +4446,6 @@
     },
     "Sales Director": {
       "doctypes": {
-        "Attendance": [
-          "read"
-        ],
         "Commission Ledger Entry": [
           "read"
         ],
@@ -4464,9 +4461,6 @@
           "create",
           "delete"
         ],
-        "Company Policy": [
-          "read"
-        ],
         "Customer": [
           "read",
           "write",
@@ -4478,32 +4472,6 @@
           "create",
           "delete"
         ],
-        "Disciplinary Case": [
-          "read",
-          "write"
-        ],
-        "Disciplinary Letter Log": [
-          "read"
-        ],
-        "Document": [
-          "read",
-          "write",
-          "create"
-        ],
-        "Document Type Master": [
-          "read"
-        ],
-        "Employee Checkin": [
-          "read",
-          "write",
-          "create"
-        ],
-        "Employee Location": [
-          "read"
-        ],
-        "Employee Notice Period": [
-          "read"
-        ],
         "Estimation": [
           "read",
           "write",
@@ -4511,12 +4479,6 @@
           "delete",
           "submit",
           "amend"
-        ],
-        "Expense Claim": [
-          "read",
-          "write",
-          "create",
-          "submit"
         ],
         "Item Price": [
           "read",
@@ -4528,15 +4490,6 @@
           "read",
           "write",
           "create"
-        ],
-        "Leave Application": [
-          "read",
-          "write",
-          "create",
-          "submit"
-        ],
-        "Loan Rule": [
-          "read"
         ],
         "Opportunity": [
           "read",
@@ -4576,9 +4529,6 @@
           "create",
           "submit"
         ],
-        "Salary Slip": [
-          "read"
-        ],
         "Sales Activity": [
           "read",
           "write",
@@ -4609,9 +4559,6 @@
           "write",
           "create",
           "delete"
-        ],
-        "Session Log": [
-          "read"
         ],
         "Sub Assembly": [
           "read",
@@ -4658,13 +4605,7 @@
     },
     "Sales Engineer": {
       "doctypes": {
-        "Attendance": [
-          "read"
-        ],
         "Commission Plan": [
-          "read"
-        ],
-        "Company Policy": [
           "read"
         ],
         "Customer": [
@@ -4675,39 +4616,8 @@
         "Customer Group": [
           "read"
         ],
-        "Disciplinary Case": [
-          "read",
-          "write"
-        ],
-        "Disciplinary Letter Log": [
-          "read"
-        ],
-        "Document": [
-          "read",
-          "write",
-          "create"
-        ],
-        "Document Type Master": [
-          "read"
-        ],
-        "Employee Checkin": [
-          "read",
-          "write",
-          "create"
-        ],
-        "Employee Location": [
-          "read"
-        ],
-        "Employee Notice Period": [
-          "read"
-        ],
         "Estimation": [
           "read"
-        ],
-        "Expense Claim": [
-          "read",
-          "write",
-          "create"
         ],
         "Item": [
           "read"
@@ -4716,14 +4626,6 @@
           "read",
           "write",
           "create"
-        ],
-        "Leave Application": [
-          "read",
-          "write",
-          "create"
-        ],
-        "Loan Rule": [
-          "read"
         ],
         "Opportunity": [
           "read",
@@ -4744,9 +4646,6 @@
           "write",
           "create"
         ],
-        "Salary Slip": [
-          "read"
-        ],
         "Sales Activity": [
           "read",
           "write",
@@ -4761,9 +4660,6 @@
           "create"
         ],
         "Sales Person": [
-          "read"
-        ],
-        "Session Log": [
           "read"
         ],
         "Sub Assembly": [
@@ -4790,9 +4686,6 @@
     },
     "Sales Manager": {
       "doctypes": {
-        "Attendance": [
-          "read"
-        ],
         "Commission Ledger Entry": [
           "read"
         ],
@@ -4808,41 +4701,12 @@
           "create",
           "delete"
         ],
-        "Company Policy": [
-          "read"
-        ],
         "Customer": [
           "read",
           "write",
           "create"
         ],
         "Customer Group": [
-          "read"
-        ],
-        "Disciplinary Case": [
-          "read",
-          "write"
-        ],
-        "Disciplinary Letter Log": [
-          "read"
-        ],
-        "Document": [
-          "read",
-          "write",
-          "create"
-        ],
-        "Document Type Master": [
-          "read"
-        ],
-        "Employee Checkin": [
-          "read",
-          "write",
-          "create"
-        ],
-        "Employee Location": [
-          "read"
-        ],
-        "Employee Notice Period": [
           "read"
         ],
         "Estimation": [
@@ -4853,11 +4717,6 @@
           "submit",
           "amend"
         ],
-        "Expense Claim": [
-          "read",
-          "write",
-          "create"
-        ],
         "Item": [
           "read"
         ],
@@ -4865,15 +4724,6 @@
           "read",
           "write",
           "create"
-        ],
-        "Leave Application": [
-          "read",
-          "write",
-          "create",
-          "submit"
-        ],
-        "Loan Rule": [
-          "read"
         ],
         "Opportunity": [
           "read",
@@ -4901,9 +4751,6 @@
           "write",
           "create",
           "submit"
-        ],
-        "Salary Slip": [
-          "read"
         ],
         "Sales Activity": [
           "read",
@@ -4935,9 +4782,6 @@
           "write",
           "create",
           "delete"
-        ],
-        "Session Log": [
-          "read"
         ],
         "Sub Assembly": [
           "read",

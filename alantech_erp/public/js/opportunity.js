@@ -64,20 +64,50 @@ function show_stage_bar(frm) {
 	frm.$wrapper.find(".alt-stage-bar .alt-stage").on("click", function () {
 		const stage = $(this).data("stage");
 		if (!stage || stage === frm.doc.sales_stage) return;
-		const move = () =>
-			stage_defaults(stage).then((d) => {
-				const values = { sales_stage: stage };
-				if (d.probability !== null && d.probability !== undefined) values.probability = flt(d.probability);
-				if (d.status) values.status = d.status; // the Deal's status follows its stage
-				frm.set_value(values).then(() => frm.save());
-			});
-		if (!ALT_LOST_STAGES.includes(stage)) return move();
-		frappe.confirm(__("Move this Deal to {0}? It is then no longer an open Deal.", [`<b>${__(stage)}</b>`]), move);
+		if (ALT_LOST_STAGES.includes(stage)) ask_lost(frm, stage);
+		else move_to_stage(frm, stage);
 	});
 	// bring the current stage into view in the scrolling path
 	const path_box = frm.$wrapper.find(".alt-stage-bar .alt-stage").first().parent()[0];
 	const current_el = frm.$wrapper.find(`.alt-stage-bar .alt-stage[data-stage="${CSS.escape(current || "")}"]`)[0];
 	if (path_box && current_el) path_box.scrollLeft = current_el.offsetLeft - path_box.clientWidth / 2;
+}
+
+function move_to_stage(frm, stage, values = {}) {
+	return stage_defaults(stage).then((d) => {
+		values.sales_stage = stage;
+		if (d.probability !== null && d.probability !== undefined) values.probability = flt(d.probability);
+		if (d.status) values.status = d.status; // the Deal's status follows its stage
+		frm._alt_stage_asked = stage;
+		// refused by the server (e.g. an active quotation): the Deal shows its saved stage again
+		return frm.set_value(values).then(() => frm.save(undefined, undefined, undefined, () => frm.reload_doc()));
+	});
+}
+
+// The one popup for a lost stage: why the Deal is lost (none of it mandatory), then the stage is saved. Closing it
+// leaves the Deal as it was; `cancelled` puts the stage back when it was picked in the Sales Stage field.
+function ask_lost(frm, stage, cancelled) {
+	let moved = false;
+	const dialog = new frappe.ui.Dialog({
+		title: __("Move to {0}", [__(stage)]),
+		fields: [
+			{ fieldtype: "Small Text", fieldname: "detailed_reason", label: __("Detailed Reason") },
+			{ fieldtype: "Table MultiSelect", fieldname: "lost_reason", label: __("Lost Reasons"), options: "Opportunity Lost Reason Detail" },
+			{ fieldtype: "Table MultiSelect", fieldname: "competitors", label: __("Competitors"), options: "Competitor Detail" },
+		],
+		primary_action_label: __("Save"),
+		primary_action(values) {
+			moved = true;
+			dialog.hide();
+			move_to_stage(frm, stage, {
+				lost_reasons: (values.lost_reason || []).map((row) => ({ lost_reason: row.lost_reason })),
+				competitors: (values.competitors || []).map((row) => ({ competitor: row.competitor })),
+				order_lost_reason: values.detailed_reason || "",
+			});
+		},
+	});
+	dialog.onhide = () => !moved && cancelled && cancelled();
+	dialog.show();
 }
 
 // Stage probability / category as set in CRM Settings > Deal Stages (falls back to the Sales Stage)
@@ -168,6 +198,25 @@ function show_expected(frm) {
 	frm.set_value("alt_expected_revenue", flt((flt(frm.doc.opportunity_amount) * flt(frm.doc.probability)) / 100, 2));
 }
 
+// ERPNext opens "Set as Lost" when the status becomes Lost and stops the save with "Lost Reasons are required" (and
+// opens it once more). Not when the Sales Stage made it Lost: ask_lost has asked already, and "Revised required" is
+// lost only until the revised quotation moves on (Zoho's mapping). They stay for a Status set to Lost by hand.
+(() => {
+	const handlers = frappe.ui.form.handlers.Opportunity || {};
+	const by_stage = ["Revised required", ...ALT_LOST_STAGES];
+	for (const event of ["status", "validate"]) {
+		handlers[event] = (handlers[event] || []).map((handler) => {
+			if (handler.alt_skips_stage) return handler;
+			const wrapped = function (frm, ...args) {
+				if (frm.doc.status === "Lost" && by_stage.includes(frm.doc.sales_stage)) return;
+				return handler.call(this, frm, ...args);
+			};
+			wrapped.alt_skips_stage = true;
+			return wrapped;
+		});
+	}
+})();
+
 frappe.ui.form.on("Opportunity", {
 	setup(frm) {
 		frm.set_query("opportunity_from", () => ({ filters: { name: ["in", ["Customer", "Lead"]] } }));
@@ -179,6 +228,11 @@ frappe.ui.form.on("Opportunity", {
 	sales_stage(frm) {
 		const stage = frm.doc.sales_stage;
 		if (!stage) return;
+		const before = frm._alt_saved_stage;
+		if (ALT_LOST_STAGES.includes(stage) && !frm.is_new() && ![before, frm._alt_stage_asked].includes(stage)) {
+			ask_lost(frm, stage, () => frm.set_value("sales_stage", before));
+			return;
+		}
 		stage_defaults(stage).then((d) => {
 			if (frm.doc.sales_stage !== stage) return; // changed again while loading
 			if (d.probability !== null && d.probability !== undefined) frm.set_value("probability", flt(d.probability));
@@ -203,6 +257,10 @@ frappe.ui.form.on("Opportunity", {
 
 	refresh(frm) {
 		frm._alt_category_before = frm.doc.alt_forecast_category;
+		if (!frm.is_dirty()) {
+			frm._alt_saved_stage = frm.doc.sales_stage;
+			frm._alt_stage_asked = null;
+		}
 		if (frm.is_new()) {
 			frm.$wrapper.find(".alt-stage-bar").remove(); // of the Deal opened before
 			return;

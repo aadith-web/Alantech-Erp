@@ -67,7 +67,7 @@
 		};
 
 		P.fetch_billing = function () {
-			if (!this.state.company || !this.party) return;
+			if (!this.state?.company || !this.party) return; // not loaded yet: load() calls this again
 			const token = (this.billing_seq = (this.billing_seq || 0) + 1);
 			frappe
 				.xcall("alantech_erp.sales.customer_billing_overview.get_billing_overview", {
@@ -598,169 +598,169 @@ function alt_digits_only(control) {
 // Only ONE popup is ever open: checks are debounced into a single run and a popup of the same
 // kind is never opened twice.
 (() => {
-	if (window.__alt_checkin_reminder) return; // script loaded twice: bind only once
-	window.__alt_checkin_reminder = true;
+  if (window.__alt_checkin_reminder) return; // script loaded twice: bind only once
+  window.__alt_checkin_reminder = true;
 
-	const API = "alantech_erp.api.checkin_reminder.";
-	const TITLE = "Check-in Reminder";
-	const REMIND_MS = 5 * 60 * 1000; // how long "Later" hides a popup (until a refresh)
+  const API = "alantech_erp.api.checkin_reminder.";
+  const TITLE = "Check-in Reminder";
+  const REMIND_MS = 5 * 60 * 1000; // how long "Later" hides a popup (until a refresh)
 
-	let active_dialog = null;
-	let active_kind = null;
-	let running = false;
-	let timer = null;
-	let realtime_bound = false;
-	const hidden_until = {}; // per kind: set by Later, cleared by a refresh (page reload)
+  let active_dialog = null;
+  let active_kind = null;
+  let running = false;
+  let timer = null;
+  let realtime_bound = false;
+  const hidden_until = {}; // per kind: set by Later, cleared by a refresh (page reload)
 
-	function dialog_open() {
-		return !!(active_dialog && active_dialog.display);
-	}
+  function dialog_open() {
+    return !!(active_dialog && active_dialog.display);
+  }
 
-	// Whatever opened it (this script, a stale cached copy, a realtime event), keep only the newest
-	// "Check-in Reminder" dialog open.
-	function dedupe() {
-		const same = (frappe.ui.open_dialogs || []).filter(
-			(d) => d.display && d.$wrapper && d.$wrapper.find(".modal-title").first().text().trim() === __(TITLE)
-		);
-		same.slice(0, -1).forEach((d) => {
-			d.onhide = null;
-			d.hide();
-		});
-	}
+  // Whatever opened it (this script, a stale cached copy, a realtime event), keep only the newest
+  // "Check-in Reminder" dialog open.
+  function dedupe() {
+    const same = (frappe.ui.open_dialogs || []).filter(
+      (d) => d.display && d.$wrapper && d.$wrapper.find(".modal-title").first().text().trim() === __(TITLE)
+    );
+    same.slice(0, -1).forEach((d) => {
+      d.onhide = null;
+      d.hide();
+    });
+  }
 
-	function show_dialog({ kind, message, label, action, later = true }) {
-		console.debug("[checkin-reminder] show", kind, new Error().stack.split("\n").slice(2, 5).join(" | "));
-		if (dialog_open() && active_kind === kind) return; // never two popups of the same kind
+  function show_dialog({ kind, message, label, action, later = true }) {
+    console.debug("[checkin-reminder] show", kind, new Error().stack.split("\n").slice(2, 5).join(" | "));
+    if (dialog_open() && active_kind === kind) return; // never two popups of the same kind
 
-		if (dialog_open()) {
-			active_dialog.onhide = null; // replaced by another kind: not a dismissal
-			active_dialog.hide();
-		}
+    if (dialog_open()) {
+      active_dialog.onhide = null; // replaced by another kind: not a dismissal
+      active_dialog.hide();
+    }
 
-		const dlg = new frappe.ui.Dialog({
-			title: __(TITLE),
-			primary_action_label: label,
-			primary_action: () => action(dlg),
-			...(later && {
-				secondary_action_label: __("Later"),
-				secondary_action: () => dlg.hide(),
-			}),
-		});
-		dlg.$body.html(`<p>${frappe.utils.escape_html(message)}</p>`);
-		dlg.onhide = () => (hidden_until[kind] = Date.now() + REMIND_MS); // Later, X or Esc
-		dlg.show();
-		active_dialog = dlg;
-		active_kind = kind;
-	}
+    const dlg = new frappe.ui.Dialog({
+      title: __(TITLE),
+      primary_action_label: label,
+      primary_action: () => action(dlg),
+      ...(later && {
+        secondary_action_label: __("Later"),
+        secondary_action: () => dlg.hide(),
+      }),
+    });
+    dlg.$body.html(`<p>${frappe.utils.escape_html(message)}</p>`);
+    dlg.onhide = () => (hidden_until[kind] = Date.now() + REMIND_MS); // Later, X or Esc
+    dlg.show();
+    active_dialog = dlg;
+    active_kind = kind;
+  }
 
-	function punch(employee, log_type, done_message, dlg) {
-		dlg.disable_primary_action();
-		frappe.call({
-			method: "frappe.client.insert",
-			args: {
-				doc: {
-					doctype: "Employee Checkin",
-					employee,
-					log_type,
-					time: frappe.datetime.now_datetime(),
-				},
-			},
-			callback() {
-				dlg.hide();
-				frappe.show_alert({ message: done_message, indicator: "green" });
-			},
-			error: () => dlg.enable_primary_action(),
-		});
-	}
+  function punch(employee, log_type, done_message, dlg) {
+    dlg.disable_primary_action();
+    frappe.call({
+      method: "frappe.client.insert",
+      args: {
+        doc: {
+          doctype: "Employee Checkin",
+          employee,
+          log_type,
+          time: frappe.datetime.now_datetime(),
+        },
+      },
+      callback() {
+        dlg.hide();
+        frappe.show_alert({ message: done_message, indicator: "green" });
+      },
+      error: () => dlg.enable_primary_action(),
+    });
+  }
 
-	function correction_dialog(kind, date) {
-		show_dialog({
-			kind,
-			message: __(
-				"Your check-out for {0} is missing. Please request correction of the previous day's check-out before checking in.",
-				[date]
-			),
-			label: __("OK"),
-			action: (dlg) => dlg.hide(),
-			later: false,
-		});
-	}
+  function correction_dialog(kind, date) {
+    show_dialog({
+      kind,
+      message: __(
+        "Your check-out for {0} is missing. Please request correction of the previous day's check-out before checking in.",
+        [date]
+      ),
+      label: __("OK"),
+      action: (dlg) => dlg.hide(),
+      later: false,
+    });
+  }
 
-	function show_checkin(d) {
-		if (d.missing_checkout) return correction_dialog("checkin", d.missing_checkout);
-		show_dialog({
-			kind: "checkin",
-			message: __("Hi {0}, you haven't marked your check-in for today ({1}).", [d.employee_name, d.date]),
-			label: __("Check In"),
-			action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
-		});
-	}
+  function show_checkin(d) {
+    if (d.missing_checkout) return correction_dialog("checkin", d.missing_checkout);
+    show_dialog({
+      kind: "checkin",
+      message: __("Hi {0}, you haven't marked your check-in for today ({1}).", [d.employee_name, d.date]),
+      label: __("Check In"),
+      action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
+    });
+  }
 
-	function show_reentry(d) {
-		hidden_until.reentry = 0; // pushed by the server: show it now
-		show_dialog({
-			kind: "reentry",
-			message: __(
-				"Hi {0}, you checked out before your shift ends at {1}. Do you want to check in again?",
-				[d.employee_name, d.shift_end]
-			),
-			label: __("Check In"),
-			action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
-		});
-	}
+  function show_reentry(d) {
+    hidden_until.reentry = 0; // pushed by the server: show it now
+    show_dialog({
+      kind: "reentry",
+      message: __(
+        "Hi {0}, you checked out before your shift ends at {1}. Do you want to check in again?",
+        [d.employee_name, d.shift_end]
+      ),
+      label: __("Check In"),
+      action: (dlg) => punch(d.employee, "IN", __("Checked in"), dlg),
+    });
+  }
 
-	function show_checkout(d) {
-		if (d.missing_checkout) return correction_dialog("checkout", d.missing_checkout);
-		show_dialog({
-			kind: "checkout",
-			message: __("Hi {0}, your shift ended at {1} and you haven't checked out. Do you want to check out now?", [
-				d.employee_name,
-				d.shift_end,
-			]),
-			label: __("Check Out"),
-			action: (dlg) => punch(d.employee, "OUT", __("Checked out"), dlg),
-		});
-	}
+  function show_checkout(d) {
+    if (d.missing_checkout) return correction_dialog("checkout", d.missing_checkout);
+    show_dialog({
+      kind: "checkout",
+      message: __("Hi {0}, your shift ended at {1} and you haven't checked out. Do you want to check out now?", [
+        d.employee_name,
+        d.shift_end,
+      ]),
+      label: __("Check Out"),
+      action: (dlg) => punch(d.employee, "OUT", __("Checked out"), dlg),
+    });
+  }
 
-	const SHOW = { checkin: show_checkin, reentry: show_reentry, checkout: show_checkout };
+  const SHOW = { checkin: show_checkin, reentry: show_reentry, checkout: show_checkout };
 
-	async function run_checks() {
-		if (running || !frappe.session || frappe.session.user === "Guest") return;
-		if (dialog_open()) return;
-		running = true;
-		try {
-			const d = (await frappe.call({ method: API + "get_reminder" })).message || {};
-			if (!d.show_popup || !SHOW[d.kind]) return;
-			if (Date.now() < (hidden_until[d.kind] || 0)) return; // dismissed with Later
-			SHOW[d.kind](d);
-		} finally {
-			running = false;
-		}
-	}
+  async function run_checks() {
+    if (running || !frappe.session || frappe.session.user === "Guest") return;
+    if (dialog_open()) return;
+    running = true;
+    try {
+      const d = (await frappe.call({ method: API + "get_reminder" })).message || {};
+      if (!d.show_popup || !SHOW[d.kind]) return;
+      if (Date.now() < (hidden_until[d.kind] || 0)) return; // dismissed with Later
+      SHOW[d.kind](d);
+    } finally {
+      running = false;
+    }
+  }
 
-	// app_ready, route changes and the timer all land here: one check per burst, never two
-	function schedule(delay = 600) {
-		clearTimeout(timer);
-		timer = setTimeout(run_checks, delay);
-	}
+  // app_ready, route changes and the timer all land here: one check per burst, never two
+  function schedule(delay = 600) {
+    clearTimeout(timer);
+    timer = setTimeout(run_checks, delay);
+  }
 
-	function bind_realtime() {
-		// the socket does not exist when this file loads: bind once the desk is ready
-		if (realtime_bound || !frappe.realtime.socket) return;
-		frappe.realtime.on("checkin_reentry_prompt", show_reentry);
-		realtime_bound = true;
-	}
+  function bind_realtime() {
+    // the socket does not exist when this file loads: bind once the desk is ready
+    if (realtime_bound || !frappe.realtime.socket) return;
+    frappe.realtime.on("checkin_reentry_prompt", show_reentry);
+    realtime_bound = true;
+  }
 
-	$(document).on("shown.bs.modal", dedupe);
-	$(document).on("app_ready", () => {
-		bind_realtime();
-		schedule(800);
-		setInterval(() => schedule(0), REMIND_MS);
-	});
-	frappe.router.on("change", () => {
-		bind_realtime();
-		schedule(600);
-	});
+  $(document).on("shown.bs.modal", dedupe);
+  $(document).on("app_ready", () => {
+    bind_realtime();
+    schedule(800);
+    setInterval(() => schedule(0), REMIND_MS);
+  });
+  frappe.router.on("change", () => {
+    bind_realtime();
+    schedule(600);
+  });
 })();
 ;/* ---- notification_read.js ---- */
 // Bell notifications are marked read when viewed (ClickUp 14yr2e57yr3).
@@ -809,7 +809,7 @@ function alt_digits_only(control) {
 				show_as_read(r.names);
 				set_count(r.unread);
 			})
-			.catch(() => { }); // never in the user's way; the next page load shows the server count
+			.catch(() => {}); // never in the user's way; the next page load shows the server count
 	}
 
 	// 1. click on a notification in the bell (Frappe also follows the link to the document)
@@ -1234,12 +1234,17 @@ function alt_digits_only(control) {
 // changed: the item is added to the rendered sidebar, and the panel is shown in the content column
 // in place of the section Vue renders. Server: employee_uniform_issue.get_employee_uniforms.
 // Same approach as employee_company_policy_list.js, with its own class names.
+// Header button: HR gets "Issue Uniform"; an employee on their own profile gets "Request Uniform", which
+// sends a Uniform Reissue Request to HR (uniform_reissue_request.request_uniform). The button is only the
+// way in: the server checks every permission again.
 (() => {
 	if (window.__alt_uniform_profile) return;
 	window.__alt_uniform_profile = true;
 
 	const METHOD = "alantech_erp.alantech.doctype.employee_uniform_issue.employee_uniform_issue.get_employee_uniforms";
-	const REQUEST_METHOD = "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request.get_employee_requests";
+	const REQUEST_MODULE = "alantech_erp.alantech.doctype.uniform_reissue_request.uniform_reissue_request";
+	const REQUEST_METHOD = `${REQUEST_MODULE}.get_employee_requests`;
+	const HR_ROLES = ["HR User", "HR Manager", "System Manager"]; // HR_ROLES of uniform_reissue_request.py
 	const ISSUE_DOCTYPE = "Employee Uniform Issue";
 	const REQUEST_DOCTYPE = "Uniform Reissue Request";
 	const LABEL = "Uniform";
@@ -1413,9 +1418,10 @@ function alt_digits_only(control) {
 				? list_of(rows.map(issue_row))
 				: text("p", "text-p-base text-ink-gray-5", __("No uniform has been issued to this employee."))));
 
-			parts.push(section(`${__("Reissue Requests")} (${requests.length})`, requests.length
+			const own = is_own_view(employee);
+			parts.push(section(`${own ? __("Uniform Requests") : __("Reissue Requests")} (${requests.length})`, requests.length
 				? list_of(requests.map(request_row))
-				: text("p", "text-p-base text-ink-gray-5", __("No reissue request."))));
+				: text("p", "text-p-base text-ink-gray-5", own ? __("No uniform request.") : __("No reissue request."))));
 
 			panel.replaceChildren(...parts);
 		}).catch(() => {
@@ -1436,9 +1442,56 @@ function alt_digits_only(control) {
 		return list;
 	}
 
-	// Heading with the count and "Issue Uniform" for users who may create an Employee Uniform Issue.
-	// No "Request Reissue" button here. The button only opens a new record for this employee; saving is
-	// checked by the server.
+	// The signed-in user, not HR, on their own profile: they request a uniform instead of issuing one.
+	// Also for the store and other designations that may create an issue: not to themselves from here.
+	function is_own_view(employee) {
+		return !frappe.user.has_role(HR_ROLES) && !!employee && frappe.boot.alantech_employee === employee;
+	}
+
+	// "Request Uniform": the request is created for the signed-in employee and sent to HR in one step
+	function ask_uniform(employee) {
+		const dialog = new frappe.ui.Dialog({
+			title: __("Request Uniform"),
+			fields: [
+				{
+					fieldname: "uniform_item", fieldtype: "Link", options: "Item", label: __("Uniform Item"), reqd: 1,
+					only_select: 1, get_query: () => ({ query: `${REQUEST_MODULE}.uniform_item_query` }),
+				},
+				{ fieldname: "size", fieldtype: "Data", label: __("Size") },
+				{ fieldname: "qty", fieldtype: "Float", label: __("Qty"), default: 1, reqd: 1, non_negative: 1 },
+				{
+					fieldname: "reason", fieldtype: "Select", label: __("Reason"), reqd: 1,
+					options: ["", "Damage", "Lost", "Size Issue", "Stain", "Torn", "Other"], // REASONS on the server
+				},
+				{ fieldname: "reason_detail", fieldtype: "Small Text", label: __("Reason in Detail"), reqd: 1 },
+				{ fieldname: "photo", fieldtype: "Attach Image", label: __("Photo") },
+			],
+			primary_action_label: __("Submit Request"),
+			primary_action(values) {
+				dialog.disable_primary_action();
+				frappe
+					.xcall(`${REQUEST_MODULE}.request_uniform`, values)
+					.then(() => {
+						dialog.hide();
+						frappe.show_alert({ message: __("Request sent to HR for approval."), indicator: "green" });
+						reload(employee);
+					})
+					.catch(() => dialog.enable_primary_action());
+			},
+		});
+		dialog.show();
+	}
+
+	// Read the lists again; the open panel is drawn again when it still shows this employee
+	function reload(employee) {
+		cache = { employee: null, rows: null, requests: null };
+		const panel = panel_open && open_column?.querySelector(":scope > .alt-uf-panel");
+		if (panel && employee_from_route() === employee) render(panel, employee);
+	}
+
+	// Heading with the count and one button: "Request Uniform" on the user's own profile, otherwise
+	// "Issue Uniform" for users who may create an Employee Uniform Issue (opens a new record for this
+	// employee; saving is checked by the server).
 	function head_row(count, employee) {
 		const row = text("div", "flex items-center justify-between gap-3 flex-wrap");
 		row.append(text("div", "text-p-lg font-semibold text-ink-gray-8", `${LABEL} (${count})`));
@@ -1450,7 +1503,11 @@ function alt_digits_only(control) {
 			button.addEventListener("click", onclick);
 			return button;
 		};
-		if (frappe.model.can_create(ISSUE_DOCTYPE)) {
+		if (is_own_view(employee)) {
+			if (frappe.model.can_create(REQUEST_DOCTYPE)) {
+				actions.append(link(__("Request Uniform"), () => ask_uniform(employee)));
+			}
+		} else if (frappe.model.can_create(ISSUE_DOCTYPE)) {
 			actions.append(link(__("Issue Uniform"), () => frappe.new_doc(ISSUE_DOCTYPE, { employee })));
 		}
 		row.append(actions);
@@ -1494,6 +1551,17 @@ function alt_digits_only(control) {
 		item.addEventListener("click", () => frappe.set_route("Form", ISSUE_DOCTYPE, row.name));
 		return item;
 	}
+
+	// Back on a profile (e.g. from a request HR just approved, or an issue just submitted): the lists and
+	// their statuses are read again
+	function on_route() {
+		const employee = employee_from_route();
+		if (employee) reload(employee);
+	}
+	(function bind() {
+		if (window.frappe?.router?.on) frappe.router.on("change", on_route);
+		else setTimeout(bind, 50);
+	})();
 
 	// Clicks outside the profile island (the form's own tabs such as Profile or Personal, the page
 	// header) show a different page section, so the panel closes and the sidebar goes back to that choice
@@ -1586,8 +1654,8 @@ function alt_digits_only(control) {
 ;/* ---- employee_profile_assets.js ---- */
 // Employee profile (HRMS employee_profile.vue, an island with an open shadow root) > Assets.
 // HRMS shows the assets held and the requests under way. Below them this adds:
-//   Request History   handed over (with a Return Request button), cancelled, withdrawn, rejected
-//   Returned History  the assets given back, from when to when
+//   Asset History  the assets given back, from when to when, and the cancelled, withdrawn and rejected
+//                  requests, latest first. A request whose asset was handed over is not listed: the asset is
 // and a Return Request button on the assets held when HR looks at an employee's profile (the employee has
 // HRMS's own Return button). HRMS is not changed: the parts are added to the rendered section, which Vue
 // drops and draws again when another section is opened. Server: setup/employee_asset_history.py.
@@ -1720,7 +1788,7 @@ function alt_digits_only(control) {
 		return node;
 	}
 
-	function row(title, lines, badge, theme, actions = []) {
+	function row(title, lines, badge, theme) {
 		const item = el("div", "alt-pa__row");
 		const main = el("div", "alt-pa__main");
 		main.append(el("div", "text-base text-ink-gray-8", title));
@@ -1729,7 +1797,7 @@ function alt_digits_only(control) {
 			[].concat(parts).filter(Boolean).forEach((part, i) => line.append(...(i ? [" · "] : []), part));
 			main.append(line);
 		}
-		item.append(main, el("span", `alt-pa__badge alt-pa__badge--${theme}`, badge), ...actions);
+		item.append(main, el("span", `alt-pa__badge alt-pa__badge--${theme}`, badge));
 		return item;
 	}
 
@@ -1749,48 +1817,36 @@ function alt_digits_only(control) {
 		return part;
 	}
 
-	function request_rows(box, data) {
-		const held = new Map(data.held.map((a) => [a.asset, a]));
-		const rows = [];
-		for (const r of data.requests) {
-			const what = r.request_type === "Issue" ? r.asset_category : __("Return of {0}", [r.asset_name || r.asset]);
-			const asked_on = [__("Asked on {0}", [day(r.creation)]), link(REQUEST, r.name)];
-			if (r.state === "Handed Over") {
-				for (const a of r.assets.length ? r.assets : [null]) {
-					const now = a && held.get(a.asset);
-					const given = a && [`${a.asset_name || a.asset} (${a.asset})`, __("handed over on {0}", [day(a.transaction_date)])];
-					const actions = now && !now.open_return && data.can_return ? [return_button(box, data, a.asset, a.asset_name)] : [];
-					const [badge, theme] = now?.open_return
-						? [__("Return requested"), "amber"]
-						: a && !now
-							? [__("Approved, returned"), "gray"]
-							: [__("Approved, handed over"), "green"];
-					rows.push(row(what, [given, asked_on], badge, theme, actions));
-				}
-				continue;
-			}
-			const done = {
-				Cancelled: [__("Cancelled"), "red", __("Cancelled by {0} on {1}", [r.by, day(r.modified)])],
-				Withdrawn: [__("Withdrawn"), "gray", __("Withdrawn by {0} on {1}", [r.by, day(r.modified)])],
-				Rejected: [__("Rejected"), "red", __("Rejected by {0} on {1}", [r.by, day(r.modified)])],
-			}[r.state];
-			rows.push(row(what, [done[2], r.state === "Rejected" && r.rejection_reason, asked_on], done[0], done[1]));
-		}
-		return rows;
+	function request_row(r) {
+		const what = r.request_type === "Issue" ? r.asset_category : __("Return of {0}", [r.asset_name || r.asset]);
+		const [badge, theme, done] = {
+			Cancelled: [__("Request cancelled"), "red", __("Cancelled by {0} on {1}", [r.by, day(r.modified)])],
+			Withdrawn: [__("Request withdrawn"), "gray", __("Withdrawn by {0} on {1}", [r.by, day(r.modified)])],
+			Rejected: [__("Request rejected"), "red", __("Rejected by {0} on {1}", [r.by, day(r.modified)])],
+		}[r.state];
+		const asked_on = [__("Asked on {0}", [day(r.creation)]), link(REQUEST, r.name)];
+		return row(what, [done, r.state === "Rejected" && r.rejection_reason, asked_on], badge, theme);
 	}
 
-	function returned_rows(data) {
-		return data.returned.map((r) =>
-			row(
-				r.qty > 1 ? __("{0} (Qty {1})", [r.asset_name, r.qty]) : r.asset_name,
-				[
-					[r.asset, r.issued_on ? `${day(r.issued_on)} – ${day(r.returned_on)}` : __("Returned on {0}", [day(r.returned_on)])],
-					[r.to_employee_name && __("Given to {0}", [r.to_employee_name]), link(r.document_type, r.document), r.request && link(REQUEST, r.request)],
-				],
-				r.condition === "Damaged" ? __("Returned damaged") : r.to_employee ? __("Transferred") : __("Returned"),
-				r.condition === "Damaged" ? "red" : "gray",
-			),
+	function returned_row(r) {
+		return row(
+			r.qty > 1 ? __("{0} (Qty {1})", [r.asset_name, r.qty]) : r.asset_name,
+			[
+				[r.asset, r.issued_on ? `${day(r.issued_on)} – ${day(r.returned_on)}` : __("Returned on {0}", [day(r.returned_on)])],
+				[r.to_employee_name && __("Given to {0}", [r.to_employee_name]), link(r.document_type, r.document), r.request && link(REQUEST, r.request)],
+			],
+			r.condition === "Damaged" ? __("Returned damaged") : r.to_employee ? __("Transferred") : __("Returned"),
+			r.condition === "Damaged" ? "red" : "gray",
 		);
+	}
+
+	function history_rows(data) {
+		return [
+			...data.returned.map((r) => [r.returned_on, returned_row(r)]),
+			...data.requests.map((r) => [r.modified, request_row(r)]),
+		]
+			.sort(([a], [b]) => String(b).localeCompare(String(a)))
+			.map(([, item]) => item);
 	}
 
 	// HR on an employee's profile: Return Request on each asset held without an open or approved return
@@ -1813,8 +1869,7 @@ function alt_digits_only(control) {
 		}
 		const panel = el("div", "alt-pa");
 		panel.append(
-			section(__("Request History"), request_rows(box, data), __("No past requests")),
-			section(__("Returned History"), returned_rows(data), __("No assets returned yet")),
+			section(__("Asset History"), history_rows(data), __("No returned assets or closed requests yet")),
 		);
 		box.querySelector(":scope > .alt-pa")?.remove();
 		box.append(panel);
@@ -1850,7 +1905,7 @@ function alt_digits_only(control) {
 				box.__alt_pa_key = key;
 				draw(found, { ...data, employee });
 			})
-			.catch(() => { });
+			.catch(() => {});
 	}
 
 	// The island mounts asynchronously and draws its sections again, so keep checking
@@ -2401,10 +2456,10 @@ frappe.provide("alantech.activity");
 // Its styles are added here (not in a .css file): without position: fixed the popup lands at
 // the bottom of the page, out of sight.
 (function alt_actions_popup_style() {
-	if (document.getElementById("alt-actions-popup-style")) return;
-	const style = document.createElement("style");
-	style.id = "alt-actions-popup-style";
-	style.textContent = `
+  if (document.getElementById("alt-actions-popup-style")) return;
+  const style = document.createElement("style");
+  style.id = "alt-actions-popup-style";
+  style.textContent = `
 .alt-actions-popup {
   position: fixed; z-index: 1060; margin: 0; padding: 4px; list-style: none; min-width: 180px;
   background: var(--fg-color, #fff); border: 1px solid var(--border-color, #e2e2e2);
@@ -2420,38 +2475,38 @@ frappe.provide("alantech.activity");
 html body .es-menu .es-menu__item.alt-row-delete.alt-row-delete,
 html body .alt-actions-popup .alt-actions-item.alt-row-delete { color: var(--ink-red-6, #cc2929) !important; }
 `;
-	document.head.appendChild(style);
+  document.head.appendChild(style);
 })();
 
 window.alt_actions_popup = function ($btn, items) {
-	const same = $btn.data("alt-open");
-	$(".alt-actions-popup").remove();
-	$(".alt-emp-dots").data("alt-open", false);
-	if (same) return;
+  const same = $btn.data("alt-open");
+  $(".alt-actions-popup").remove();
+  $(".alt-emp-dots").data("alt-open", false);
+  if (same) return;
 
-	const $p = $('<ul class="alt-actions-popup"></ul>');
-	items.forEach((i) => {
-		$("<li>")
-			.append(
-				$('<a class="alt-actions-item"></a>').addClass(i.css_class || "").text(i.label).on("click", (e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					$p.remove();
-					$btn.data("alt-open", false);
-					i.action();
-				})
-			)
-			.appendTo($p);
-	});
-	$("body").append($p);
+  const $p = $('<ul class="alt-actions-popup"></ul>');
+  items.forEach((i) => {
+    $("<li>")
+      .append(
+        $('<a class="alt-actions-item"></a>').addClass(i.css_class || "").text(i.label).on("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          $p.remove();
+          $btn.data("alt-open", false);
+          i.action();
+        })
+      )
+      .appendTo($p);
+  });
+  $("body").append($p);
 
-	const r = $btn[0].getBoundingClientRect();
-	const w = $p.outerWidth(), h = $p.outerHeight();
-	let top = r.bottom + 4;
-	if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
-	const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
-	$p.css({ top, left });
-	$btn.data("alt-open", true);
+  const r = $btn[0].getBoundingClientRect();
+  const w = $p.outerWidth(), h = $p.outerHeight();
+  let top = r.bottom + 4;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+  const left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8));
+  $p.css({ top, left });
+  $btn.data("alt-open", true);
 };
 
 // Row "⋮" menu in the same design as the page "..." menu: Frappe v16's frappe.ui.Dropdown, an
@@ -2461,35 +2516,35 @@ window.alt_actions_popup = function ($btn, items) {
 // section under that heading, items without one form an unlabeled section.
 // On a Frappe without frappe.ui.Dropdown it falls back to alt_actions_popup above.
 window.alt_row_menu = function (btn, get_items) {
-	const $btn = $(btn);
-	if (frappe.ui && frappe.ui.Dropdown) {
-		new frappe.ui.Dropdown({
-			trigger: $btn,
-			align: "end",
-			empty_text: __("No actions"),
-			options: () => {
-				const sections = [];
-				(get_items() || []).forEach((i) => {
-					const group = i.group || "";
-					let s = sections[sections.length - 1];
-					if (!s || s.group !== group) {
-						s = { group, hide_label: !group, options: [] };
-						sections.push(s);
-					}
-					s.options.push({ label: i.label, icon: i.icon, theme: i.theme, css_class: i.css_class, onclick: () => i.action() });
-				});
-				return sections;
-			},
-		});
-		// a click on the row opens its form: keep the trigger's click out of it
-		$btn.on("click", (e) => e.stopPropagation());
-		return;
-	}
-	$btn.on("click", (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		window.alt_actions_popup($btn, get_items());
-	});
+  const $btn = $(btn);
+  if (frappe.ui && frappe.ui.Dropdown) {
+    new frappe.ui.Dropdown({
+      trigger: $btn,
+      align: "end",
+      empty_text: __("No actions"),
+      options: () => {
+        const sections = [];
+        (get_items() || []).forEach((i) => {
+          const group = i.group || "";
+          let s = sections[sections.length - 1];
+          if (!s || s.group !== group) {
+            s = { group, hide_label: !group, options: [] };
+            sections.push(s);
+          }
+          s.options.push({ label: i.label, icon: i.icon, theme: i.theme, css_class: i.css_class, onclick: () => i.action() });
+        });
+        return sections;
+      },
+    });
+    // a click on the row opens its form: keep the trigger's click out of it
+    $btn.on("click", (e) => e.stopPropagation());
+    return;
+  }
+  $btn.on("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    window.alt_actions_popup($btn, get_items());
+  });
 };
 
 // "Delete" item of a row's menu, for that row only (also used by employee_list.js). Returns [] when
@@ -2497,264 +2552,262 @@ window.alt_row_menu = function (btn, get_items) {
 // get_actions_menu_items). Confirming runs Frappe's own bulk delete with this one name, so permission and
 // link checks and error messages are the same. Rows ticked for a bulk action stay ticked.
 window.alt_row_delete_items = function (lv, docname) {
-	const doctype = lv.doctype;
-	const name = String(docname);
-	if (!frappe.model.can_delete(doctype)) return [];
-	if (frappe.model.has_workflow(doctype) && !lv.list_view_settings?.allow_edit) return [];
+  const doctype = lv.doctype;
+  const name = String(docname);
+  if (!frappe.model.can_delete(doctype)) return [];
+  if (frappe.model.has_workflow(doctype) && !lv.list_view_settings?.allow_edit) return [];
 
-	const after_delete = () => {
-		lv.checked_docnames?.delete(docname);
-		lv.checked_docnames?.delete(name);
-		lv.last_args = null; // refresh() skips a request repeated within 3 seconds: always reload here
-		lv.refresh().then(() => lv.on_row_checked());
-	};
-	return [{
-		label: __("Delete"),
-		theme: "red",
-		css_class: "alt-row-delete",
-		action: () =>
-			// same dialog as the bulk Delete: red dot, Cancel and a red Delete button
-			frappe.warn(
-				__("Confirm"),
-				__("Are you sure you want to delete this record?"),
-				() => new frappe.ui.BulkOperations({ doctype }).delete([name], after_delete),
-				__("Delete")
-			),
-	}];
+  const after_delete = () => {
+    lv.checked_docnames?.delete(docname);
+    lv.checked_docnames?.delete(name);
+    lv.last_args = null; // refresh() skips a request repeated within 3 seconds: always reload here
+    lv.refresh().then(() => lv.on_row_checked());
+  };
+  return [{
+    label: __("Delete"),
+    theme: "red",
+    css_class: "alt-row-delete",
+    action: () =>
+      // same dialog as the bulk Delete: red dot, Cancel and a red Delete button
+      frappe.warn(
+        __("Confirm"),
+        __("Are you sure you want to delete this record?"),
+        () => new frappe.ui.BulkOperations({ doctype }).delete([name], after_delete),
+        __("Delete")
+      ),
+  }];
 };
 
 $(document).on("click.alt_popup keydown.alt_popup scroll.alt_popup", (e) => {
-	if (e.type === "keydown" && e.key !== "Escape") return;
-	$(".alt-actions-popup").remove();
-	$(".alt-emp-dots").data("alt-open", false);
+  if (e.type === "keydown" && e.key !== "Escape") return;
+  $(".alt-actions-popup").remove();
+  $(".alt-emp-dots").data("alt-open", false);
 });
 $(window).on("resize.alt_popup", () => $(".alt-actions-popup").remove());
 $(document).on("app_ready", () => {
-	const EXCLUDE = ["Employee"];
-	const proto = frappe.views.ListView.prototype;
-	const orig_render = proto.render;
+  const EXCLUDE = ["Employee"];
+  const proto = frappe.views.ListView.prototype;
+  const orig_render = proto.render;
 
-	proto.render = function () {
-		const r = orig_render.apply(this, arguments);
-		try {
-			alt_add_view_details(this);
-		} catch (e) {
-			console.error("Actions column:", e);
-		}
-		return r;
-	};
+  proto.render = function () {
+    const r = orig_render.apply(this, arguments);
+    try {
+      alt_add_view_details(this);
+    } catch (e) {
+      console.error("Actions column:", e);
+    }
+    return r;
+  };
 
-	// Per-doctype changes to a row's menu: window.alt_list_row_hooks[doctype](items, { lv, name, row })
-	// returns the items to show (e.g. ess_appraisal.js: Submit Self Appraisal in the ESS portal).
-	function alt_row_items(lv, name, items) {
-		const hook = (window.alt_list_row_hooks || {})[lv.doctype];
-		if (!hook) return items;
-		const row = (lv.data || []).find((d) => d.name === name) || {};
-		return hook(items, { lv, name, row }) || items;
-	}
+  // Per-doctype changes to a row's menu: window.alt_list_row_hooks[doctype](items, { lv, name, row })
+  // returns the items to show (e.g. ess_appraisal.js: Submit Self Appraisal in the ESS portal).
+  function alt_row_items(lv, name, items) {
+    const hook = (window.alt_list_row_hooks || {})[lv.doctype];
+    if (!hook) return items;
+    const row = (lv.data || []).find((d) => d.name === name) || {};
+    return hook(items, { lv, name, row }) || items;
+  }
 
-	function alt_add_view_details(lv) {
-		if (lv.view !== "List" || EXCLUDE.includes(lv.doctype)) return;
+  function alt_add_view_details(lv) {
+    if (lv.view !== "List" || EXCLUDE.includes(lv.doctype)) return;
 
-		const $head = lv.$result.find(".list-row-head .level-left").first();
-		if ($head.length && !$head.find(".alt-emp-actions-head").length) {
-			$head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
-		}
+    const $head = lv.$result.find(".list-row-head .level-left").first();
+    if ($head.length && !$head.find(".alt-emp-actions-head").length) {
+      $head.append(`<div class="list-row-col alt-emp-actions-head">${__("Actions")}</div>`);
+    }
 
-		lv.$result.find(".list-row").not(".list-row-head").each(function () {
-			const $row = $(this);
-			if ($row.find(".alt-emp-actions").length) return;
-			const name = $row.find(".list-row-checkbox").data("name");
-			if (!name) return;
+    lv.$result.find(".list-row").not(".list-row-head").each(function () {
+      const $row = $(this);
+      if ($row.find(".alt-emp-actions").length) return;
+      const name = $row.find(".list-row-checkbox").data("name");
+      if (!name) return;
 
-			const $cell = $(`
+      const $cell = $(`
 				<div class="list-row-col alt-emp-actions">
 					<button type="button" class="btn btn-xs btn-default alt-emp-dots" aria-label="${__("Actions")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
 				</div>`);
 
-			window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
-				{ label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
-				...(frappe.model.can_write(lv.doctype)
-					// the form, also where the record can be renamed (rename is on the form's sidebar)
-					? [{ label: __("Edit"), action: () => frappe.set_route("Form", lv.doctype, name) }]
-					: []),
-				...window.alt_row_delete_items(lv, name),
-			]));
+      window.alt_row_menu($cell.find(".alt-emp-dots"), () => alt_row_items(lv, name, [
+        { label: __("View Details"), action: () => frappe.set_route("Form", lv.doctype, name) },
+        ...(frappe.model.can_write(lv.doctype)
+          // the form, also where the record can be renamed (rename is on the form's sidebar)
+          ? [{ label: __("Edit"), action: () => frappe.set_route("Form", lv.doctype, name) }]
+          : []),
+        ...window.alt_row_delete_items(lv, name),
+      ]));
 
-			$cell.on("click", (e) => e.stopPropagation());
-			$row.find(".level-left").first().append($cell);
-		});
-	}
+      $cell.on("click", (e) => e.stopPropagation());
+      $row.find(".level-left").first().append($cell);
+    });
+  }
 
-	$(document).on("click.alt_list_menu", () => $(".alt-emp-menu.show").removeClass("show"));
+  $(document).on("click.alt_list_menu", () => $(".alt-emp-menu.show").removeClass("show"));
 });
-
 // Print column, just before Actions, on every List View whose DocType has a print format.
 // The button opens the print page of that record. "Standard" alone does not count, so lists
 // without a print format get no column.
 // Print permission, role-restricted formats and the draft / cancelled Print Settings are respected.
 $(document).on("app_ready", () => {
-	const WIDTH = 60;
-	const ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>`;
+  const WIDTH = 60;
+  const ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>`;
 
-	const style = document.createElement("style");
-	style.textContent = `html body .frappe-list .list-row-col.alt-print-col {
+  const style = document.createElement("style");
+  style.textContent = `html body .frappe-list .list-row-col.alt-print-col {
   flex: 0 0 ${WIDTH}px; width: ${WIDTH}px; display: flex; justify-content: center; }
 html body .page-container .frappe-list .alt-print-col .alt-print-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; min-height: 0; padding: 0 !important; border-radius: 7px; }
 html body .page-container .frappe-list .alt-print-col .alt-print-btn svg {
   flex: none; width: 17px !important; height: 17px !important; margin: 0; }`;
-	document.head.appendChild(style);
+  document.head.appendChild(style);
 
-	function print_formats(doctype) {
-		if (!frappe.model.can_print(doctype)) return [];
-		return frappe.meta.get_print_formats(doctype).filter((f) => f !== "Standard");
-	}
+  function print_formats(doctype) {
+    if (!frappe.model.can_print(doctype)) return [];
+    return frappe.meta.get_print_formats(doctype).filter((f) => f !== "Standard");
+  }
 
-	// the same page as Print on the form; it selects the print format itself
-	function open_print(doctype, name) {
-		frappe.set_route("print", doctype, String(name));
-	}
+  // the same page as Print on the form; it selects the print format itself
+  function open_print(doctype, name) {
+    frappe.set_route("print", doctype, String(name));
+  }
 
-	// Actions is pinned to the right on some lists: pin Print beside it, or it scrolls underneath
-	function pin($cell, $actions) {
-		if (!$actions.length) return;
-		const css = getComputedStyle($actions[0]);
-		if (css.position !== "sticky") return;
-		$cell.css({
-			position: "sticky",
-			right: (parseFloat(css.right) || 0) + $actions.outerWidth(),
-			zIndex: css.zIndex,
-			background: "inherit",
-		});
-	}
+  // Actions is pinned to the right on some lists: pin Print beside it, or it scrolls underneath
+  function pin($cell, $actions) {
+    if (!$actions.length) return;
+    const css = getComputedStyle($actions[0]);
+    if (css.position !== "sticky") return;
+    $cell.css({
+      position: "sticky",
+      right: (parseFloat(css.right) || 0) + $actions.outerWidth(),
+      zIndex: css.zIndex,
+      background: "inherit",
+    });
+  }
 
-	// before the Actions cell when there is one, else last
-	function place($row, $cell, actions_class) {
-		const $actions = $row.children(actions_class);
-		if ($actions.length) {
-			if ($cell.next()[0] !== $actions[0]) $actions.before($cell);
-		} else if (!$cell.parent().length) {
-			$row.append($cell);
-		}
-		pin($cell, $actions);
-	}
+  // before the Actions cell when there is one, else last
+  function place($row, $cell, actions_class) {
+    const $actions = $row.children(actions_class);
+    if ($actions.length) {
+      if ($cell.next()[0] !== $actions[0]) $actions.before($cell);
+    } else if (!$cell.parent().length) {
+      $row.append($cell);
+    }
+    pin($cell, $actions);
+  }
 
-	function add_print_column(lv) {
-		if (lv.view !== "List" || !lv.$result) return;
-		const formats = print_formats(lv.doctype);
-		if (!formats.length) return;
+  function add_print_column(lv) {
+    if (lv.view !== "List" || !lv.$result) return;
+    const formats = print_formats(lv.doctype);
+    if (!formats.length) return;
 
-		const $head = lv.$result.find(".list-row-head .level-left:not(.checkbox-actions)").first();
-		if ($head.length) {
-			let $cell = $head.children(".alt-print-col");
-			if (!$cell.length) $cell = $(`<div class="list-row-col alt-print-col">${__("Print")}</div>`);
-			place($head, $cell, ".alt-emp-actions-head");
-		}
+    const $head = lv.$result.find(".list-row-head .level-left:not(.checkbox-actions)").first();
+    if ($head.length) {
+      let $cell = $head.children(".alt-print-col");
+      if (!$cell.length) $cell = $(`<div class="list-row-col alt-print-col">${__("Print")}</div>`);
+      place($head, $cell, ".alt-emp-actions-head");
+    }
 
-		lv.$result.find(".list-row").not(".list-row-head").each(function () {
-			const $row = $(this);
-			const $left = $row.find(".level-left").first();
-			let $cell = $left.children(".alt-print-col");
-			if (!$cell.length) {
-				const name = $row.find(".list-row-checkbox").data("name");
-				if (!name) return;
-				const doc = (lv.data || []).find((d) => d.name === String(name)) || {};
+    lv.$result.find(".list-row").not(".list-row-head").each(function () {
+      const $row = $(this);
+      const $left = $row.find(".level-left").first();
+      let $cell = $left.children(".alt-print-col");
+      if (!$cell.length) {
+        const name = $row.find(".list-row-checkbox").data("name");
+        if (!name) return;
+        const doc = (lv.data || []).find((d) => d.name === String(name)) || {};
 
-				$cell = $(`<div class="list-row-col alt-print-col"></div>`);
-				// a click here must not open the form
-				$cell.on("click", (e) => e.stopPropagation());
+        $cell = $(`<div class="list-row-col alt-print-col"></div>`);
+        // a click here must not open the form
+        $cell.on("click", (e) => e.stopPropagation());
 
-				if (frappe.model.can_print_docstatus(lv.doctype, doc.docstatus || 0)) {
-					const $btn = $(`<button type="button" class="btn btn-xs btn-default alt-print-btn"
+        if (frappe.model.can_print_docstatus(lv.doctype, doc.docstatus || 0)) {
+          const $btn = $(`<button type="button" class="btn btn-xs btn-default alt-print-btn"
             title="${__("Print")}" aria-label="${__("Print")}">${ICON}</button>`).appendTo($cell);
-					$btn.on("click", () => open_print(lv.doctype, name));
-				}
-			}
-			place($left, $cell, ".alt-emp-actions");
-		});
-	}
+          $btn.on("click", () => open_print(lv.doctype, name));
+        }
+      }
+      place($left, $cell, ".alt-emp-actions");
+    });
+  }
 
-	// Print page: its back arrow is Frappe's phone-only button, which has no click handler on a desktop
-	// (mobile_nav.js binds it on small screens, and defines frappe.ui.MobileNav when it does)
-	$(document).on("click", ".page-head .page-back-button", () => {
-		const [view, doctype] = frappe.get_route();
-		if (view !== "print" || frappe.ui.MobileNav) return;
-		if (window.alt_can_go_back ? window.alt_can_go_back() : frappe.get_prev_route().length) {
-			window.history.back();
-		} else {
-			frappe.set_route("List", doctype);
-		}
-	});
+  // Print page: its back arrow is Frappe's phone-only button, which has no click handler on a desktop
+  // (mobile_nav.js binds it on small screens, and defines frappe.ui.MobileNav when it does)
+  $(document).on("click", ".page-head .page-back-button", () => {
+    const [view, doctype] = frappe.get_route();
+    if (view !== "print" || frappe.ui.MobileNav) return;
+    if (window.alt_can_go_back ? window.alt_can_go_back() : frappe.get_prev_route().length) {
+      window.history.back();
+    } else {
+      frappe.set_route("List", doctype);
+    }
+  });
 
-	const proto = frappe.views.ListView.prototype;
-	const orig_render = proto.render;
-	proto.render = function () {
-		const r = orig_render.apply(this, arguments);
-		// after the Actions column: Employee adds its own from listview_settings.refresh
-		setTimeout(() => {
-			try {
-				add_print_column(this);
-			} catch (e) {
-				console.error("Print column:", e);
-			}
-		});
-		return r;
-	};
+  const proto = frappe.views.ListView.prototype;
+  const orig_render = proto.render;
+  proto.render = function () {
+    const r = orig_render.apply(this, arguments);
+    // after the Actions column: Employee adds its own from listview_settings.refresh
+    setTimeout(() => {
+      try {
+        add_print_column(this);
+      } catch (e) {
+        console.error("Print column:", e);
+      }
+    });
+    return r;
+  };
 });
-
-;/* ---- list_id_print.js ---- */
-// List views: clicking a record's ID opens its print preview, in the DocType's default print format.
-// The rest of the row still opens the form. Applies to every DocType the user may print.
+;/* ---- list_id_form.js ---- */
+// List views: clicking a record's ID opens its form, like the rest of the row. Frappe filters the list by the
+// value instead. (It opened the print preview for a while: Print is on the form.)
 (function () {
-	// the record's ID shown as text: the ID column, or the ID line under the title
-	function is_id(el, name) {
-		const filter = el.getAttribute("data-filter") || "";
-		return (
-			el.textContent.trim() === name ||
-			el.getAttribute("title") === name ||
-			filter === `name,=,${name}` ||
-			filter === `name,=,${encodeURIComponent(name)}`
-		);
-	}
+  // the record's ID shown as text: the ID column, or the ID line under the title
+  function is_id(el, name) {
+    const filter = el.getAttribute("data-filter") || "";
+    return (
+      el.textContent.trim() === name ||
+      el.getAttribute("title") === name ||
+      filter === `name,=,${name}` ||
+      filter === `name,=,${encodeURIComponent(name)}`
+    );
+  }
 
-	function on_click(e) {
-		if (e.button !== 0 || !e.target.closest) return;
-		const row = e.target.closest(".list-row");
-		if (!row || e.target.closest("input, button, .list-row-head")) return;
+  function on_click(e) {
+    if (e.button !== 0 || !e.target.closest) return;
+    const row = e.target.closest(".list-row");
+    if (!row || e.target.closest("input, button, .list-row-head")) return;
 
-		const view = window.cur_list;
-		if (!view || !view.doctype || !frappe.model.can_print(view.doctype)) return;
-		if (!view.$result || !view.$result[0].contains(row)) return;
+    const view = window.cur_list;
+    if (!view || !view.doctype) return;
+    if (!view.$result || !view.$result[0].contains(row)) return;
 
-		const checkbox = row.querySelector(".list-row-checkbox");
-		const name = checkbox && checkbox.getAttribute("data-name");
-		if (!name) return;
-		// the checkbox may hold the name URL-escaped
-		let plain = name;
-		try {
-			plain = decodeURIComponent(name);
-		} catch (err) {
-			// a literal % in the name
-		}
+    const checkbox = row.querySelector(".list-row-checkbox");
+    const name = checkbox && checkbox.getAttribute("data-name");
+    if (!name) return;
+    // the checkbox may hold the name URL-escaped
+    let plain = name;
+    try {
+      plain = decodeURIComponent(name);
+    } catch (err) {
+      // a literal % in the name
+    }
 
-		let el = e.target;
-		while (el && el !== row && !is_id(el, plain)) el = el.parentElement;
-		if (!el || el === row) return;
+    let el = e.target;
+    while (el && el !== row && !is_id(el, plain)) el = el.parentElement;
+    if (!el || el === row) return;
 
-		// before the row (opens the form) and the ID column (filters the list) see the click
-		e.preventDefault();
-		e.stopImmediatePropagation();
+    // before the row (opens the form) and the ID column (filters the list) see the click
+    e.preventDefault();
+    e.stopImmediatePropagation();
 
-		if (e.ctrlKey || e.metaKey) {
-			window.open(`/desk/print/${encodeURIComponent(view.doctype)}/${encodeURIComponent(plain)}`);
-		} else {
-			frappe.set_route("print", view.doctype, plain);
-		}
-	}
+    if (e.ctrlKey || e.metaKey) {
+      window.open(frappe.utils.get_form_link(view.doctype, plain));
+    } else {
+      frappe.set_route("Form", view.doctype, plain);
+    }
+  }
 
-	document.addEventListener("click", on_click, true);
+  document.addEventListener("click", on_click, true);
 })();
 ;/* ---- list_check_toggle.js ---- */
 // HRMS list views: every Check column (Enabled, Disabled, Is Active, ...) is a working on/off switch.
@@ -2774,16 +2827,16 @@ html body .page-container .frappe-list .alt-print-col .alt-print-btn svg {
 //   - submitted / cancelled rows, unless the field is "Allow on Submit"
 // Loaded through the desk bundle (scripts/build_desk_bundle.sh).
 (function alt_list_check_toggle() {
-	const TOGGLE = "alt-list-toggle";
-	const HR_SIDEBAR_NAMES = ["HR & Payroll", "Employee Self Service"];
-	const HR_MODULES = ["HR", "Payroll"];
+  const TOGGLE = "alt-list-toggle";
+  const HR_SIDEBAR_NAMES = ["HR & Payroll", "Employee Self Service"];
+  const HR_MODULES = ["HR", "Payroll"];
 
-	// The list design blocks clicks on row checkboxes; switches drawn here take them again.
-	// Same selector as alantech_table.css plus the toggle class, so it wins without !important.
-	if (!document.getElementById("alt-list-toggle-style")) {
-		const style = document.createElement("style");
-		style.id = "alt-list-toggle-style";
-		style.textContent = `
+  // The list design blocks clicks on row checkboxes; switches drawn here take them again.
+  // Same selector as alantech_table.css plus the toggle class, so it wins without !important.
+  if (!document.getElementById("alt-list-toggle-style")) {
+    const style = document.createElement("style");
+    style.id = "alt-list-toggle-style";
+    style.textContent = `
 html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-like) input[type="checkbox"]:not(.list-row-checkbox).${TOGGLE} {
   pointer-events: auto;
   cursor: pointer;
@@ -2798,152 +2851,152 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
   cursor: progress;
   opacity: .6;
 }`;
-		document.head.appendChild(style);
-	}
+    document.head.appendChild(style);
+  }
 
-	// doctypes linked from an HR sidebar, built once from the boot payload
-	let hr_doctypes = null;
-	function get_hr_doctypes() {
-		if (hr_doctypes) return hr_doctypes;
-		hr_doctypes = new Set();
-		const sidebars = (frappe.boot && frappe.boot.module_sidebars) || {};
-		const walk = (items) =>
-			(items || []).forEach((item) => {
-				if (!item) return;
-				if (item.link_to && (!item.link_type || item.link_type === "DocType")) hr_doctypes.add(item.link_to);
-				walk(item.items || item.child_items || item.children);
-			});
-		Object.values(sidebars).forEach((sb) => {
-			if (sb && (sb.app === "hrms" || HR_SIDEBAR_NAMES.includes(sb.name))) walk(sb.items);
-		});
-		return hr_doctypes;
-	}
+  // doctypes linked from an HR sidebar, built once from the boot payload
+  let hr_doctypes = null;
+  function get_hr_doctypes() {
+    if (hr_doctypes) return hr_doctypes;
+    hr_doctypes = new Set();
+    const sidebars = (frappe.boot && frappe.boot.module_sidebars) || {};
+    const walk = (items) =>
+      (items || []).forEach((item) => {
+        if (!item) return;
+        if (item.link_to && (!item.link_type || item.link_type === "DocType")) hr_doctypes.add(item.link_to);
+        walk(item.items || item.child_items || item.children);
+      });
+    Object.values(sidebars).forEach((sb) => {
+      if (sb && (sb.app === "hrms" || HR_SIDEBAR_NAMES.includes(sb.name))) walk(sb.items);
+    });
+    return hr_doctypes;
+  }
 
-	function is_hr_list(doctype) {
-		if (!doctype) return false;
-		if (get_hr_doctypes().has(doctype)) return true;
-		const meta = frappe.get_meta(doctype);
-		return !!(meta && HR_MODULES.includes(meta.module));
-	}
+  function is_hr_list(doctype) {
+    if (!doctype) return false;
+    if (get_hr_doctypes().has(doctype)) return true;
+    const meta = frappe.get_meta(doctype);
+    return !!(meta && HR_MODULES.includes(meta.module));
+  }
 
-	function can_toggle(list, df, doc) {
-		if (!df || df.fieldtype !== "Check") return false;
-		if (df.read_only || df.is_virtual || df.fetch_from) return false;
-		if (cint(doc.docstatus) === 2) return false;
-		if (cint(doc.docstatus) === 1 && !df.allow_on_submit) return false;
-		if (list.settings && list.settings.formatters && list.settings.formatters[df.fieldname]) return false;
-		return true;
-	}
+  function can_toggle(list, df, doc) {
+    if (!df || df.fieldtype !== "Check") return false;
+    if (df.read_only || df.is_virtual || df.fetch_from) return false;
+    if (cint(doc.docstatus) === 2) return false;
+    if (cint(doc.docstatus) === 1 && !df.allow_on_submit) return false;
+    if (list.settings && list.settings.formatters && list.settings.formatters[df.fieldname]) return false;
+    return true;
+  }
 
-	function title_for(df, on) {
-		const label = __(df.label || df.fieldname);
-		return on ? __("{0}: Yes. Click to turn off", [label]) : __("{0}: No. Click to turn on", [label]);
-	}
+  function title_for(df, on) {
+    const label = __(df.label || df.fieldname);
+    return on ? __("{0}: Yes. Click to turn off", [label]) : __("{0}: No. Click to turn on", [label]);
+  }
 
-	// Turns the cell Frappe drew into a switch: enabled checkbox, no filter link around it.
-	function to_toggle(html, df, doc, doctype) {
-		const tpl = document.createElement("template");
-		tpl.innerHTML = html;
-		const box = tpl.content.querySelector('input[type="checkbox"]');
-		if (!box) return html;
-		const on = !!cint(doc[df.fieldname]);
-		const link = box.closest("a.filterable");
-		if (link) {
-			const span = document.createElement("span");
-			span.className = link.className.replace(/\bfilterable\b/, "").trim();
-			while (link.firstChild) span.appendChild(link.firstChild);
-			link.replaceWith(span);
-		}
-		box.removeAttribute("disabled");
-		box.className = TOGGLE;
-		if (on) box.setAttribute("checked", "");
-		box.setAttribute("role", "switch");
-		box.setAttribute("aria-checked", on ? "true" : "false");
-		box.setAttribute("aria-label", __(df.label || df.fieldname));
-		box.setAttribute("title", title_for(df, on));
-		box.dataset.doctype = doctype;
-		box.dataset.name = doc.name;
-		box.dataset.fieldname = df.fieldname;
-		// the cell's hover title ("Enabled: 1") would hide the switch's own
-		const cell = box.parentElement && box.parentElement.closest("[title]");
-		if (cell) cell.removeAttribute("title");
-		return tpl.innerHTML;
-	}
+  // Turns the cell Frappe drew into a switch: enabled checkbox, no filter link around it.
+  function to_toggle(html, df, doc, doctype) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const box = tpl.content.querySelector('input[type="checkbox"]');
+    if (!box) return html;
+    const on = !!cint(doc[df.fieldname]);
+    const link = box.closest("a.filterable");
+    if (link) {
+      const span = document.createElement("span");
+      span.className = link.className.replace(/\bfilterable\b/, "").trim();
+      while (link.firstChild) span.appendChild(link.firstChild);
+      link.replaceWith(span);
+    }
+    box.removeAttribute("disabled");
+    box.className = TOGGLE;
+    if (on) box.setAttribute("checked", "");
+    box.setAttribute("role", "switch");
+    box.setAttribute("aria-checked", on ? "true" : "false");
+    box.setAttribute("aria-label", __(df.label || df.fieldname));
+    box.setAttribute("title", title_for(df, on));
+    box.dataset.doctype = doctype;
+    box.dataset.name = doc.name;
+    box.dataset.fieldname = df.fieldname;
+    // the cell's hover title ("Enabled: 1") would hide the switch's own
+    const cell = box.parentElement && box.parentElement.closest("[title]");
+    if (cell) cell.removeAttribute("title");
+    return tpl.innerHTML;
+  }
 
-	function install() {
-		const ListView = frappe.views && frappe.views.ListView;
-		if (!ListView || ListView.prototype.__alt_list_check_toggle) return;
-		ListView.prototype.__alt_list_check_toggle = true;
+  function install() {
+    const ListView = frappe.views && frappe.views.ListView;
+    if (!ListView || ListView.prototype.__alt_list_check_toggle) return;
+    ListView.prototype.__alt_list_check_toggle = true;
 
-		const original = ListView.prototype.get_column_html;
-		ListView.prototype.get_column_html = function (col, doc, show_in_mobile) {
-			const html = original.apply(this, arguments);
-			try {
-				if (!col || col.type !== "Field" || this.view_name !== "List") return html;
-				if (!can_toggle(this, col.df, doc) || !is_hr_list(this.doctype)) return html;
-				return to_toggle(html, col.df, doc, this.doctype);
-			} catch (e) {
-				console.warn("list check toggle:", e);
-				return html;
-			}
-		};
-	}
+    const original = ListView.prototype.get_column_html;
+    ListView.prototype.get_column_html = function (col, doc, show_in_mobile) {
+      const html = original.apply(this, arguments);
+      try {
+        if (!col || col.type !== "Field" || this.view_name !== "List") return html;
+        if (!can_toggle(this, col.df, doc) || !is_hr_list(this.doctype)) return html;
+        return to_toggle(html, col.df, doc, this.doctype);
+      } catch (e) {
+        console.warn("list check toggle:", e);
+        return html;
+      }
+    };
+  }
 
-	function list_for(doctype) {
-		const list = window.cur_list;
-		return list && list.doctype === doctype ? list : null;
-	}
+  function list_for(doctype) {
+    const list = window.cur_list;
+    return list && list.doctype === doctype ? list : null;
+  }
 
-	// Delegated on the document, so it works for every list without hooking each one.
-	// click: keep the row from opening the form (Frappe's row handler already skips checkboxes).
-	$(document).on("click", `.frappe-list input.${TOGGLE}`, (e) => e.stopPropagation());
+  // Delegated on the document, so it works for every list without hooking each one.
+  // click: keep the row from opening the form (Frappe's row handler already skips checkboxes).
+  $(document).on("click", `.frappe-list input.${TOGGLE}`, (e) => e.stopPropagation());
 
-	$(document).on("change", `.frappe-list input.${TOGGLE}`, (e) => {
-		const box = e.currentTarget;
-		const { doctype, name, fieldname } = box.dataset;
-		const value = box.checked ? 1 : 0;
-		const df = frappe.meta.get_docfield(doctype, fieldname) || { label: fieldname, fieldname };
-		const set_state = (on) => {
-			box.checked = !!on;
-			box.setAttribute("aria-checked", on ? "true" : "false");
-			box.setAttribute("title", title_for(df, on));
-		};
+  $(document).on("change", `.frappe-list input.${TOGGLE}`, (e) => {
+    const box = e.currentTarget;
+    const { doctype, name, fieldname } = box.dataset;
+    const value = box.checked ? 1 : 0;
+    const df = frappe.meta.get_docfield(doctype, fieldname) || { label: fieldname, fieldname };
+    const set_state = (on) => {
+      box.checked = !!on;
+      box.setAttribute("aria-checked", on ? "true" : "false");
+      box.setAttribute("title", title_for(df, on));
+    };
 
-		set_state(value);
-		box.classList.add("is-busy");
-		frappe
-			.xcall("frappe.client.set_value", { doctype, name, fieldname, value })
-			.then(() => {
-				const list = list_for(doctype);
-				const row = list && (list.data || []).find((d) => d.name === name);
-				if (row) row[fieldname] = value;
-				frappe.show_alert(
-					{
-						message: __("{0} {1}: {2} turned {3}", [
-							__(doctype),
-							frappe.utils.escape_html(name).bold(),
-							__(df.label || fieldname),
-							value ? __("on") : __("off"),
-						]),
-						indicator: "green",
-					},
-					3
-				);
-				// the Status column and indicators often follow the field: redraw the rows
-				if (list) list.refresh();
-			})
-			.catch(() => {
-				// validation or permission error (Frappe shows its message): put the switch back
-				set_state(!value);
-			})
-			.finally(() => box.classList.remove("is-busy"));
-	});
+    set_state(value);
+    box.classList.add("is-busy");
+    frappe
+      .xcall("frappe.client.set_value", { doctype, name, fieldname, value })
+      .then(() => {
+        const list = list_for(doctype);
+        const row = list && (list.data || []).find((d) => d.name === name);
+        if (row) row[fieldname] = value;
+        frappe.show_alert(
+          {
+            message: __("{0} {1}: {2} turned {3}", [
+              __(doctype),
+              frappe.utils.escape_html(name).bold(),
+              __(df.label || fieldname),
+              value ? __("on") : __("off"),
+            ]),
+            indicator: "green",
+          },
+          3
+        );
+        // the Status column and indicators often follow the field: redraw the rows
+        if (list) list.refresh();
+      })
+      .catch(() => {
+        // validation or permission error (Frappe shows its message): put the switch back
+        set_state(!value);
+      })
+      .finally(() => box.classList.remove("is-busy"));
+  });
 
-	// The List View class is defined by list.bundle.js, which may load after this file.
-	install();
-	$(document).on("app_ready", install);
-	$(document).on("page-change", install);
-	if (frappe.router && frappe.router.on) frappe.router.on("change", install);
+  // The List View class is defined by list.bundle.js, which may load after this file.
+  install();
+  $(document).on("app_ready", install);
+  $(document).on("page-change", install);
+  if (frappe.router && frappe.router.on) frappe.router.on("change", install);
 })();
 
 ;/* ---- modal_stack.js ---- */
@@ -2960,49 +3013,49 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 // backdrop sits between the two. Nothing changes for a single popup (it keeps 1050 / 1040).
 // Loaded through the desk bundle (scripts/build_desk_bundle.sh).
 (function alt_modal_stack() {
-	if (window.__alt_modal_stack) return;
-	window.__alt_modal_stack = true;
+  if (window.__alt_modal_stack) return;
+  window.__alt_modal_stack = true;
 
-	const BASE_MODAL = 1050; // Bootstrap's .modal; its backdrop is 1040 = BASE_MODAL - STEP / 2
-	const STEP = 20;
+  const BASE_MODAL = 1050; // Bootstrap's .modal; its backdrop is 1040 = BASE_MODAL - STEP / 2
+  const STEP = 20;
 
-	const open_modals = (except) =>
-		[...document.querySelectorAll(".modal.show")].filter(
-			(m) => m !== except && !m.classList.contains("modal-minimize") && getComputedStyle(m).display !== "none"
-		);
+  const open_modals = (except) =>
+    [...document.querySelectorAll(".modal.show")].filter(
+      (m) => m !== except && !m.classList.contains("modal-minimize") && getComputedStyle(m).display !== "none"
+    );
 
-	const z_of = (el) => parseInt(getComputedStyle(el).zIndex, 10) || 0;
+  const z_of = (el) => parseInt(getComputedStyle(el).zIndex, 10) || 0;
 
-	// the backdrop Bootstrap just added for this modal: the last one not yet claimed
-	function claim_backdrop(modal, z) {
-		const free = [...document.querySelectorAll(".modal-backdrop")].filter((b) => !b.dataset.altFor);
-		const backdrop = free[free.length - 1];
-		if (!backdrop) return;
-		backdrop.dataset.altFor = modal.dataset.altStack;
-		// a single popup keeps Bootstrap's own value (no inline style)
-		backdrop.style.zIndex = z === BASE_MODAL ? "" : String(z - STEP / 2);
-	}
+  // the backdrop Bootstrap just added for this modal: the last one not yet claimed
+  function claim_backdrop(modal, z) {
+    const free = [...document.querySelectorAll(".modal-backdrop")].filter((b) => !b.dataset.altFor);
+    const backdrop = free[free.length - 1];
+    if (!backdrop) return;
+    backdrop.dataset.altFor = modal.dataset.altStack;
+    // a single popup keeps Bootstrap's own value (no inline style)
+    backdrop.style.zIndex = z === BASE_MODAL ? "" : String(z - STEP / 2);
+  }
 
-	let counter = 0;
-	$(document).on("show.bs.modal", ".modal", function (e) {
-		if (e.target !== this) return; // a tooltip / collapse inside the dialog also fires show.*
-		const modal = this;
-		const others = open_modals(modal);
-		const top = others.reduce((max, m) => Math.max(max, z_of(m)), 0);
-		const z = others.length ? Math.max(BASE_MODAL, top + STEP) : BASE_MODAL;
-		modal.dataset.altStack = String(++counter);
-		modal.style.zIndex = others.length ? String(z) : "";
-		// Bootstrap appends the backdrop right after this event, in the same task. A single popup's
-		// backdrop is claimed too (at Bootstrap's 1040), so a later child never takes it for its own.
-		setTimeout(() => claim_backdrop(modal, z), 0);
-	});
+  let counter = 0;
+  $(document).on("show.bs.modal", ".modal", function (e) {
+    if (e.target !== this) return; // a tooltip / collapse inside the dialog also fires show.*
+    const modal = this;
+    const others = open_modals(modal);
+    const top = others.reduce((max, m) => Math.max(max, z_of(m)), 0);
+    const z = others.length ? Math.max(BASE_MODAL, top + STEP) : BASE_MODAL;
+    modal.dataset.altStack = String(++counter);
+    modal.style.zIndex = others.length ? String(z) : "";
+    // Bootstrap appends the backdrop right after this event, in the same task. A single popup's
+    // backdrop is claimed too (at Bootstrap's 1040), so a later child never takes it for its own.
+    setTimeout(() => claim_backdrop(modal, z), 0);
+  });
 
-	$(document).on("hidden.bs.modal", ".modal", function (e) {
-		if (e.target !== this) return;
-		this.style.zIndex = "";
-		// a parent popup is still open: keep the page behind it frozen
-		if (open_modals(this).length) document.body.classList.add("modal-open");
-	});
+  $(document).on("hidden.bs.modal", ".modal", function (e) {
+    if (e.target !== this) return;
+    this.style.zIndex = "";
+    // a parent popup is still open: keep the page behind it frozen
+    if (open_modals(this).length) document.body.classList.add("modal-open");
+  });
 })();
 
 ;/* ---- workflow_approved_message.js ---- */
@@ -3063,44 +3116,44 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 // View opens with no sort_version, the saved sort is replaced by creation desc and stamped with
 // sort_version. After that the user's own column-header choice is kept.
 (function alt_default_list_sort() {
-	const SORT_VERSION = 2;
-	const DEFAULT_SORT_BY = "creation";
-	const DEFAULT_SORT_ORDER = "desc";
+  const SORT_VERSION = 2;
+  const DEFAULT_SORT_BY = "creation";
+  const DEFAULT_SORT_ORDER = "desc";
 
-	function install() {
-		const ListView = frappe.views && frappe.views.ListView;
-		if (!ListView || ListView.prototype.__alt_default_sort) return;
-		ListView.prototype.__alt_default_sort = true;
+  function install() {
+    const ListView = frappe.views && frappe.views.ListView;
+    if (!ListView || ListView.prototype.__alt_default_sort) return;
+    ListView.prototype.__alt_default_sort = true;
 
-		const original_setup_defaults = ListView.prototype.setup_defaults;
-		ListView.prototype.setup_defaults = function () {
-			try {
-				const view = this.view_name || "List";
-				this.user_settings = this.user_settings || {};
-				const saved = this.user_settings[view] || {};
+    const original_setup_defaults = ListView.prototype.setup_defaults;
+    ListView.prototype.setup_defaults = function () {
+      try {
+        const view = this.view_name || "List";
+        this.user_settings = this.user_settings || {};
+        const saved = this.user_settings[view] || {};
 
-				// Every list opens newest first: a sort saved from a column header is not reused on refresh
-				const wanted = saved.sort_by !== DEFAULT_SORT_BY || saved.sort_order !== DEFAULT_SORT_ORDER;
-				if (saved.sort_version !== SORT_VERSION || wanted) {
-					const patch = { sort_version: SORT_VERSION, sort_by: DEFAULT_SORT_BY, sort_order: DEFAULT_SORT_ORDER };
-					// Update in memory first so setup_defaults below uses the default sort.
-					this.user_settings[view] = Object.assign({}, saved, patch);
-					if (frappe.model && frappe.model.user_settings) {
-						frappe.model.user_settings.save(this.doctype, view, patch);
-					}
-				}
-			} catch (e) {
-				// Never block a list from opening because of this default.
-				console.warn("default list sort:", e);
-			}
-			return original_setup_defaults.apply(this, arguments);
-		};
-	}
+        // Every list opens newest first: a sort saved from a column header is not reused on refresh
+        const wanted = saved.sort_by !== DEFAULT_SORT_BY || saved.sort_order !== DEFAULT_SORT_ORDER;
+        if (saved.sort_version !== SORT_VERSION || wanted) {
+          const patch = { sort_version: SORT_VERSION, sort_by: DEFAULT_SORT_BY, sort_order: DEFAULT_SORT_ORDER };
+          // Update in memory first so setup_defaults below uses the default sort.
+          this.user_settings[view] = Object.assign({}, saved, patch);
+          if (frappe.model && frappe.model.user_settings) {
+            frappe.model.user_settings.save(this.doctype, view, patch);
+          }
+        }
+      } catch (e) {
+        // Never block a list from opening because of this default.
+        console.warn("default list sort:", e);
+      }
+      return original_setup_defaults.apply(this, arguments);
+    };
+  }
 
-	// The desk bundle loads before the List View class is defined in some builds, so try now and
-	// again once the app is ready.
-	install();
-	$(document).on("app_ready", install);
+  // The desk bundle loads before the List View class is defined in some builds, so try now and
+  // again once the app is ready.
+  install();
+  $(document).on("app_ready", install);
 })();
 
 ;/* ---- employee_hub_fallback.js ---- */
@@ -3200,8 +3253,8 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 		"beforeunload",
 		(event) => {
 			try {
-				Object.defineProperty(event, "preventDefault", { value: () => { }, configurable: true });
-				Object.defineProperty(event, "returnValue", { get: () => "", set: () => { }, configurable: true });
+				Object.defineProperty(event, "preventDefault", { value: () => {}, configurable: true });
+				Object.defineProperty(event, "returnValue", { get: () => "", set: () => {}, configurable: true });
 			} catch (e) {
 				// leave the event as it is
 			}
@@ -3289,6 +3342,10 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 //   button, and on a new Address or Contact, Bulk Actions is not shown. After Save the record is no longer new: it shows as the full
 //   page, with its normal buttons.
 //   Frappe's "..." menu is not listed: it is for saved records (bulk_menus.js).
+// * Expand: an icon button at the left of the title. The drawer takes the whole screen; the same button
+//   is then Restore, back to the side panel.
+//   Only the panel's width changes (body.alt-drawer-full), the form is not drawn again. Every drawer
+//   opens at its normal size. Not shown on screens the drawer already fills.
 // * "Create a new ..." in a Link field of an unsaved form opens another drawer. Closing that one goes back to the
 //   unsaved form with everything typed in it, and so does saving it; the cursor is then in that Link field.
 // * The round back arrow of a record's page always opens the list of its DocType (not the page before it).
@@ -3297,6 +3354,7 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 //   were lost by a stray click).
 (() => {
 	const OPEN = "alt-drawer-open";
+	const FULL = "alt-drawer-full"; // expanded to the whole screen
 	let base = null; // last page that was not a drawer
 	let behind = null; // page shown behind the open drawer
 	let overlay = null;
@@ -3481,13 +3539,13 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	}
 
 	const teardown = () => {
-		document.body.classList.remove(OPEN);
+		document.body.classList.remove(OPEN, FULL);
 		document.querySelectorAll(".alt-drawer").forEach((p) => p.classList.remove("alt-drawer"));
 		// After Save the same form page stays as the full page: without Bulk Actions its own buttons
 		// show again (alantech_desk.css), and Close would do nothing there.
 		actions?.destroy();
 		actions = null;
-		document.querySelectorAll(".alt-drawer-actions, .alt-drawer-close").forEach((el) => el.remove());
+		document.querySelectorAll(".alt-drawer-actions, .alt-drawer-expand, .alt-drawer-close").forEach((el) => el.remove());
 		if (behind) {
 			behind.classList.remove("alt-drawer-behind");
 			behind.style.removeProperty("top");
@@ -3563,7 +3621,30 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 		...(is_off(page.actions_btn_group[0]) ? [] : group_row(__("Actions"), page.actions_dropdown)),
 	];
 
-	// Both go in Frappe's .page-actions, which alantech_branding's toolbar takes over as a whole, so
+	// ---- Expand / Restore ----
+	const EXPAND_ICON = "M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7";
+	const RESTORE_ICON = "M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7";
+
+	const label_expand = (btn) => {
+		const full = document.body.classList.contains(FULL);
+		btn.querySelector("path").setAttribute("d", full ? RESTORE_ICON : EXPAND_ICON);
+		btn.title = full ? __("Restore") : __("Expand");
+		btn.setAttribute("aria-label", btn.title);
+	};
+
+	const make_expand = () => {
+		const btn = $(`<button type="button" class="btn alt-drawer-expand">
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+				stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg></button>`)[0];
+		btn.addEventListener("click", () => {
+			document.body.classList.toggle(FULL);
+			label_expand(btn);
+		});
+		label_expand(btn);
+		return btn;
+	};
+
+	// Bulk Actions and Close go in Frappe's .page-actions, which alantech_branding's toolbar takes over as a whole, so
 	// they move along with it: Bulk Actions first, Close right after Save in .standard-actions. Only
 	// changed when needed, so the observer that calls this settles at once.
 	const add_controls = () => {
@@ -3596,6 +3677,10 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 				<span>${__("Close")}</span></button>`).on("click", close)[0];
 		}
 		if (btn.parentNode !== standard || btn.nextElementSibling) standard.appendChild(btn);
+
+		// Expand goes before the title, in the toolbar of alantech_branding (PageActions.vue), once mounted
+		const lead = panel.querySelector(".at-pa__lead");
+		if (lead && !lead.querySelector(".alt-drawer-expand")) lead.prepend(make_expand());
 	};
 
 	let pending = 0;
@@ -3673,12 +3758,284 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	};
 })();
 
+;/* ---- form_drawer_sections.js ---- */
+// Form drawer, expanded to the whole screen (form_drawer.js): the sections stand one below the other, three fields
+// per row as in the side panel, when that needs no scrolling (.alt-fs-stacked). If it does, they stand side by side in two columns. They go down the left column
+// first, then the right one, split where the two are most even. A section with a table, rich text or HTML takes the
+// whole width, and so does one that would have nothing beside it.
+// This sets where each section stands (--alt-fs-*); public/css/alantech_desk.css ("Expanded") uses it from 1200px on.
+(() => {
+	const FULL = "alt-drawer-full";
+	const WIDE = ["Table", "Text Editor", "Code", "HTML Editor", "Markdown Editor", "HTML", "Geolocation", "Signature"];
+	const GAP = 10; // between the sections, as in the CSS
+
+	const is_wide = (section) =>
+		WIDE.some((type) =>
+			[...section.querySelectorAll(`.frappe-control[data-fieldtype="${type}"]`)].some((el) => el.offsetHeight > 24)
+		);
+	const height = (section) => Math.ceil(section.getBoundingClientRect().height) + GAP;
+	const total = (list) => list.reduce((sum, h) => sum + h, 0);
+
+	// Do the sections fit one below the other? Decided when the form is expanded, its tab opened or the window
+	// resized, and then kept: a "... is required." line does not turn the form around while it is being filled.
+	const SETTLE = 1000; // a tab just opened may still be drawing its fields
+	let decided = new WeakMap(); // pane -> { stacked, until }
+	const fits_stacked = (pane, shown) => {
+		const known = decided.get(pane);
+		if (known && Date.now() > known.until) return known.stacked;
+		const panel = pane.closest(".alt-drawer");
+		pane.classList.add("alt-fs-stacked"); // as high as they are that way
+		shown.forEach((el) => el.classList.remove("alt-fs-half"));
+		const room = panel.clientHeight - (pane.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop);
+		const stacked = total(shown.map(height)) <= room; // with the gap under the last one
+		decided.set(pane, { stacked, until: known ? known.until : Date.now() + SETTLE });
+		return stacked;
+	};
+
+	const place = (pane) => {
+		const shown = [...pane.children].filter((el) => el.offsetHeight > 0);
+		if (!shown.length) return;
+		const stacked = fits_stacked(pane, shown);
+		pane.classList.toggle("alt-fs-stacked", stacked);
+		let row = 1;
+		const set = (el, column, span) => {
+			el.classList.toggle("alt-fs-half", column !== "1 / -1");
+			el.style.setProperty("--alt-fs-column", column);
+			el.style.setProperty("--alt-fs-row", `${row} / span ${span}`);
+		};
+		let group = [];
+		const flush = () => {
+			if (group.length === 1) {
+				group[0].classList.remove("alt-fs-half");
+				const span = height(group[0]);
+				set(group[0], "1 / -1", span);
+				row += span;
+			} else if (group.length) {
+				group.forEach((el) => el.classList.add("alt-fs-half")); // measured at their half width
+				const heights = group.map(height);
+				let split = 1;
+				let best = Infinity;
+				for (let i = 1; i < group.length; i++) {
+					const tallest = Math.max(total(heights.slice(0, i)), total(heights.slice(i)));
+					if (tallest < best) [best, split] = [tallest, i];
+				}
+				const columns = [[], []];
+				group.forEach((el, i) => columns[i < split ? 0 : 1].push([el, heights[i]]));
+				const end = (column) => total(column.map(([, h]) => h));
+				// the last section of a column that starts below the end of the other one has nothing beside it:
+				// over the whole width, under both
+				const below = [];
+				for (const [column, other] of [[columns[1], columns[0]], [columns[0], columns[1]]]) {
+					while (column.length > 1 && end(column.slice(0, -1)) >= end(other)) below.unshift(column.pop()[0]);
+				}
+				const start = row;
+				columns.forEach((column, i) => {
+					row = start;
+					column.forEach(([el, h]) => {
+						set(el, String(i + 1), h);
+						row += h;
+					});
+				});
+				row = start + Math.max(...columns.map(end));
+				for (const el of below) {
+					el.classList.remove("alt-fs-half");
+					const span = height(el);
+					set(el, "1 / -1", span);
+					row += span;
+				}
+			}
+			group = [];
+		};
+		for (const el of shown) {
+			if (!stacked && el.classList.contains("form-section") && !is_wide(el)) {
+				group.push(el);
+				continue;
+			}
+			flush();
+			group = [el];
+			flush();
+		}
+		flush();
+	};
+
+	let queued = false;
+	const layout = () => {
+		if (queued) return;
+		queued = true;
+		requestAnimationFrame(() => {
+			queued = false;
+			if (!document.body.classList.contains(FULL)) return;
+			document.querySelectorAll(".alt-drawer .at-gtd-pane:is(.active, .show, .form-page)").forEach(place);
+		});
+	};
+
+	// a section, or its tab, shown, hidden, or higher than before
+	const sizes = new ResizeObserver(layout);
+	const update = () => {
+		sizes.disconnect();
+		decided = new WeakMap();
+		if (!document.body.classList.contains(FULL)) return;
+		document.querySelectorAll(".alt-drawer .at-gtd-pane > *").forEach((el) => sizes.observe(el));
+		layout();
+	};
+	window.addEventListener("resize", () => {
+		decided = new WeakMap();
+		layout();
+	});
+	let full = false;
+	new MutationObserver(() => {
+		const now = document.body.classList.contains(FULL);
+		if (now !== full) {
+			full = now;
+			update();
+		}
+	}).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+})();
+
+;/* ---- link_create_keep_scroll.js ---- */
+// "Create a new ..." in a Link field: after Save the form stays where it was, on the same field.
+// For every Link / Dynamic Link field of every form (patched once, on the shared Link control), both with
+// the quick entry dialog and with the full form in the drawer (form_drawer.js, loaded before this file).
+//
+// Frappe notes $(document).scrollTop() when the field opens the new record and scrolls back to it after Save.
+// The desk's document never scrolls (.main-section or the drawer does), so that was always 0: the top.
+// * The real position is noted here instead: the scroll offset and where the field is on screen.
+// * After Save it is held until the form has settled (the value's fetches, refresh, focus), because each
+//   of those can move it. The first wheel, touch, click or key of the user ends that at once.
+// * Only the scroll is touched. Setting the value stays with Frappe's update_calling_link.
+(() => {
+	const ControlLink = frappe.ui.form.ControlLink;
+	const native_update = frappe.ui.form.update_calling_link;
+	if (!ControlLink || !native_update || ControlLink.prototype.alt_keeps_scroll) return;
+	ControlLink.prototype.alt_keeps_scroll = true;
+
+	const SETTLE = 800; // ms without a pending request after the value is set
+	const LIMIT = 5000; // ms after the value is set: never held longer
+	const USER_EVENTS = ["wheel", "touchstart", "mousedown", "keydown"];
+
+	const drawer_of = (frm) => $(frm.wrapper).closest(".page-container.alt-drawer")[0];
+	const scroller_of = (frm) => drawer_of(frm) || document.querySelector(".main-section");
+	const is_shown = (el) => !!el?.getClientRects().length;
+
+	// the field, or its table for a field in a row (rows are drawn again on refresh)
+	const anchor_of = (field) => {
+		const table = field.doc?.parentfield && field.frm.fields_dict[field.doc.parentfield];
+		return (table || field).$wrapper?.[0];
+	};
+	const offset_in = (scroller, el) => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
+	const note_place = (field) => {
+		const { frm } = field;
+		const scroller = scroller_of(frm);
+		const anchor = anchor_of(field);
+		if (!scroller) return null;
+		const accordion = frm.layout?.at_accordion; // alantech_branding formAccordion.js
+		return {
+			frm,
+			docname: frm.docname,
+			anchor,
+			top: scroller.scrollTop,
+			offset: is_shown(anchor) ? offset_in(scroller, anchor) : null,
+			tabs: accordion ? frm.layout.tabs.filter((tab) => accordion.isOpen(tab)) : [],
+			sections: (frm.layout?.sections || []).filter((s) => s.head && s.body && !s.is_collapsed()),
+		};
+	};
+
+	// A new record of the form's own DocType (Employee > Reports To) uses the same form, which then closes
+	// its sections: open again those that were open
+	const reopen = ({ frm, tabs, sections }) => {
+		const accordion = frm.layout.at_accordion;
+		tabs.forEach((tab) => accordion.setOpen(tab, true));
+		sections.forEach((section) => {
+			if (!section.is_collapsed()) return;
+			if (section.at_acc) accordion.collapseSub(section, false);
+			else section.collapse(false);
+			section.expanded_by_user = true;
+		});
+	};
+
+	const put_back = (place) => {
+		const scroller = scroller_of(place.frm);
+		if (!scroller) return;
+		$(scroller).stop(true); // a scroll animation of Frappe, on its way to the top
+		if (place.offset !== null && !is_shown(place.anchor)) reopen(place);
+		// by the field, as the content above it can have become taller or shorter
+		const top =
+			place.offset !== null && is_shown(place.anchor)
+				? scroller.scrollTop + offset_in(scroller, place.anchor) - place.offset
+				: place.top;
+		if (Math.abs(scroller.scrollTop - top) >= 1) scroller.scrollTop = top;
+	};
+
+	const on_screen = ({ frm, docname }) =>
+		window.cur_frm === frm && frm.docname === docname && frappe.get_route()?.[2] === docname && is_shown(frm.wrapper);
+
+	let release = null; // ends the current hold
+
+	// saving: the promise of update_calling_link
+	const hold = (place, saving) => {
+		release?.();
+		let active = true;
+		let arrived = false;
+		let done_at = null;
+		let busy_at = 0;
+
+		const end = () => {
+			active = false;
+			USER_EVENTS.forEach((type) => window.removeEventListener(type, on_user, true));
+			if (release === end) release = null;
+		};
+		const on_user = (e) => e.isTrusted && arrived && end();
+		USER_EVENTS.forEach((type) => window.addEventListener(type, on_user, { capture: true, passive: true }));
+		release = end;
+
+		saving.then(() => (done_at = busy_at = performance.now()), end);
+
+		const step = () => {
+			if (!active) return;
+			if (on_screen(place)) {
+				arrived = true;
+				put_back(place);
+			} else if (arrived) {
+				return end(); // the user is on another page by now
+			}
+			const now = performance.now();
+			if (frappe.request.ajax_count) busy_at = now;
+			if (done_at !== null && (now - busy_at > SETTLE || now - done_at > LIMIT)) return end();
+			requestAnimationFrame(step);
+		};
+		step();
+	};
+
+	const new_doc = ControlLink.prototype.new_doc;
+	ControlLink.prototype.new_doc = function (...args) {
+		const place = this.frm ? note_place(this) : null;
+		const out = new_doc.apply(this, args);
+		const link = frappe._from_link;
+		if (place && link?.field_obj === this) {
+			link.alt_place = place;
+			// Frappe's own scroll back, in the drawer: to the real position, so it has nothing to do
+			if (drawer_of(this.frm)) link.scrollY = place.top;
+		}
+		return out;
+	};
+
+	frappe.ui.form.update_calling_link = function (...args) {
+		const place = frappe._from_link?.alt_place;
+		const saving = Promise.resolve(native_update.apply(this, args));
+		// Frappe leaves _from_link in place when the saved record is not the one the field asked for
+		if (place) hold(place, saving);
+		return saving;
+	};
+})();
+
 ;/* ---- bulk_menus.js ---- */
 // Bulk Actions > Menus: the page's "..." menu (Email, Reload, Duplicate, Customize...) as a submenu, for
 // administrators only (System Manager role, which the Administrator user always has).
-// * Where: saved documents (Edit / Details pages) and the List View. Not on new records, so not in the
-//   New Record drawer (form_drawer.js), and not on Report, Kanban and other views.
-// * A page with its own Bulk Actions (Employee form and list) gets Menus as the last row of it. Other
+// * Where: saved documents (Edit / Details pages) only. Not on new records, so not in the New Record
+//   drawer (form_drawer.js), and not on the List View or any other view: a list has Bulk Actions only
+//   when it adds actions of its own (employee_list.js).
+// * A page with its own Bulk Actions (Employee form) gets Menus as the last row of it. Other
 //   pages have none: one with only Menus is added after their buttons, and it gives way if the page
 //   adds its own later.
 // * The rows are Frappe's, read from the page's "..." menu every time it opens: same labels, sections,
@@ -3759,17 +4116,6 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	};
 
 	$(document).on("form-refresh", (e, frm) => setup(frm?.page, () => !frm.is_new()));
-
-	$(document).on("app_ready", () => {
-		const proto = frappe.views?.ListView?.prototype;
-		if (!proto) return;
-		const set_menu_items = proto.set_menu_items;
-		proto.set_menu_items = function (...args) {
-			const result = set_menu_items.apply(this, args);
-			if (this.view_name === "List") setup(this.page, () => true);
-			return result;
-		};
-	});
 })();
 
 ;/* ---- approval_picker.js ---- */
@@ -3854,7 +4200,8 @@ alantech.approval.pick_next = function (frm, action) {
 		const more = change.lines.length - lines.length;
 		return `<div class="alt-chg__item">
 			<div class="alt-chg__by">${esc(change.by)}</div>
-			<div class="alt-chg__when" title="${esc(frappe.datetime.str_to_user(change.when))}">${max ? esc(comment_when_text(change.when)) : esc(frappe.datetime.str_to_user(change.when))
+			<div class="alt-chg__when" title="${esc(frappe.datetime.str_to_user(change.when))}">${
+				max ? esc(comment_when_text(change.when)) : esc(frappe.datetime.str_to_user(change.when))
 			}${change.via ? ` · ${esc(change.via)}` : ""}</div>
 			${lines.map(line).join("")}
 			${more > 0 ? `<div class="alt-chg__line">${__("and {0} more", [more])}</div>` : ""}
@@ -3905,16 +4252,17 @@ alantech.approval.pick_next = function (frm, action) {
 				if ($after.length) $section.insertAfter($after);
 				else $section.appendTo($side.find(".form-sidebar").first().length ? $side.find(".form-sidebar").first() : $side);
 			})
-			.catch(() => { });
+			.catch(() => {});
 	}
 
 	$(document).on("form-refresh", (e, frm) => frm && frm.doc && show(frm));
 })();
 
 ;/* ---- zoho_items.js ---- */
-// Quotation and Sales Order as in Zoho CRM:
-//   item description as a text box on the drawer's cards (drawer_table_cards.js). In the table it is under
-//   the Product Name (alantech_branding form_card.js; its lines and the columns: css/alantech_desk.css)
+// Item tables of every transaction as in Zoho CRM:
+//   item description as a text box under the Product Name in the drawer's table (drawer_table_cards.js), not a
+//   column of its own. On a saved form it is there too (alantech_branding form_card.js; its lines and the columns: css/alantech_desk.css)
+// Quotation, Sales Order, Deal:
 //   Exchange Rate always shown, 1 and locked for the company's own currency (ERPNext hides it then)
 (() => {
 	if (window.__alt_zoho_items) return;
@@ -3928,7 +4276,11 @@ alantech.approval.pick_next = function (frm, action) {
 		el.innerHTML = frappe.dom.remove_script_and_style(text.replace(/<br\s*\/?>|<\/(p|div|li|h\d|tr)>/gi, "$&\n"));
 		return el.textContent.replace(/\n\s*\n+/g, "\n").trim();
 	};
-	frappe.ui.form.alt_card_text = { "Quotation Item": ["description"], "Sales Order Item": ["description"] };
+	// the child DocTypes with an item and its description: Quotation Item, Sales Invoice Item, Purchase Order Item ...
+	frappe.ui.form.alt_card_text = (doctype) => {
+		const item = frappe.meta.get_docfield(doctype, "item_code");
+		return item?.options === "Item" && frappe.meta.get_docfield(doctype, "description") ? ["description"] : [];
+	};
 	frappe.ui.form.alt_plain_text = plain;
 
 	function show_exchange_rate(frm) {
@@ -4004,6 +4356,128 @@ alantech.approval.pick_next = function (frm, action) {
 	}
 })();
 
+;/* ---- payment_milestones.js ---- */
+// Payment Terms Template with "Percentage Entered by User" (setup/payment_milestones.py): its milestones come with
+// 0% and the user types the percentages in the Payment Schedule. Here: the amount of a row as soon as its
+// percentage is typed, what is still missing to 100% above the table, and the typed percentages kept when the
+// document's date changes (ERPNext loads the template again then).
+(() => {
+	const TEMPLATE = "Payment Terms Template";
+	const DONE = "Total 100%. Milestones at 0% are removed on saving.";
+	const known = {};
+	const by_user = (template) => {
+		if (!template) return Promise.resolve(false);
+		return (known[template] ??= frappe.db
+			.get_value(TEMPLATE, template, "alt_user_percentage")
+			.then(({ message }) => !!cint(message?.alt_user_percentage), () => false));
+	};
+	const date_of = (frm) => frm.doc.transaction_date || frm.doc.posting_date;
+	const remember = (frm) => {
+		frm.__alt_milestones = { doc: frm.docname, template: frm.doc.payment_terms_template, date: date_of(frm) };
+	};
+
+	function show_total(frm) {
+		const field = frm.fields_dict.payment_terms_template;
+		if (!field) return;
+		const template = frm.doc.payment_terms_template;
+		by_user(template).then((yes) => {
+			if (template !== frm.doc.payment_terms_template) return;
+			let text = "";
+			if (yes && !frm.doc.docstatus) {
+				const total = flt((frm.doc.payment_schedule || []).reduce((sum, row) => sum + flt(row.invoice_portion), 0), 2);
+				const unused = (frm.doc.payment_schedule || []).some((row) => !flt(row.invoice_portion));
+				if (total === 100) text = unused ? __(DONE) : "";
+				else if (total < 100) text = __("Enter the percentage of each milestone below. Total {0}%, {1}% left.", [total, flt(100 - total, 2)]);
+				else text = __("Total {0}%: {1}% too much.", [total, flt(total - 100, 2)]);
+			}
+			// the amount follows from the percentage
+			const grid = frm.fields_dict.payment_schedule?.grid;
+			const locked = yes ? 1 : 0;
+			if (grid && (frm.__alt_amount_locked || 0) !== locked) {
+				frm.__alt_amount_locked = locked;
+				grid.update_docfield_property("payment_amount", "read_only", locked);
+				grid.refresh();
+			}
+			const $table = frm.fields_dict.payment_schedule?.$wrapper;
+			$table?.siblings(".alt-ms-total").remove();
+			if (text && $table) {
+				$('<div class="alt-ms-total"></div>').text(text).toggleClass("is-done", text === __(DONE)).insertBefore($table);
+			}
+		});
+	}
+
+	function set_amount(frm, row) {
+		const total = flt(frm.doc.rounded_total || frm.doc.grand_total);
+		const base = flt(frm.doc.base_rounded_total || frm.doc.base_grand_total);
+		const portion = flt(row.invoice_portion) / 100;
+		row.payment_amount = flt(total * portion, precision("payment_amount", row));
+		row.base_payment_amount = flt(base * portion, precision("base_payment_amount", row));
+		row.outstanding = row.payment_amount;
+		row.base_outstanding = row.base_payment_amount;
+	}
+
+	// ERPNext's handler, also called by it when the date changes
+	function wrap(frm) {
+		const original = frm.cscript.payment_terms_template;
+		if (!original || original.__alt) return;
+		frm.cscript.payment_terms_template = function (...args) {
+			const { template, date, doc } = frm.__alt_milestones || {};
+			const rows = frm.doc.payment_schedule || [];
+			const same = doc === frm.docname && template && template === frm.doc.payment_terms_template && rows.length;
+			if (!same) {
+				remember(frm);
+				return original.apply(this, args);
+			}
+			by_user(template).then((yes) => {
+				if (!yes) {
+					remember(frm);
+					return original.apply(this, args);
+				}
+				const days = moment(date_of(frm)).diff(moment(date), "days");
+				rows.forEach((row) => {
+					if (row.due_date && days) row.due_date = moment(row.due_date).add(days, "days").format("YYYY-MM-DD");
+				});
+				remember(frm);
+				frm.refresh_field("payment_schedule");
+			});
+		};
+		frm.cscript.payment_terms_template.__alt = true;
+	}
+
+	const events = {
+		refresh(frm) {
+			wrap(frm);
+			if ((frm.doc.payment_schedule || []).length || !frm.doc.payment_terms_template) remember(frm);
+			show_total(frm);
+		},
+		payment_terms_template(frm) {
+			show_total(frm);
+		},
+	};
+	for (const doctype of ["Quotation", "Sales Order", "Sales Invoice"]) frappe.ui.form.on(doctype, events);
+
+	frappe.ui.form.on("Payment Schedule", {
+		invoice_portion(frm, cdt, cdn) {
+			const template = frm.doc.payment_terms_template;
+			by_user(template).then((yes) => {
+				const row = locals[cdt]?.[cdn];
+				if (!yes || !row) return;
+				set_amount(frm, row);
+				frm.refresh_field("payment_schedule");
+				show_total(frm);
+			});
+		},
+		payment_schedule_remove: show_total,
+		payment_schedule_add: show_total,
+	});
+
+	frappe.ui.form.on(TEMPLATE, {
+		after_save(frm) {
+			delete known[frm.docname];
+		},
+	});
+})();
+
 ;/* ---- industry_colors.js ---- */
 // Industry in its colour (Industry Type > Colour, setup/industry_colors.py), as in Zoho CRM: a coloured label in
 // the lists, a dot in the Industry dropdown and in the field. One style sheet, made from the colours.
@@ -4024,7 +4498,7 @@ alantech.approval.pick_next = function (frm, action) {
 			.join("\n");
 		if (!style.isConnected) document.head.append(style);
 	};
-	const load = () => frappe.xcall("alantech_erp.setup.industry_colors.get_colors").then(draw, () => { });
+	const load = () => frappe.xcall("alantech_erp.setup.industry_colors.get_colors").then(draw, () => {});
 
 	$(document).on("startup", load);
 	if (frappe.app) load();
@@ -4068,34 +4542,64 @@ alantech.approval.pick_next = function (frm, action) {
 	};
 })();
 
+;/* ---- country_dropdown.js ---- */
+// Country fields (Link to Country): the dropdown lists every country, not only the first ones (Afghanistan ...).
+// Frappe asks the server for "Link Field Results Limit" rows (10, at most 50) and draws at most 99.
+// Typing narrows the list to the matching countries. Other Link fields keep Frappe's behaviour.
+(() => {
+	const Link = frappe.ui.form.ControlLink;
+	if (!Link || Link.prototype.alt_all_countries) return;
+	Link.prototype.alt_all_countries = true;
+
+	const ALL = 1000; // more than there are countries
+	const is_country = (control) => control.df?.fieldtype === "Link" && control.df.options === "Country";
+
+	const search_args = Link.prototype.get_search_args;
+	Link.prototype.get_search_args = function (...args) {
+		const out = search_args.apply(this, args);
+		if (out && is_country(this)) out.page_length = ALL;
+		return out;
+	};
+
+	const setup = Link.prototype.setup_awesomeplete;
+	Link.prototype.setup_awesomeplete = function (...args) {
+		const out = setup.apply(this, args);
+		if (is_country(this) && this.awesomplete) {
+			this.awesomplete.maxItems = ALL;
+			// the full list is still loaded while a search is on its way: show only its matches.
+			// "Create a new" and "Advanced Search" always stay
+			this.awesomplete.filter = (item, text) => {
+				const term = String(text || "").trim().toLowerCase();
+				if (!term || String(item.value).endsWith("__link_option")) return true;
+				return [item.label, item.value].some((v) => String(v || "").toLowerCase().includes(term));
+			};
+		}
+		return out;
+	};
+})();
+
 ;/* ---- drawer_table_cards.js ---- */
-// Child tables in the new-record drawer (form_drawer.js) as stacked cards, no sideways scrolling.
+// Child tables in the new-record drawer (form_drawer.js), drawn like the table of the Edit / View page.
 // Every Table field of a form shown in the drawer gets, in place of Frappe's grid:
-//   toolbar   the table's picker ("+ Add Asset", see PICKERS below; else Frappe's Add Multiple
-//             when the grid has it), the Button fields of the table's section (e.g. Get Assets Held by
-//             Employee, moved here from above the table), Clear all
-//   empty     a "No assets added yet" box saying how to add rows
-//   card      # · title (a "... Name" field, e.g. Asset Name) · ID chip (the row's main Link, e.g. the
-//             Asset) · delete (after a confirmation when the child DocType has grid_row_views.js'
-//             row_delete option); a muted line of the read-only details (Location, Warranty...); then the
-//             fields in 3 columns: read-only numbers as badges, editable fields as real Frappe controls
-//             (numbers with − / +), long text full width. depends_on is followed (doc = row,
-//             parent = the form), so Damage Details appears once Condition is Damaged.
-//             Asset) · edit · delete. Compact by default: only the fields ticked In List View on the
-//             child DocType (Customize Form), the read-only details (Location, Warranty...) on a muted
-//             line, the rest in 3 columns: read-only values as badges, editable fields as real Frappe
-//             controls (numbers with − / +), long text full width.
-//             Edit (pencil) expands that card to every field of the row, in the DocType's order under
-//             its section headings; the same button makes it compact again. A red dot on the pencil:
-//             a required field that only the expanded card shows is still empty.
-//             depends_on is followed (doc = row, parent = the form), so Damage Details appears once
-//             Condition is Damaged; mandatory_depends_on and read_only_depends_on too.
+//   toolbar   the table's label and "{n} items", the table's picker ("+ Add Asset", see PICKERS below;
+//             else Frappe's Add Multiple when the grid has it), the Button fields of the table's section
+//             (e.g. Get Assets Held by Employee, moved here from above the table), Clear all
+//   header    No. · one column per field ticked In List View on the child DocType (Customize Form), in
+//             the DocType's order. Shown for an empty table too, over a "No assets added yet" box
+//   row       read-only values as text, editable fields as real Frappe controls that are flat until the
+//             row is hovered or focused (numbers with − / +). Rich text and code show as one line of
+//             text; a click opens the row's fields on it. A field whose depends_on does not hold for the
+//             row leaves its cell empty.
+//             Edit (pencil) opens every field of the row under it, in the DocType's order under its
+//             section headings; the same button closes them again. A red dot on the pencil: a required
+//             field that has no input in the row itself is still empty.
+//             Delete: after a confirmation when the child DocType has grid_row_views.js' row_delete
+//             option. depends_on, mandatory_depends_on and read_only_depends_on are followed
+//             (doc = row, parent = the form).
 //   footer    Line Items, the total of the quantity column, "+ Pick more assets" (picker) or "+ Add row"
-// Rows: from 768px up the cards are compact rows of one table, the labels once above them (row_layout). Every
-// column fits the panel's width: what does not is on a small line under the row (read-only details first), long
-// text on its own line with its label as placeholder; the item description in the Product Name column, under it. The expanded row is a card as above;
-// on a phone all of them are.
-// Cards only: no switch back to Frappe's table inside the drawer.
+// A table wider than the drawer scrolls sideways inside its frame; No. and the row actions stay put.
+// Item tables (card_text) are compact instead (.is-fit): every column fits the drawer, the inputs always show
+// their boxes, − / + are on quantities only.
 // PICKERS: a form script registers how rows of a child DocType are picked, e.g.
 //   (frappe.ui.form.alt_table_pickers ||= {})["Employee Asset Handover Item"] = {
 //     label, more_label, total_label, empty(frm) -> html, pick(frm, grid),
@@ -4112,7 +4616,8 @@ alantech.approval.pick_next = function (frm, action) {
 	const picker_of = (grid) => pickers()[grid.df.options];
 	const NUMERIC = ["Int", "Float", "Currency", "Percent"];
 	const LONG = ["Small Text", "Text", "Long Text", "Text Editor", "Code"];
-	const META_TYPES = ["Data", "Link", "Date", "Datetime", "Select", "Dynamic Link", "Read Only"];
+	// too tall for a table row: shown as text there, edited in the opened row
+	const BLOCK = ["Text Editor", "HTML Editor", "Markdown Editor", "Code", "JSON", "Signature", "Geolocation", "Barcode"];
 	const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
 
 	const in_drawer = (frm) =>
@@ -4147,12 +4652,14 @@ alantech.approval.pick_next = function (frm, action) {
 
 	// Which fields go where. Worked out on every draw from the row's docfields, so properties changed by
 	// a form script (hidden, read_only, options...) are followed.
-	//   compact: title, main_link, meta and cells, In List View fields only
-	//   all:     every field of the row, each with the Section / Tab Break it is under
+	//   listed:    the table's columns, In List View fields only
+	//   main_link: the row's main Link (e.g. the Asset)
+	//   under:     shown in the main Link's cell, below it (the item description)
+	//   all:       every field of the row, each with the Section / Tab Break it is under
 	function plan(grid, row) {
 		const { frm } = grid;
 		const docfields =
-			grid.grid_rows_by_docname?.[row.name]?.docfields || grid.docfields || frappe.meta.get_docfields(grid.df.options);
+			grid.grid_rows_by_docname?.[row?.name]?.docfields || grid.docfields || frappe.meta.get_docfields(grid.df.options);
 		const all = [];
 		let section = null;
 		for (const df of docfields) {
@@ -4164,74 +4671,59 @@ alantech.approval.pick_next = function (frm, action) {
 			) all.push({ df, section });
 		}
 		// and the text boxes a script asks for (zoho_items.js: the item description)
-		const text = frappe.ui.form.alt_card_text?.[grid.df.options] || [];
+		const text = card_text(grid.df.options);
 		const listed = all.map(({ df }) => df).filter((df) => in_list(df, grid) || text.includes(df.fieldname));
-		const main_link = listed.find((df) => df.fieldtype === "Link" && df.reqd) || listed.find((df) => df.fieldtype === "Link");
-		const title = listed.find((df) => df.read_only && ["Data", "Read Only"].includes(df.fieldtype) && /(_name|title)$/.test(df.fieldname));
-		const meta = [], cells = [];
-		for (const df of listed) {
-			if (df === title) continue;
-			// the main Link is the chip beside the title once it is set
-			if (df === main_link && title && row[title.fieldname] && row[df.fieldname]) continue;
-			if (df.read_only && !df.read_only_depends_on && META_TYPES.includes(df.fieldtype)) meta.push(df);
-			else cells.push(df);
-		}
-		return { all, listed, main_link, title, meta, cells };
+		const main_link =
+			(text.length && listed.find((df) => df.fieldname === "item_code")) ||
+			listed.find((df) => df.fieldtype === "Link" && df.reqd) || listed.find((df) => df.fieldtype === "Link");
+		// under the main Link in its cell, not in a column
+		const under = main_link ? listed.filter((df) => text.includes(df.fieldname)) : [];
+		return { all, listed: listed.filter((df) => !under.includes(df)), main_link, under };
 	}
 
-	/* ---- rows: one line per row, one header line */
-	const wide_screen = window.matchMedia("(min-width: 768px)");
-	const WIDTH = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 80, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
-	// a quantity to type has its − / + in the row too
-	const is_qty = (df) => ["Int", "Float"].includes(df.fieldtype) && !df.read_only && /qty|quantity/.test(df.fieldname);
-	const width_of = (df) => (is_qty(df) ? 104 : WIDTH[df.fieldtype] || 105);
-	const EDITORS = ["Text Editor", "Code", "HTML Editor", "Markdown Editor"];
-	const LEAD_WIDTH = 150;
-	const TEXT_WIDTH = 200; // with the description under it
-
-	// {lead, cols: [df], lines: [df], facts: [df], text: [fieldname], main: the column the text is under,
-	// width(df)} for all rows of the table; null: draw cards
-	function row_layout(grid, rows, $host) {
-		if (!wide_screen.matches || !rows.length) return null;
-		const { frm } = grid;
-		const plans = rows.map((row) => plan(grid, row));
-		const { title, main_link } = plans[0];
-		// "Item Name (ITEM-001)" is one column, headed as the Link
-		const lead = title && rows.some((row) => row[title.fieldname]) ? main_link || title : null;
-		const text = frappe.ui.form.alt_card_text?.[grid.df.options] || [];
-		const cols = [], lines = [], facts = [];
-		for (const df of plans[0].listed) {
-			if (df === title || df === lead) continue;
-			if (!rows.some((row, i) => visible(plans[i].listed.find((d) => d.fieldname === df.fieldname) || df, row, frm))) continue;
-			(text.includes(df.fieldname) || EDITORS.includes(df.fieldtype) ? lines : cols).push(df);
-		}
-		const room = ($host[0].clientWidth || 700) - 96;
-		const lead_width = lines.some((df) => text.includes(df.fieldname)) ? TEXT_WIDTH : LEAD_WIDTH;
-		const width = (df) => (df === main_link && lead_width === TEXT_WIDTH ? TEXT_WIDTH : width_of(df));
-		const need = () => cols.reduce((sum, df) => sum + width(df) + 6, lead ? lead_width + 6 : 0);
-		const take_out = (test, to) => {
-			for (let i = cols.length - 1; i >= 0 && need() > room; i--) if (test(cols[i])) to.unshift(...cols.splice(i, 1));
-		};
-		take_out((df) => df.read_only && META_TYPES.includes(df.fieldtype), facts);
-		take_out((df) => LONG.includes(df.fieldtype), lines);
-		const main = lead ? 0 : Math.max(0, cols.indexOf(main_link));
-		return { lead, lead_width, width, cols, lines, facts, text, main };
+	// The header's columns: a field listed for any row, in the DocType's order (a script may hide a field
+	// on some rows only). The table's own docfields give the labels (e.g. "Amount (INR)").
+	function columns(grid, plans) {
+		const by_name = new Map();
+		const reqd = new Set();
+		plans.forEach((p) => p.listed.forEach((df) => {
+			if (!by_name.has(df.fieldname)) by_name.set(df.fieldname, df);
+			if (df.reqd) reqd.add(df.fieldname);
+		}));
+		const own = new Map((grid.docfields || []).map((df, i) => [df.fieldname, { df, i }]));
+		const at = (name) => own.get(name)?.i ?? Infinity;
+		return [...by_name.values()]
+			.sort((a, b) => (at(a.fieldname) === at(b.fieldname) ? 0 : at(a.fieldname) - at(b.fieldname)))
+			.map((df) => ({
+				fieldname: df.fieldname,
+				fieldtype: df.fieldtype,
+				label: __(own.get(df.fieldname)?.df.label || df.label || ""),
+				reqd: reqd.has(df.fieldname),
+				w: fit_width(df, plans[0]),
+				size: size_of(df) + (plans.some((p) => p.under.length && p.main_link?.fieldname === df.fieldname) ? " has-under" : ""),
+			}));
 	}
 
-	function render_head(grid, $host, rows, layout) {
-		$host.toggleClass("alt-tc-rows", !!layout);
-		const $h = $host.find(".alt-tc__cols");
-		if (!layout) return $h.empty();
-		const { lead, lead_width, width, cols } = layout;
-		const tracks = [...(lead ? [lead_width] : []), ...cols.map(width)].map((w) => `minmax(0, ${w}fr)`);
-		$host[0].style.setProperty("--alt-tc-tracks", tracks.join(" "));
-		const head = (df) => {
-			const star = rows.some((row) => !read_only(df, row, grid) && required(df, row, grid.frm));
-			const label = esc(__(df.label)).trim();
-			return `<span class="${is_qty(df) ? "is-qty" : NUMERIC.includes(df.fieldtype) ? "is-num" : ""}" title="${label}">${label}${star ? '&nbsp;<i class="text-danger">*</i>' : ""}</span>`;
-		};
-		$h.html(`<span>#</span>${[...(lead ? [lead] : []), ...cols].map(head).join("")}`);
-	}
+	// the text boxes a script asks for in a table (zoho_items.js)
+	const card_text = (doctype) => frappe.ui.form.alt_card_text?.(doctype) || [];
+
+	// edited in the opened row only, unless a script asks for it as a text box
+	const is_block = (df, grid) =>
+		BLOCK.includes(df.fieldtype) && !card_text(grid.df.options).includes(df.fieldname);
+
+	// width of a column in an item table, in px at the drawer's width; it shrinks to 90% before the table scrolls
+	const FIT = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 80, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
+	const is_qty = (df) => ["Int", "Float"].includes(df.fieldtype) && /qty|quantity/.test(df.fieldname);
+	const fit_width = (df, p) =>
+		p.under.length && df.fieldname === p.main_link?.fieldname ? 195
+			: is_qty(df) ? 104 : /uom/.test(df.fieldname) ? 72 : FIT[df.fieldtype] || 105;
+
+	// column width and alignment (CSS: .is-num, .is-step, .is-check, .is-text)
+	const size_of = (df) =>
+		["Int", "Float"].includes(df.fieldtype) ? "is-num is-step"
+			: NUMERIC.includes(df.fieldtype) ? "is-num"
+			: df.fieldtype === "Check" ? "is-check"
+			: [...LONG, ...BLOCK, "Link", "Dynamic Link"].includes(df.fieldtype) ? "is-text" : "";
 
 	// the quantity column totalled in the footer
 	const qty_field = (grid) =>
@@ -4248,6 +4740,7 @@ alantech.approval.pick_next = function (frm, action) {
 		control.classList.toggle("alt-tc-cards", on);
 		if (!on) {
 			host?.remove();
+			grid.__alt_tc?.resize?.disconnect();
 			control.classList.remove("alt-tc-on", "alt-tc-same-label");
 			moved_buttons(grid).forEach((c) => c.$wrapper?.removeClass("alt-tc-moved"));
 			return;
@@ -4264,11 +4757,22 @@ alantech.approval.pick_next = function (frm, action) {
 		if (!$host) {
 			$host = $(`<div class="alt-tc">
 				<div class="alt-tc__bar"></div>
-				<div class="alt-tc__cols" aria-hidden="true"></div>
-				<div class="alt-tc__list"></div>
+				<div class="alt-tc__frame">
+					<div class="alt-tc__row alt-tc__thead"></div>
+					<div class="alt-tc__list"></div>
+				</div>
 				<div class="alt-tc__foot"></div>
 			</div>`).appendTo(control);
 			st.cards = new Map();
+			// an opened row's fields are as wide as the frame, however wide the table is
+			const frame = $host.find(".alt-tc__frame")[0];
+			st.resize?.disconnect();
+			st.resize = new ResizeObserver(() => {
+				frame.style.setProperty("--alt-tc-w", `${frame.clientWidth}px`);
+				frame.classList.toggle("is-scroll", frame.scrollWidth > frame.clientWidth); // room above the scrollbar
+			});
+			st.resize.observe(frame);
+			st.resize.observe(frame.querySelector(".alt-tc__thead")); // as wide as the columns
 		}
 		render_actions(grid, $host);
 		render_cards(grid, $host, st);
@@ -4305,6 +4809,15 @@ alantech.approval.pick_next = function (frm, action) {
 		const frm = grid.frm;
 		const $a = $host.find(".alt-tc__bar").empty();
 		const picker = picker_of(grid);
+		const n = (grid.get_data() || []).length;
+		const same_label = $a.closest(".alt-tc-same-label").length; // the section heading names the table
+		// an in-place-edit table keeps Frappe's own label above it (grid_row_views.js leaves it alone)
+		const label = !same_label && !grid.df.in_place_edit && __(grid.df.label || "");
+		if (label) $(`<span class="alt-tc__heading${grid.df.reqd ? " reqd" : ""}"></span>`).text(label).appendTo($a);
+		if (!picker?.hide_line_items) {
+			$('<span class="alt-rv-count"></span>').text(n === 1 ? __("1 item") : __("{0} items", [n])).appendTo($a);
+		}
+		$('<span class="alt-tc__spacer"></span>').appendTo($a);
 		if (can_add(grid)) {
 			if (picker) {
 				$(`<button type="button" class="alt-tc__btn alt-tc__btn--primary">${plus}${esc(picker.label || __("Add Multiple"))}</button>`)
@@ -4324,8 +4837,7 @@ alantech.approval.pick_next = function (frm, action) {
 				.on("click", () => frm.script_manager.trigger(ctrl.df.fieldname, frm.doctype, frm.docname))
 				.appendTo($a);
 		});
-		$('<span class="alt-tc__spacer"></span>').appendTo($a);
-		if ((grid.get_data() || []).length && can_delete(grid)) {
+		if (n && can_delete(grid)) {
 			$(`<button type="button" class="alt-tc__link">${__("Clear all")}</button>`)
 				.on("click", () => frappe.confirm(__("Remove all rows of {0}?", [__(grid.df.label)]), () => {
 					frm.clear_table(grid.df.fieldname);
@@ -4339,8 +4851,13 @@ alantech.approval.pick_next = function (frm, action) {
 	function render_cards(grid, $host, st) {
 		const rows = grid.get_data() || [];
 		const list = $host.find(".alt-tc__list")[0];
-		const layout = row_layout(grid, rows, $host);
-		render_head(grid, $host, rows, layout);
+		const plans = new Map(rows.map((row) => [row.name, plan(grid, row)]));
+		const cols = columns(grid, rows.length ? [...plans.values()] : [plan(grid, null)]);
+		const fit = card_text(grid.df.options).length > 0;
+		const frame = $host.find(".alt-tc__frame")[0];
+		frame.classList.toggle("is-fit", fit);
+		if (fit) frame.style.setProperty("--alt-tc-min", `${104 + cols.reduce((sum, c) => sum + c.w * 0.9, 0)}px`);
+		render_header($host, cols);
 		// cards of removed rows go; existing cards are kept (a control being typed in keeps its focus)
 		for (const [name, card] of st.cards) {
 			if (!rows.some((r) => r.name === name)) {
@@ -4355,12 +4872,20 @@ alantech.approval.pick_next = function (frm, action) {
 				st.cards.set(row.name, card);
 			}
 			if (list.children[i] !== card.el) list.insertBefore(card.el, list.children[i] || null);
-			update_card(grid, row, card, i, layout);
+			update_card(grid, row, card, i, plans.get(row.name), cols);
 		});
 		if (!rows.length) {
 			list.querySelector(".alt-tc__empty")?.remove();
 			list.insertAdjacentHTML("beforeend", empty_html(grid));
 		} else list.querySelector(".alt-tc__empty")?.remove();
+	}
+
+	function render_header($host, cols) {
+		const html = `<div class="alt-tc__no">${__("No.")}</div>
+			${cols.map((c) => `<div class="alt-tc__td ${c.size}" style="--w: ${c.w}" title="${esc(c.label)}"><span class="${c.reqd ? "reqd" : ""}">${esc(c.label)}</span></div>`).join("")}
+			<div class="alt-tc__acts"></div>`;
+		const head = $host.find(".alt-tc__thead")[0];
+		if (head.__html !== html) head.innerHTML = head.__html = html;
 	}
 
 	function empty_html(grid) {
@@ -4379,13 +4904,13 @@ alantech.approval.pick_next = function (frm, action) {
 	function make_card(grid, row) {
 		const el = document.createElement("div");
 		el.className = "alt-tc__card";
-		el.innerHTML = `<div class="alt-tc__head">
-				<span class="alt-tc__idx"></span>
-				<div class="alt-tc__title"><span class="alt-tc__name"></span><span class="alt-tc__chip"></span></div>
-				<button type="button" class="alt-tc__edit"></button>
-				<button type="button" class="alt-tc__del" title="${esc(__("Remove"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
+		el.innerHTML = `<div class="alt-tc__row">
+				<div class="alt-tc__no"></div>
+				<div class="alt-tc__acts">
+					<button type="button" class="alt-tc__edit"></button>
+					<button type="button" class="alt-tc__del" title="${esc(__("Remove"))}" aria-label="${esc(__("Remove"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
+				</div>
 			</div>
-			<div class="alt-tc__meta"></div>
 			<div class="alt-tc__grid"></div>`;
 		el.querySelector(".alt-tc__del").addEventListener("click", () => {
 			const grid_row = grid.grid_rows_by_docname?.[row.name];
@@ -4395,7 +4920,7 @@ alantech.approval.pick_next = function (frm, action) {
 				frappe.confirm(__("Are you sure you want to delete this row?"), () => grid_row.remove());
 			} else grid_row.remove();
 		});
-		const card = { el, controls: {}, heads: {}, open: false };
+		const card = { el, cells: {}, controls: {}, heads: {}, open: false };
 		el.querySelector(".alt-tc__edit").addEventListener("click", () => {
 			card.open = !card.open;
 			sync(grid);
@@ -4403,45 +4928,41 @@ alantech.approval.pick_next = function (frm, action) {
 		return card;
 	}
 
-	function update_card(grid, row, card, i, layout) {
+	function update_card(grid, row, card, i, p, cols) {
 		const { frm } = grid;
-		const p = plan(grid, row);
 		const el = card.el;
 		el.classList.toggle("is-open", card.open);
-		el.querySelector(".alt-tc__idx").textContent = row.idx || i + 1;
-		const title = p.title && row[p.title.fieldname];
-		const link = p.main_link && row[p.main_link.fieldname];
-		el.querySelector(".alt-tc__name").textContent = title || link || __("Row {0}", [row.idx || i + 1]);
-		const chip = el.querySelector(".alt-tc__chip");
-		chip.textContent = title && link ? link : "";
-		chip.hidden = !(title && link);
+		el.querySelector(".alt-tc__no").textContent = row.idx || i + 1;
 		el.querySelector(".alt-tc__del").hidden = !can_delete(grid);
 
-		const in_row = layout && !card.open;
-		const has = (list) => (df) => list.some((d) => d.fieldname === df.fieldname);
-		const shown = (list) => p.listed.filter((df) => has(list)(df) && visible(df, row, frm));
-		const titled = !!(p.title && row[p.title.fieldname]);
-		el.classList.toggle("is-titled", titled);
-		// the Link itself, in the first column, while the row has no name yet
-		const first = in_row && layout.lead && !titled ? shown([layout.lead]).filter((df) => df === p.main_link) : [];
-		const compact = in_row
-			? [...first, ...shown(layout.cols), ...shown(layout.lines)]
-			: p.cells.filter((df) => visible(df, row, frm));
-		const meta = in_row ? shown(layout.facts) : p.meta.filter((df) => visible(df, row, frm));
+		const shown = p.listed.filter((df) => visible(df, row, frm));
+		const under = p.under.filter((df) => visible(df, row, frm));
 		// as in Frappe's row form, a section's depends_on covers its fields; an In List View field
-		// follows its own only (as in the table), so expanding a card never takes a field away
+		// follows its own only (as in the table), so opening a row never takes a field away
 		const full = p.all.filter(({ df, section }) =>
 			visible(df, row, frm) && (!section || in_list(df, grid) || visible(section, row, frm)));
-		render_edit(grid, row, card, full, compact);
+		render_edit(grid, row, card, full, [...shown, ...under].filter((df) => !is_block(df, grid)));
 
-		// read-only details on one line; the expanded card has them among its fields
-		el.querySelector(".alt-tc__meta").innerHTML = card.open ? "" : meta
-			.map((df) => {
-				const value = row[df.fieldname];
-				const html = value == null || value === "" ? "—" : frappe.format(value, df, { inline: true }, row);
-				return `<span class="alt-tc__fact" title="${esc(__(df.label))}"><span class="alt-tc__fact-label">${esc(__(df.label))}:</span> ${html}</span>`;
-			})
-			.join("");
+		// the table row. While its fields are open below, its cells only show the values: one input per field
+		const line = el.querySelector(".alt-tc__row");
+		const cells = cols.map((col) => {
+			const df = shown.find((f) => f.fieldname === col.fieldname);
+			const text = !!df && df.fieldtype !== "Button" && (card.open || is_block(df, grid));
+			const key = df ? `${cell_key(grid, row, df)}${text}` : "";
+			let cell = card.cells[col.fieldname];
+			if (!cell || cell.key !== key) {
+				cell = card.cells[col.fieldname] = df ? make_cell(grid, row, df, { card, text }) : blank_cell();
+				cell.key = key;
+			}
+			cell.el.classList.add("alt-tc__td", ...col.size.split(" ").filter(Boolean));
+			cell.el.style.setProperty("--w", col.w);
+			cell.el.classList.toggle("is-qty", is_qty(col));
+			cell.el.classList.toggle("is-main", !!df && df === p.main_link);
+			cell.update(row);
+			if (df && df === p.main_link) put_under(grid, row, card, cell, card.open ? [] : under);
+			return cell.el;
+		});
+		place(line, [line.querySelector(".alt-tc__no"), ...cells, line.querySelector(".alt-tc__acts")]);
 
 		const want = [];
 		const add_cell = (df) => {
@@ -4452,19 +4973,6 @@ alantech.approval.pick_next = function (frm, action) {
 				cell.key = key;
 			}
 			cell.update(row);
-			let column = "", line = "", tip = "";
-			if (in_row) {
-				const at = layout.cols.findIndex((d) => d.fieldname === df.fieldname);
-				const below = layout.lines.findIndex((d) => d.fieldname === df.fieldname);
-				const lead = layout.lead ? 1 : 0;
-				column = below >= 0 ? (layout.text.includes(df.fieldname) ? String(2 + layout.main) : "2 / -3") : String(2 + (at < 0 ? 0 : at + lead));
-				line = String(below >= 0 ? 2 + below : 1);
-				if (below < 0 && !["Check", "Button"].includes(df.fieldtype)) tip = String(row[df.fieldname] ?? "");
-				cell.el.classList.toggle("is-right", at >= layout.cols.length / 2);
-			}
-			cell.el.style.gridColumn = column;
-			cell.el.style.gridRow = line;
-			cell.el.title = tip;
 			want.push(cell.el);
 		};
 		if (card.open) {
@@ -4476,22 +4984,24 @@ alantech.approval.pick_next = function (frm, action) {
 				}
 				add_cell(df);
 			});
-		} else compact.forEach(add_cell);
+		}
+		place(el.querySelector(".alt-tc__grid"), want);
+	}
 
-		// only nodes that are new or out of place are touched: focus stays where the user is typing
-		const gridEl = el.querySelector(".alt-tc__grid");
-		[...gridEl.children].forEach((node) => !want.includes(node) && node.remove());
+	// only nodes that are new or out of place are touched: focus stays where the user is typing
+	function place(parent, want) {
+		[...parent.children].forEach((node) => !want.includes(node) && node.remove());
 		want.forEach((node, k) => {
-			if (gridEl.children[k] !== node) gridEl.insertBefore(node, gridEl.children[k] || null);
+			if (parent.children[k] !== node) parent.insertBefore(node, parent.children[k] || null);
 		});
 	}
 
-	function render_edit(grid, row, card, full, compact) {
+	function render_edit(grid, row, card, full, inline) {
 		const btn = card.el.querySelector(".alt-tc__edit");
 		const missing = card.open ? [] : full
 			.map(({ df }) => df)
 			.filter((df) =>
-				!compact.includes(df) && required(df, row, grid.frm) && !read_only(df, row, grid) &&
+				!inline.includes(df) && required(df, row, grid.frm) && !read_only(df, row, grid) &&
 				!frappe.model.has_value(row.doctype, row.name, df.fieldname))
 			.map((df) => __(df.label));
 		let label = card.open ? __("Show less") : editable(grid) ? __("Edit all fields") : __("View all fields");
@@ -4522,10 +5032,74 @@ alantech.approval.pick_next = function (frm, action) {
 	const cell_key = (grid, row, df) =>
 		JSON.stringify([df.fieldtype, df.label, df.options, read_only(df, row, grid), required(df, row, grid.frm)]);
 
-	function make_cell(grid, row, df) {
+	// the item description below the item, in the same cell
+	function put_under(grid, row, card, cell, fields) {
+		const old = [...cell.el.querySelectorAll(":scope > .alt-tc__under")];
+		const keep = fields.map((df) => {
+			const name = `under:${df.fieldname}`;
+			const key = cell_key(grid, row, df);
+			let part = card.cells[name];
+			if (!part || part.key !== key) {
+				part = card.cells[name] = make_cell(grid, row, { ...df, placeholder: df.placeholder || __(df.label) }, { card });
+				part.key = key;
+				part.el.classList.add("alt-tc__under");
+			}
+			if (part.el.parentElement !== cell.el) cell.el.appendChild(part.el);
+			part.update(row);
+			return part.el;
+		});
+		old.forEach((el) => !keep.includes(el) && el.remove());
+	}
+
+	const blank_cell = () => ({ el: document.createElement("div"), update() {} });
+
+	// a value as one line of text in the table row
+	function text_html(df, row) {
+		const v = row[df.fieldname];
+		if (df.fieldtype === "Check") {
+			return `<div class="frappe-control" data-fieldtype="Check"><div class="checkbox"><label><input type="checkbox" disabled${cint(v) ? " checked" : ""}></label></div></div>`;
+		}
+		if (v == null || v === "") return '<span class="alt-tc__dash">—</span>';
+		if (df.fieldtype === "Password") return "••••••";
+		if (["Signature", "Geolocation"].includes(df.fieldtype)) return esc(__("Set"));
+		if ([...LONG, ...BLOCK].includes(df.fieldtype)) {
+			const text = String(v);
+			const rich = ["Text Editor", "HTML Editor"].includes(df.fieldtype) || /<[a-z][^>]*>/i.test(text);
+			// parsed in an inert document: nothing in the value runs or loads
+			return esc(rich ? new DOMParser().parseFromString(text, "text/html").body.textContent : text);
+		}
+		return frappe.format(v, df, { inline: true }, row);
+	}
+
+	// opt (table row only): card, text = show the value, no input
+	function make_cell(grid, row, df, opt) {
+		if (opt && (opt.text || (df.fieldtype !== "Button" && read_only(df, row, grid)))) {
+			const el = document.createElement("div");
+			el.className = "alt-tc__cell";
+			el.dataset.fieldname = df.fieldname;
+			const block = is_block(df, grid) && !read_only(df, row, grid);
+			el.innerHTML = block
+				? `<button type="button" class="alt-tc__text is-action" title="${esc(__("Edit"))}"></button>`
+				: '<div class="alt-tc__text"></div>';
+			if (block) {
+				el.firstChild.addEventListener("click", () => {
+					opt.card.open = true;
+					sync(grid);
+					opt.card.controls[df.fieldname]?.el.querySelector("[contenteditable=true], textarea, input")?.focus();
+				});
+			}
+			return {
+				el,
+				update(r) {
+					const html = text_html(df, r);
+					if (el.__html !== html) el.firstChild.innerHTML = el.__html = html;
+					if (df.fieldtype !== "Check") el.title = el.textContent.trim();
+				},
+			};
+		}
 		const reqd = required(df, row, grid.frm);
 		const el = document.createElement("div");
-		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) ? " is-wide" : "") + (reqd ? " is-reqd" : "") + (NUMERIC.includes(df.fieldtype) ? " is-num" : "") + (is_qty(df) ? " is-qty" : "");
+		el.className = "alt-tc__cell" + (LONG.includes(df.fieldtype) && !opt ? " is-wide" : "") + (reqd ? " is-reqd" : "");
 		el.dataset.fieldname = df.fieldname;
 		const label = `<div class="alt-tc__label">${esc(__(df.label)).trim()}${reqd ? '&nbsp;<span class="text-danger">*</span>' : ""}</div>`;
 		if (df.fieldtype !== "Button" && read_only(df, row, grid)) {
@@ -4545,14 +5119,14 @@ alantech.approval.pick_next = function (frm, action) {
 			};
 		}
 		const is_button = df.fieldtype === "Button"; // its label is on the button
-		el.innerHTML = is_button ? "" : label;
-		const as_text = frappe.ui.form.alt_card_text?.[row.doctype]?.includes(df.fieldname);
+		el.innerHTML = is_button || opt ? "" : label; // in the table row the column heading is the label
+		const as_text = card_text(row.doctype).includes(df.fieldname);
 		if (as_text) df = { ...df, fieldtype: "Small Text" };
 		const body = document.createElement("div");
 		body.className = "alt-tc__input";
 		el.appendChild(body);
 		const control = frappe.ui.form.make_control({
-			df: { ...df, label: is_button ? df.label : "", description: "", placeholder: df.placeholder || (LONG.includes(df.fieldtype) ? __(df.label) : ""), read_only: 0, reqd: reqd ? 1 : 0 },
+			df: { ...df, label: is_button ? df.label : "", description: "", placeholder: df.placeholder || (!opt && LONG.includes(df.fieldtype) ? __(df.label) : ""), read_only: 0, reqd: reqd ? 1 : 0 },
 			parent: body,
 			frm: grid.frm,
 			doc: row,
@@ -4572,6 +5146,7 @@ alantech.approval.pick_next = function (frm, action) {
 			control.set_formatted_input = (value) => show.call(control, frappe.ui.form.alt_plain_text(value));
 		}
 		control.refresh();
+		if (opt) control.$input?.attr("aria-label", __(df.label));
 		// numbers: − / + around the input
 		if (["Int", "Float"].includes(df.fieldtype)) {
 			body.classList.add("alt-tc__stepper");
@@ -4588,6 +5163,9 @@ alantech.approval.pick_next = function (frm, action) {
 			control,
 			update(r) {
 				control.doc = r;
+				// an empty cell of the table row keeps its box, so it reads as a field to fill in
+				const v = r[df.fieldname];
+				el.classList.toggle("is-empty", v == null || v === "");
 				// keep what the user is typing: only a focused input is left alone (after a click on
 				// − / + the focus is on that button, and the number must follow)
 				const active = document.activeElement;
@@ -4654,7 +5232,8 @@ alantech.approval.pick_next = function (frm, action) {
 		card.el.scrollIntoView({ block: "nearest", behavior: "smooth" });
 		card.el.classList.add("is-flash");
 		setTimeout(() => card.el.classList.remove("is-flash"), 1200);
-		const empty = [...card.el.querySelectorAll(".alt-tc__input input, .alt-tc__input textarea, .alt-tc__input select")]
+		const fields = card.el.querySelector(".alt-tc__grid");
+		const empty = [...fields.querySelectorAll(".alt-tc__input input, .alt-tc__input textarea, .alt-tc__input select")]
 			.filter((input) => !input.value);
 		(empty.find((input) => input.closest(".alt-tc__cell.is-reqd")) || empty[0])?.focus();
 	}
@@ -4712,7 +5291,6 @@ alantech.approval.pick_next = function (frm, action) {
 			});
 		}, 60);
 	});
-	wide_screen.addEventListener("change", () => grids_of(window.cur_frm).forEach(sync));
 	// every form refresh: patch (first time) and redraw; a parent value can change what a row shows
 	// (depends_on on parent.*)
 	$(document).on("form-refresh", (e, frm) => {
@@ -4739,7 +5317,8 @@ alantech.approval.pick_next = function (frm, action) {
 //   edit     Frappe's own row form (every field, event and fetch as before), with a # chip and the
 //            status badge in the title, View Mode / previous / next / close at the right of the title, row actions below,
 //            single-column sections laid out in 3 columns, the conditional panel as above, and
-//            Cancel (puts the row back as it was when opened) / Save & Close (closes; saves the
+//            Close Preview (puts the row back as it was when opened) / Delete (Frappe's own, only on
+//            phones still in the heading, where the footer is hidden) / Save & Close (closes; saves the
 //            document if it is already saved and has changes) in the footer
 // Per child DocType options (all optional), registered by its parent's form script:
 //   (frappe.ui.form.alt_row_views ||= {})["Employee Asset Handover Item"] = {
@@ -4900,8 +5479,9 @@ alantech.approval.pick_next = function (frm, action) {
 					const chip_html = chips
 						.map((f) => {
 							const on = cint(row.doc[f.fieldname]);
-							return `<span class="alt-rv-chip${on ? " is-on" : ""}">${icon(on ? "checked" : "unchecked", 14)}${on ? __("Yes") : __("No")
-								} — ${esc(__(f.label))}</span>`;
+							return `<span class="alt-rv-chip${on ? " is-on" : ""}">${icon(on ? "checked" : "unchecked", 14)}${
+								on ? __("Yes") : __("No")
+							} — ${esc(__(f.label))}</span>`;
 						})
 						.join("");
 					head = `<div class="alt-rv-sec-head">
@@ -5051,7 +5631,8 @@ alantech.approval.pick_next = function (frm, action) {
 			const $shortcuts = $w.find(".grid-footer-toolbar .grid-shortcuts");
 			$shortcuts.replaceWith(shortcuts_html());
 			$w.find(".grid-footer-toolbar").append(`<div class="alt-rv-foot-actions">
-				<button type="button" class="btn alt-rv-btn" data-act="cancel">${__("Cancel")}</button>
+				<button type="button" class="btn alt-rv-btn" data-act="cancel">${__("Close Preview")}</button>
+				<button type="button" class="btn alt-rv-btn is-danger" data-act="delete">${__("Delete")}</button>
 				<button type="button" class="btn btn-primary alt-rv-btn" data-act="save">${icon("check", 14)}${__("Save & Close")}</button>
 			</div>`);
 			// core closes the row on any click in the heading / footer: handled (and stopped) on our
@@ -5066,6 +5647,7 @@ alantech.approval.pick_next = function (frm, action) {
 				else if (act === "next" && r.has_next()) r.toggle_view(false, () => r.open_next());
 				else if (act === "close") r.toggle_view(false);
 				else if (act === "cancel") cancel_edit(r);
+				else if (act === "delete") $w.find(".grid-delete-row").trigger("click");
 				else if (act === "save") save_edit(r);
 				return false;
 			});
@@ -5079,7 +5661,11 @@ alantech.approval.pick_next = function (frm, action) {
 		refresh_edit_badge(row);
 		decorate_edit_sections(row);
 
-		// what Cancel puts back
+		// Frappe hides its Delete where the table's rows may not be deleted
+		const core_delete = $w.find(".grid-delete-row")[0];
+		$w.find('[data-act="delete"]').toggle(!!core_delete && core_delete.style.display !== "none" && !core_delete.classList.contains("hidden"));
+
+		// what Close Preview puts back
 		row.__alt_rv_snapshot = {};
 		fields_of(row)
 			.filter(RESTORABLE)
@@ -5967,7 +6553,7 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 			df.__altEssShown = true;
 			df.get_status = () =>
 				df.hidden ||
-					frappe.perm.get_field_display_status(df, frm.doc, frm.perm) === "None"
+				frappe.perm.get_field_display_status(df, frm.doc, frm.perm) === "None"
 					? "None"
 					: "Read";
 		});
@@ -6617,8 +7203,8 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 				? link.internal
 					? (count.internal_links_found || []).find((d) => d.doctype === link.dt)
 					: (count.external_links_found || []).find(
-						(d) => d.doctype === link.dt && (!d.fieldname || d.fieldname === link.fieldname)
-					)
+							(d) => d.doctype === link.dt && (!d.fieldname || d.fieldname === link.fieldname)
+					  )
 				: null;
 			const text = count ? `${__(link.dt)} (${cint(found && found.count)})` : __(link.dt);
 			frm.add_custom_button(text, () => open_list(frm, link, found), group);
@@ -6958,3 +7544,54 @@ $(document).on("app_ready", () => alantech.preload_salutations());
 	Object.assign(wrapped, orig);
 	window.__ = wrapped;
 })();
+
+;/* ---- description_auto_grow.js ---- */
+// Text areas (Small Text, Text, Long Text) start one input high and grow with their text, on every form. The CSS does it
+// (alantech_desk.css, "Text areas"); this sets the height in browsers without field-sizing.
+(() => {
+	const ControlText = frappe.ui?.form?.ControlText;
+	if (!ControlText || ControlText.prototype.__alt_desc_grow) return;
+	if (window.CSS?.supports?.("field-sizing", "content")) return;
+	ControlText.prototype.__alt_desc_grow = true;
+
+	const TYPES = ["Small Text", "Text", "Long Text"];
+
+	const fit = (el) => {
+		if (!el.offsetParent) return; // hidden tab or section: fitted when it shows
+		el.style.overflow = "hidden"; // a scrollbar while measuring would wrap the text narrower
+		el.style.setProperty("--alt-desc-fit", "0px"); // min-height keeps it one input high
+		const border = el.offsetHeight - el.clientHeight;
+		el.style.setProperty("--alt-desc-fit", `${el.scrollHeight + border}px`);
+		el.style.overflow = "";
+	};
+
+	// shown, or its width changed: the lines wrap differently
+	const widths = new WeakMap();
+	const observer = new ResizeObserver((entries) =>
+		entries.forEach(({ target }) => {
+			if (widths.get(target) === target.offsetWidth) return;
+			widths.set(target, target.offsetWidth);
+			requestAnimationFrame(() => fit(target));
+		})
+	);
+
+	const { make_input, set_formatted_input } = ControlText.prototype;
+
+	ControlText.prototype.make_input = function (...args) {
+		const out = make_input.apply(this, args);
+		const el = this.$input?.get(0);
+		if (el && !this.alt_desc_grow && TYPES.includes(this.df.fieldtype)) {
+			this.alt_desc_grow = true;
+			el.addEventListener("input", () => fit(el));
+			observer.observe(el);
+		}
+		return out;
+	};
+
+	ControlText.prototype.set_formatted_input = function (...args) {
+		const out = set_formatted_input.apply(this, args);
+		if (this.alt_desc_grow) fit(this.$input.get(0));
+		return out;
+	};
+})();
+

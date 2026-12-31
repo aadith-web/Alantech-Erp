@@ -611,7 +611,7 @@ function alt_add_deal_button(frm) {
 					{
 						fieldtype: "HTML",
 						options: `<p class="text-muted">${__(
-							"Deal amount: {0}. The amount and the Sales Stage follow this quotation (approval, client, revisions).",
+							"Deal amount: {0}. The amount, the Sales Stage and its probability follow this quotation (approval, client, revisions).",
 							[format_currency(frm.doc.grand_total, frm.doc.currency)]
 						)}</p>`,
 					},
@@ -622,7 +622,6 @@ function alt_add_deal_button(frm) {
 						options: [""].concat(pipelines).join("\n"),
 						reqd: 1,
 					},
-					{ fieldname: "probability", fieldtype: "Percent", label: __("Probability"), default: 50, reqd: 1 },
 					{
 						fieldname: "expected_closing",
 						fieldtype: "Date",

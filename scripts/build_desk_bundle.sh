@@ -24,7 +24,7 @@ FILES=(
   sales_activity.js
   loan_applicant_name.js
   list_actions.js
-  list_id_print.js
+  list_id_form.js
   list_check_toggle.js
   modal_stack.js
   workflow_approved_message.js
@@ -34,12 +34,16 @@ FILES=(
   unsaved_guard.js
   save_confirm.js
   form_drawer.js
+  form_drawer_sections.js
+  link_create_keep_scroll.js
   bulk_menus.js
   approval_picker.js
   change_log.js
   zoho_items.js
   vat_template.js
+  payment_milestones.js
   industry_colors.js
+  country_dropdown.js
   drawer_table_cards.js
   grid_row_views.js
   name_field_edit.js
@@ -57,6 +61,7 @@ FILES=(
   connections_button.js
   connections_sidebar.js
   profile_first_name.js
+  description_auto_grow.js
 )
 OUT=alantech_desk_bundle.js
 {

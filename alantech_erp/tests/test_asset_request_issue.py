@@ -55,8 +55,9 @@ class TestAssetRequestIssue(IntegrationTestCase):
 		review_request("Asset Request", request.name, "Approved")  # from the employee profile
 		self.assertEqual(self.held(), [asset])
 		self.assertEqual(self.waiting(), [])
-		past = get_asset_history(EMPLOYEE)["requests"][0]
-		self.assertEqual((past["state"], [a["asset"] for a in past["assets"]]), ("Handed Over", [asset]))
+		# listed once, as the asset held: not again as a past request
+		history = get_asset_history(EMPLOYEE)
+		self.assertEqual(([a["asset"] for a in history["held"]], history["requests"]), ([asset], []))
 
 	def test_hr_without_right_on_asset_movement(self):
 		user = frappe.get_doc({"doctype": "User", "email": HR, "first_name": "HR", "send_welcome_email": 0,
@@ -98,8 +99,7 @@ class TestAssetRequestIssue(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value(HANDOVER, {"asset_request": request.name}, "docstatus"), 1)
 		self.assertEqual((self.held(), self.waiting()), ([asset], []))
 		self.assertFalse(frappe.db.get_value("Asset", asset, "custodian"))
-		past = get_asset_history(EMPLOYEE)["requests"][0]
-		self.assertEqual([a["asset"] for a in past["assets"]], [asset])
+		self.assertEqual(get_asset_history(EMPLOYEE)["requests"], [])
 		self.assertRaises(frappe.ValidationError, frappe.get_doc("Asset Request", request.name).cancel)
 
 	def test_state_for_hand_over(self):

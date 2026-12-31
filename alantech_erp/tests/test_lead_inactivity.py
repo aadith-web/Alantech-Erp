@@ -36,11 +36,11 @@ class TestLeadInactivity(TestCase):
 	def lead(self, age, status="Open"):
 		self.count += 1
 		doc = frappe.get_doc({
-			"doctype": "Lead", "first_name": f"TEST-LI {self.count}", "status": status,
+			"doctype": "Lead", "first_name": f"TEST-LI {self.count}",
 			"email_id": f"test-li-{self.count}@example.com", "enquiry_description": "TEST-LI",
 		}).insert(ignore_mandatory=True)
 		old = add_days(now_datetime(), -age)
-		frappe.db.set_value("Lead", doc.name, {"creation": old, li.STATUS_CHANGED_ON: old}, update_modified=False)
+		frappe.db.set_value("Lead", doc.name, {"status": status, "creation": old, li.STATUS_CHANGED_ON: old}, update_modified=False)
 		frappe.db.delete("ToDo", {"reference_type": "Lead", "reference_name": doc.name})  # an assignment rule's
 		return doc.name
 

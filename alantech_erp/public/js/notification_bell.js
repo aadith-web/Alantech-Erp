@@ -2,6 +2,8 @@
 // notifications. Clicking one marks it read and opens its record; View All opens the full
 // Notification Log list. The bell only shows the user's own notifications (setup/notifications.py,
 // and setup/notification_routing.py decides which module's notifications reach a user).
+// The /desk home page has its own header and bell (alantech_branding AppLauncher.vue): it opens this
+// same dialog through window.alantech_open_notifications and follows "alantech-unread-count".
 (function initAlantechNotificationBell() {
 	if (window.__alantechNotificationBell) return;
 	window.__alantechNotificationBell = true;
@@ -24,6 +26,7 @@
 		const $dot = $(".alt-bell-dot");
 		$dot.toggleClass("hidden", n === 0).text(n > 99 ? "99+" : n);
 		$(".alt-bell").attr("aria-label", n ? __("Notifications") + ` (${n})` : __("Notifications"));
+		window.dispatchEvent(new CustomEvent("alantech-unread-count", { detail: n }));
 	}
 
 	function refresh_unread() {
@@ -116,6 +119,8 @@
 			})
 			.catch(() => $body.html(`<p class="text-muted">${__("Could not load notifications.")}</p>`));
 	}
+
+	window.alantech_open_notifications = open_dialog;
 
 	$(document).ready(() => {
 		build();

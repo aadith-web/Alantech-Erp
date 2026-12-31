@@ -20,7 +20,9 @@ class TestIndustryColors(IntegrationTestCase):
 		self.assertEqual(names - set(ic.get_colors()), set())
 
 	def test_a_new_industry_gets_one_and_a_chosen_one_is_kept(self):
+		taken = set(ic.get_colors().values())
 		doc = frappe.get_doc({"doctype": ic.DOCTYPE, "industry": "TEST-IC One"}).insert()
-		self.assertIn(doc.get(ic.FIELD), ic.COLORS.values())
+		self.assertRegex(doc.get(ic.FIELD), "^#[0-9A-F]{6}$")
+		self.assertNotIn(doc.get(ic.FIELD), taken | set(ic.COLORS.values()))
 		doc = frappe.get_doc({"doctype": ic.DOCTYPE, "industry": "TEST-IC Two", ic.FIELD: "#123456"}).insert()
 		self.assertEqual(ic.get_colors()["TEST-IC Two"], "#123456")

@@ -67,8 +67,10 @@ app_include_css = [
 #   employee_hub_fallback, naming_series_hidden (Series never shown, setup/naming_series.py),
 #   unsaved_guard (no browser "Reload site?" dialog on refresh or leaving the desk),
 #   save_confirm (Save on a Draft document asks "Do you want to save the changes?"),
-#   form_drawer (new records open in a right-side drawer), bulk_menus (Bulk Actions > Menus for
-#   administrators on saved documents and lists), drawer_table_cards, grid_row_views (row
+#   form_drawer (new records open in a right-side drawer), link_create_keep_scroll (Link field "Create a new":
+#   the form keeps its scroll position after Save), bulk_menus (Bulk Actions > Menus for
+#   administrators on saved documents, not lists), country_dropdown (Country fields list every
+#   country), drawer_table_cards, grid_row_views (row
 #   details view + row editor for child tables), name_field_edit (rename via the name field)
 #   unique_banners (the same message is shown once at the top of a form, whoever adds it),
 #   ... ess_my_profile (Employee Self Service > My Profile opens the user's own Employee)
@@ -132,6 +134,8 @@ web_include_js = [_versioned("/assets/alantech_erp/js/alantech_desk.js")]
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 doctype_js = {
+    # previous From Date refused when picked (setup/backdated_leave.py)
+    "Leave Application": "public/js/leave_application.js",
     # Approval Steps fill the States and Transitions (setup/approval_workflow.py)
     "Workflow": "public/js/workflow.js",
     # Income Tax Slab filled as soon as the From Date is set (setup/income_tax_slab.py)
@@ -206,14 +210,19 @@ doctype_js = {
     "BOM": "public/js/bom.js",
 }
 extend_doctype_class = {
+    # a previous date: HR Manager for other employees only (setup/backdated_leave.py)
+    "Leave Application": "alantech_erp.setup.backdated_leave.AlantechLeaveApplication",
     # "Create User Automatically" without an email: no user, no error (setup/employee_user.py)
     "Employee": "alantech_erp.setup.employee_user.AlantechEmployee",
     # Order Type list: Export / Project / International / Trading / Service Sales Order (sales/order_type.py)
     "Sales Order": "alantech_erp.sales.order_type.AlantechSalesOrder",
     # who changed the status, also when the system did (setup/change_log.py; Lead: sales/lead.py)
-    "Opportunity": "alantech_erp.setup.change_log.StatusTrail",
+    # Deal: also "Revised required" while the quotation is active (sales/deal.py)
+    "Opportunity": ["alantech_erp.setup.change_log.StatusTrail", "alantech_erp.sales.deal.RevisionStatus"],
     "Quotation": "alantech_erp.setup.change_log.StatusTrail",
     "Customer": "alantech_erp.setup.change_log.CustomerTrail",
+    # milestones without percentages (setup/payment_milestones.py)
+    "Payment Terms Template": "alantech_erp.setup.payment_milestones.AlantechPaymentTermsTemplate",
 }
 # Employee import summary (setup/employee_user.py): Employee.on_update clears the whole cache
 persistent_cache_keys = ["alt_employee_import_notes|*"]
@@ -227,6 +236,9 @@ doctype_list_js = {
     "Company Policy": "public/js/company_policy_list.js",
     # Search records box also finds Mobile No / WhatsApp (sales lead list)
     "Lead": "public/js/lead_list.js",
+    # the Lead list's columns
+    "Customer": "public/js/customer_list.js",
+    "Opportunity": "public/js/opportunity_list.js",
     "Holiday List Assignment": "public/js/holiday_list_assignment_list.js",
     # Add Loan lists the Approved Loan Applications without a Loan (HR-F05-x)
     "Loan": "public/js/loan_list.js",
@@ -589,6 +601,8 @@ doc_events = {
     "Asset Request": {
         # an approved request for an asset hands it over at once (setup/asset_request_issue.py)
         "validate": [
+            # an employee asks for themselves only, and cannot change the Status
+            "alantech_erp.setup.asset_request_employee.validate",
             "alantech_erp.setup.asset_request_return.validate",
             "alantech_erp.setup.asset_request_issue.validate",
         ],
@@ -850,6 +864,8 @@ doc_events = {
         "validate": [
             "alantech_erp.sales.customer_unique.validate",
             "alantech_erp.sales.customer.validate",
+            # credit limit fields from the table's row (setup/customer_credit_limit.py)
+            "alantech_erp.setup.customer_credit_limit.fill_from_row",
             # names of a person: letters only (setup/person_names.py)
             "alantech_erp.setup.person_names.validate_person_names",
             # Enquiry Description from the Lead (setup/enquiry_description.py)
@@ -870,6 +886,8 @@ doc_events = {
     },
     # Email ID / Mobile No / Phone edited on a Lead go to its Contact (ERPNext only sets them on insert)
     "Lead": {
+        # whether its customer has a quotation: the qualification fields show then (setup/lead_form_layout.py)
+        "onload": "alantech_erp.setup.lead_form_layout.onload",
         # Mobile No / WhatsApp: country code + mobile number, as the Employee's Mobile
         "validate": [
             "alantech_erp.sales.lead.validate",
@@ -928,7 +946,11 @@ doc_events = {
     },
     "Quotation": {
         # Subject, Teams and Carrier when they are not given (setup/zoho_quotation.py)
-        "before_validate": "alantech_erp.setup.zoho_quotation.before_validate",
+        "before_validate": [
+            "alantech_erp.setup.zoho_quotation.before_validate",
+            # payment milestones: 100% together, unused ones out (setup/payment_milestones.py)
+            "alantech_erp.setup.payment_milestones.before_validate",
+        ],
         "validate": [
             "alantech_erp.setup.zoho_quotation.validate",
             "alantech_erp.sales.quotation.validate",
@@ -957,9 +979,16 @@ doc_events = {
     },
     "Sales Order": {
         # made from a Quotation: Order Type to be picked (sales/order_type.py)
-        "after_mapping": "alantech_erp.sales.order_type.after_mapping",
+        "after_mapping": [
+            "alantech_erp.sales.order_type.after_mapping",
+            "alantech_erp.setup.payment_milestones.after_mapping",
+        ],
         # Quote, Deal, Subject and Carrier from its quotation (setup/zoho_sales_order.py)
-        "before_validate": "alantech_erp.setup.zoho_sales_order.before_validate",
+        "before_validate": [
+            "alantech_erp.setup.zoho_sales_order.before_validate",
+            # payment milestones: 100% together, unused ones out (setup/payment_milestones.py)
+            "alantech_erp.setup.payment_milestones.before_validate",
+        ],
         "on_change": "alantech_erp.sales.order_status.on_change",
         "validate": [
             "alantech_erp.sales.sales_order.validate",
@@ -1014,6 +1043,7 @@ doc_events = {
         "on_cancel": "alantech_erp.sales.order_status.delivery_changed",
     },
     "Sales Invoice": {
+        "before_validate": "alantech_erp.setup.payment_milestones.before_validate",
         "validate": [
             "alantech_erp.sales.commission.fill_sales_team",
             # Campaign from the Sales Order / Customer (CRM C24)
@@ -1354,14 +1384,28 @@ after_migrate = [
     "alantech_erp.setup.zoho_crm_fields.execute",
     # Lead: Lead Analytics section, Campaign then Medium (setup/lead_analytics.py)
     "alantech_erp.setup.lead_analytics.execute",
+    # Lead: order of the sections and fields, Marketing with the Lead Source (setup/lead_form_layout.py)
+    "alantech_erp.setup.lead_form_layout.execute",
+    # Lead list: default columns (setup/lead_list_columns.py)
+    "alantech_erp.setup.lead_list_columns.execute",
     # Deal form like Zoho CRM's Deal (setup/zoho_deal.py)
     "alantech_erp.setup.zoho_deal.execute",
+    # Deal list: default columns, only fields shown on the form (setup/deal_list_columns.py)
+    "alantech_erp.setup.deal_list_columns.execute",
+    # Customer list: the Lead list's columns, without its activities (setup/customer_list_columns.py)
+    "alantech_erp.setup.customer_list_columns.execute",
     # Customer: Accounting for accounts roles, Settings after save, Industry in Details (setup/customer_layout.py)
     "alantech_erp.setup.customer_layout.execute",
+    # Customer: credit limit fields instead of the table while there is one company (setup/customer_credit_limit.py)
+    "alantech_erp.setup.customer_credit_limit.execute",
     # HSN Code column in the sales item tables and the Item list (setup/hsn_columns.py)
     "alantech_erp.setup.hsn_columns.execute",
     # Sales tax template VAT 5% for Overseas customers, picked by the user (setup/vat_template.py)
     "alantech_erp.setup.vat_template.execute",
+    # Payment Terms Template "Payment Milestones" (setup/payment_milestones.py)
+    "alantech_erp.setup.payment_milestones.execute",
+    # HR Settings: leave for a previous date only by HR Manager (setup/backdated_leave.py)
+    "alantech_erp.setup.backdated_leave.execute",
     # Industry Type: Colour, as in Zoho CRM (setup/industry_colors.py)
     "alantech_erp.setup.industry_colors.execute",
     # Employee Checkin: From Mobile App, Face Verified by App, Check-in Photo (api/mobile.py)

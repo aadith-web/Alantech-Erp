@@ -74,5 +74,5 @@ class TestZohoSalesOrder(IntegrationTestCase):
 			meta = frappe.get_meta(doctype)
 			self.assertFalse([f for f in fields if meta.get_field(f) and not meta.get_field(f).hidden], doctype)
 			names = [df.fieldname for df in meta.fields]
-			if doctype != "Customer":
+			if doctype not in ("Customer", "Lead"):  # Lead: in the section Marketing (setup/lead_form_layout.py)
 				self.assertLess(names.index("utm_source"), names.index("utm_analytics_section"), doctype)

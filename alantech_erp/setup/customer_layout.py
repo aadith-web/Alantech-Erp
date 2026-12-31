@@ -3,7 +3,7 @@
 """Customer form: who sees what, and where.
 
   Accounting tab, Account Manager   shown to the accounts roles only (ACCOUNTS_ROLES)
-  Settings tab                      shown once the customer is saved
+  Settings tab                      shown to a System Manager only, once the customer is saved
   Industry                          in Details, after Territory (was in More Info)
   More Info                         References: Lead, Opportunity, Campaign; Other Information: Website, Description
 
@@ -17,6 +17,9 @@ import frappe
 from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 FLAG = "alt_customer_layout"
+BILLING_FLAG = "alt_customer_billing_label"
+DETAILS_FLAG = "alt_customer_overview_after_more_info"
+SETTINGS_FLAG = "alt_customer_settings_system_manager"
 ACCOUNTS_ROLES = (
 	"Accounts User", "Accounts Manager", "Accounts Head", "Accounts Executive", "Accountant", "Finance Manager",
 )
@@ -24,6 +27,62 @@ ACCOUNTS_ONLY = ("accounting_tab", "account_manager")
 
 
 def execute():
+	_layout()
+	_settings_for_system_manager()
+	_details_first()
+	_billing_label()
+
+
+def _billing_label():
+	"""Once: the section Defaults of Details (Billing Currency, Price List) is called Billing."""
+	if frappe.db.get_default(BILLING_FLAG):
+		return
+	section = None
+	for df in frappe.get_meta("Customer").fields:
+		if df.fieldtype in ("Section Break", "Tab Break"):
+			section = df
+		elif df.fieldname == "default_currency":
+			break
+	if section and section.fieldtype == "Section Break":
+		make_property_setter("Customer", section.fieldname, "label", "Billing", "Data", validate_fields_for_doctype=False)
+	frappe.db.set_default(BILLING_FLAG, "1")
+	frappe.clear_cache(doctype="Customer")
+
+
+def _details_first():
+	"""Once: a Customer opens on Details, the first tab; Overview comes after More Info."""
+	if frappe.db.get_default(DETAILS_FLAG):
+		return
+	fields = frappe.get_meta("Customer").fields
+	tabs = [df.fieldname for df in fields if df.fieldtype == "Tab Break"]
+	if {"overview_tab", "more_info_tab"} <= set(tabs):
+		blocks = {None: []}
+		tab = None
+		for df in fields:
+			if df.fieldtype == "Tab Break":
+				tab = df.fieldname
+				blocks[tab] = []
+			blocks[tab].append(df.fieldname)
+		overview = blocks.pop("overview_tab")
+		order = [f for name, block in blocks.items() for f in (block + overview if name == "more_info_tab" else block)]
+		make_property_setter(
+			"Customer", None, "field_order", json.dumps(order), "Data", for_doctype=True, validate_fields_for_doctype=False
+		)
+	frappe.db.set_default(DETAILS_FLAG, "1")
+	frappe.clear_cache(doctype="Customer")
+
+
+def _settings_for_system_manager():
+	"""Once: Settings (Disabled, Is Frozen, Block Customer) was shown to everybody."""
+	if frappe.db.get_default(SETTINGS_FLAG):
+		return
+	meta = frappe.get_meta("Customer")
+	_set(meta, "settings_tab", "depends_on", 'eval:!doc.__islocal && frappe.user.has_role("System Manager")', "Code")
+	frappe.db.set_default(SETTINGS_FLAG, "1")
+	frappe.clear_cache(doctype="Customer")
+
+
+def _layout():
 	if frappe.db.get_default(FLAG):
 		return
 	frappe.clear_cache(doctype="Customer")

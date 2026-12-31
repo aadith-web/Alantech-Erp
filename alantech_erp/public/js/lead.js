@@ -7,6 +7,7 @@ frappe.ui.form.on("Lead", {
     alt_lead_only_customer(frm);
   },
   refresh(frm) {
+    alt_lead_show_full_name(frm);
     // Salutation inside the First Name box, as on the Employee form (salutation_first_name.js)
     alantech.salutation_in_first_name(frm);
     // Calls, meetings, tasks, notes: Activity menu and panel from public/js/sales_activity.js (CRM C10)
@@ -40,6 +41,19 @@ function alt_lead_only_customer(frm) {
     return add.apply(this, arguments);
   };
   frm.can_make_methods = { ...frm.can_make_methods, Opportunity: () => false, Quotation: () => false };
+}
+
+// Frappe does not draw an empty read only field: on a new Lead Full Name is there from the start, still empty
+function alt_lead_show_full_name(frm) {
+  const field = frm.fields_dict.lead_name;
+  if (!field || field.alt_always_shown) return;
+  field.alt_always_shown = true;
+  const get_status = field.get_status;
+  field.get_status = function (...args) {
+    const status = get_status.apply(this, args);
+    return status === "None" && frm.is_new() && !this.df.hidden ? "Read" : status;
+  };
+  field.refresh();
 }
 
 function alt_lead_sync_full_name(frm) {
@@ -118,17 +132,23 @@ frappe.ui.form.on("Lead", {
 });
 
 // Deal, Quotation, Lost Quotation and Converted are set by their document (sales/lead.py check_status_by_hand):
-// they are not in the list, except the one the Lead has now.
-const ALT_LEAD_SET_BY_DOCUMENT = ["Opportunity", "Quotation", "Lost Quotation", "Converted"];
+// they are not in the list, except the one the Lead has now. Nor are Lead, Not Qualified and Inactive
+// (NOT_SELECTABLE there): a new Lead is Open.
+const ALT_LEAD_NOT_SELECTABLE = [
+	"Opportunity", "Quotation", "Lost Quotation", "Converted", "Lead", "Not Qualified", "Inactive",
+];
 frappe.ui.form.on("Lead", {
 	refresh(frm) {
+		// also a copy of an Inactive or Not Qualified Lead
+		if (frm.is_new() && ALT_LEAD_NOT_SELECTABLE.includes(frm.doc.status)) frm.doc.status = "Open";
 		const df = frappe.meta.get_docfield("Lead", "status"); // the field itself, with every option
 		const options = String(df?.options || "").split("\n");
 		frm.set_df_property(
 			"status",
 			"options",
-			options.filter((o) => o === frm.doc.status || !ALT_LEAD_SET_BY_DOCUMENT.includes(o))
+			options.filter((o) => o === frm.doc.status || !ALT_LEAD_NOT_SELECTABLE.includes(o))
 		);
+		frm.refresh_field("status");
 	},
 });
 
@@ -157,5 +177,38 @@ frappe.ui.form.on("Lead", {
 frappe.ui.form.on("Lead", {
 	onload(frm) {
 		if (frm.is_new() && frm.doc.territory === "All Territories") frm.doc.territory = "";
+	},
+});
+
+// The country code of Mobile No and WhatsApp follows the Lead's Country: India +91, United Arab Emirates +971.
+// Also with a number already typed; not when its code was another country's than the Lead's before (picked on purpose).
+async function alt_lead_phone_code(frm, before) {
+	const country = frm.doc.country;
+	if (!country) return;
+	for (const fieldname of Object.keys(ALT_LEAD_MOBILE_FIELDS)) {
+		const field = frm.fields_dict[fieldname];
+		if (!field || field.get_status() !== "Write") continue;
+		await field.alt_making_input; // built async (phone_control.js)
+		const codes = field.country_codes;
+		if (!field.country_code_picker || !codes?.[country]?.isd || frm.doc.country !== country) continue;
+		const number = frm.doc[fieldname];
+		if (number) {
+			const isd = number.includes("-") ? number.split("-")[0] : "";
+			if (!before || isd === codes[country].isd || (isd && isd !== codes[before]?.isd)) continue;
+		}
+		field.country_code_picker.on_change(country, false);
+	}
+}
+
+frappe.ui.form.on("Lead", {
+	refresh(frm) {
+		frm._alt_country_before = frm.doc.country;
+		alt_lead_phone_code(frm); // empty numbers: Frappe starts them with the site's country
+	},
+	country(frm) {
+		const before = frm._alt_country_before || frappe.sys_defaults?.country;
+		if (!frm.doc.country) return; // being changed: the code stays until the next one is picked
+		frm._alt_country_before = frm.doc.country;
+		alt_lead_phone_code(frm, before);
 	},
 });
