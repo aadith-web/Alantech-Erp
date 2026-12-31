@@ -107,7 +107,7 @@
 
 	// The profile renders inside the island's shadow root; find the one that has the sidebar's Assets item
 	function find_profile_root() {
-		for (const host of document.querySelectorAll(".frappe-island")) {
+		for (const host of document.getElementsByClassName("frappe-island")) { // kept by the browser: no search twice a second
 			const root = host.shadowRoot;
 			if (root && desktop_nav(root)) return root;
 		}

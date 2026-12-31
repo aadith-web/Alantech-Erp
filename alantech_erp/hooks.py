@@ -216,11 +216,18 @@ extend_doctype_class = {
     # "Create User Automatically" without an email: no user, no error (setup/employee_user.py)
     "Employee": "alantech_erp.setup.employee_user.AlantechEmployee",
     # Order Type list: Export / Project / International / Trading / Service Sales Order (sales/order_type.py)
-    "Sales Order": "alantech_erp.sales.order_type.AlantechSalesOrder",
+    # ItemTaxes on every sales and purchase document: the tax lines come from the Tax of each item (sales/item_taxes.py)
+    "Sales Order": ["alantech_erp.sales.order_type.AlantechSalesOrder", "alantech_erp.sales.item_taxes.ItemTaxes"],
+    "Delivery Note": "alantech_erp.sales.item_taxes.ItemTaxes",
+    "Sales Invoice": "alantech_erp.sales.item_taxes.ItemTaxes",
+    "Supplier Quotation": "alantech_erp.sales.item_taxes.ItemTaxes",
+    "Purchase Order": "alantech_erp.sales.item_taxes.ItemTaxes",
+    "Purchase Receipt": "alantech_erp.sales.item_taxes.ItemTaxes",
+    "Purchase Invoice": "alantech_erp.sales.item_taxes.ItemTaxes",
     # who changed the status, also when the system did (setup/change_log.py; Lead: sales/lead.py)
     # Deal: also "Revised required" while the quotation is active (sales/deal.py)
     "Opportunity": ["alantech_erp.setup.change_log.StatusTrail", "alantech_erp.sales.deal.RevisionStatus"],
-    "Quotation": "alantech_erp.setup.change_log.StatusTrail",
+    "Quotation": ["alantech_erp.setup.change_log.StatusTrail", "alantech_erp.sales.item_taxes.ItemTaxes"],
     "Customer": "alantech_erp.setup.change_log.CustomerTrail",
     # milestones without percentages (setup/payment_milestones.py)
     "Payment Terms Template": "alantech_erp.setup.payment_milestones.AlantechPaymentTermsTemplate",
@@ -551,6 +558,8 @@ fixtures = [
 doc_events = {
     # a colour for every industry (setup/industry_colors.py)
     "Industry Type": {"before_insert": "alantech_erp.setup.industry_colors.before_insert"},
+    # Tax and the item's tax table are kept the same (setup/item_tax_form.py)
+    "Item": {"validate": "alantech_erp.setup.item_tax_form.item_validate"},
     # Approval Request: one log of every approval step (sales/approval_request.py)
     "*": {
         "on_update": "alantech_erp.sales.approval_request.on_update",
@@ -1137,6 +1146,9 @@ scheduler_events = {
 # ------------------------------
 #
 override_whitelisted_methods = {
+	# the Tax a user picked in an item row is not replaced by the item's own when a price changes (sales/item_taxes.py)
+	"erpnext.stock.get_item_details.get_item_tax_template": "alantech_erp.sales.item_taxes.get_item_tax_template",
+	"erpnext.stock.get_item_details.get_item_tax_info": "alantech_erp.sales.item_taxes.get_item_tax_info",
 	# Delete on a Lead never takes its Customer, Deals or Quotations with it (sales/lead.py)
 	"frappe.desk.form.linked_with.delete_all_linked_docs": "alantech_erp.sales.lead.delete_all_linked_docs",
 	# Customer made from a Lead outside India: Customer classification Overseas (sales/customer.py)
@@ -1276,8 +1288,11 @@ after_install = [
     "alantech_erp.install.apply_branding",
     # before the fixtures: a new site has no All Departments yet
     "alantech_erp.install.create_department_root",
+    "alantech_erp.setup.accounts_fields.execute",
 ]
 after_migrate = [
+    # MSME Notification Days, Petty Cash Issue (new sites: their patches never run there)
+    "alantech_erp.setup.accounts_fields.execute",
     # Newest first (Created On, descending) as the default list sort for every DocType (setup/default_list_sort.py)
     "alantech_erp.setup.default_list_sort.apply_default_list_sort",
     # Item code fields on Item (setup/item_classification.py)
@@ -1398,6 +1413,10 @@ after_migrate = [
     "alantech_erp.setup.sales_order_form.execute",
     # Sales Order form as Zoho CRM's (setup/zoho_sales_order.py)
     "alantech_erp.setup.zoho_sales_order.execute",
+    # Tax per item on every sales and purchase form, the total directly below the items (setup/item_tax_form.py)
+    "alantech_erp.setup.item_tax_form.execute",
+    # the discount column of the item tables: an amount, not a percentage (setup/item_discount.py)
+    "alantech_erp.setup.item_discount.amount_column",
     # Lead, Customer, Deal: fields Zoho CRM does not have are hidden, once (setup/zoho_crm_fields.py)
     "alantech_erp.setup.zoho_crm_fields.execute",
     # Lead: Lead Analytics section, Campaign then Medium (setup/lead_analytics.py)

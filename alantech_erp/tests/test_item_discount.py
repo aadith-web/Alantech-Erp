@@ -14,7 +14,7 @@ try:  # v16
 except ImportError:  # v15
 	from frappe.tests.utils import FrappeTestCase as TestCase
 
-from alantech_erp.setup.item_discount import ITEM_TABLES, execute
+from alantech_erp.setup.item_discount import ITEM_TABLES, LABEL, amount_column, execute
 
 
 class TestItemDiscount(TestCase):
@@ -23,17 +23,24 @@ class TestItemDiscount(TestCase):
 
 	def test_discount_is_a_column_and_always_available(self):
 		execute()
+		amount_column()
 		for doctype in ITEM_TABLES:
 			meta = frappe.get_meta(doctype)
-			self.assertTrue(meta.get_field("discount_percentage").in_list_view, doctype)
+			names = [df.fieldname for df in meta.fields]
+			amount = meta.get_field("discount_amount")
+			self.assertEqual((amount.in_list_view, amount.hidden, amount.label), (1, 0, LABEL), doctype)
+			self.assertFalse(meta.get_field("discount_percentage").in_list_view, doctype)
+			self.assertEqual(names.index("discount_amount"), names.index("discount_percentage") + 1, doctype)
 			for field in ("discount_percentage", "discount_amount"):
 				self.assertFalse(meta.get_field(field).depends_on, f"{doctype} {field}")
 
 	def test_a_change_made_on_the_site_is_kept(self):
 		execute()
-		setter = {"doc_type": "Sales Order Item", "field_name": "discount_percentage", "property": "in_list_view"}
+		setter = {"doc_type": "Sales Order Item", "field_name": "discount_amount", "property": "in_list_view"}
+		amount_column()
 		frappe.db.set_value("Property Setter", setter, "value", "0")
 		execute()
+		amount_column()
 		self.assertEqual(frappe.db.get_value("Property Setter", setter, "value"), "0")
 
 	def test_each_row_has_its_own_discount(self):

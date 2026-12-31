@@ -7,6 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
 from alantech_erp.sales import quote_stage as qs
+from alantech_erp.setup import item_tax_form as itf
 from alantech_erp.setup import zoho_quotation as zq
 from alantech_erp.tests.test_quotation_approval import TestQuotationApproval
 
@@ -84,7 +85,10 @@ class TestZohoQuotation(IntegrationTestCase):
 	def test_layout(self):
 		meta = frappe.get_meta("Quotation")
 		names = [df.fieldname for df in meta.fields]
-		self.assertEqual([f for f in names if f in zq.LAYOUT], [f for f in zq.LAYOUT if f in names])
+		# the total and the tax details are placed by setup/item_tax_form.py (tests/test_item_taxes.py)
+		moved = {*itf.BESIDE["Quotation"], *itf.LEFT, *itf.RIGHT, *itf.TAX_DETAILS, *itf.PANEL["Quotation"], itf.TAX_SECTION}
+		placed = [f for f in zq.LAYOUT if f in names and f not in moved]
+		self.assertEqual([f for f in names if f in placed], placed)
 		self.assertEqual(len(names), len(set(names)))
 		self.assertEqual(names[-1], "connections_tab")
 		# nothing that would stop the next change in Customize Form

@@ -8,11 +8,24 @@
 	const WIDE = ["Table", "Text Editor", "Code", "HTML Editor", "Markdown Editor", "HTML", "Geolocation", "Signature"];
 	const GAP = 10; // between the sections, as in the CSS
 
+	// drawn over the end of the card above it (the total below the items, alantech_desk.css): that part is not its own
+	const overlap = (section) => Math.min(0, parseFloat(getComputedStyle(section).marginTop) || 0);
+	// a text that is only shown (the address of the picked customer) fits beside other sections: it must not move the
+	// section to a row of its own when it appears
+	const TEXT = ["Text Editor", "Code", "HTML Editor", "Markdown Editor"];
+	const only_shown = (el) => {
+		const value = el.querySelector(".control-value");
+		return !!value?.offsetHeight && !el.querySelector(".control-input")?.offsetHeight;
+	};
 	const is_wide = (section) =>
+		overlap(section) < 0 ||
 		WIDE.some((type) =>
-			[...section.querySelectorAll(`.frappe-control[data-fieldtype="${type}"]`)].some((el) => el.offsetHeight > 24)
+			[...section.querySelectorAll(`.frappe-control[data-fieldtype="${type}"]`)].some((el) => el.offsetHeight > 24 && !(TEXT.includes(type) && only_shown(el)))
 		);
-	const height = (section) => Math.ceil(section.getBoundingClientRect().height) + GAP;
+	const height = (section) => {
+		section.classList.remove("alt-fs-fill"); // its own height, not the one it was stretched to
+		return Math.ceil(section.getBoundingClientRect().height + overlap(section)) + GAP;
+	};
 	const total = (list) => list.reduce((sum, h) => sum + h, 0);
 
 	// Do the sections fit one below the other? Decided when the form is expanded, its tab opened or the window
@@ -69,14 +82,18 @@
 					while (column.length > 1 && end(column.slice(0, -1)) >= end(other)) below.unshift(column.pop()[0]);
 				}
 				const start = row;
+				const longest = Math.max(...columns.map(end));
 				columns.forEach((column, i) => {
 					row = start;
-					column.forEach(([el, h]) => {
-						set(el, String(i + 1), h);
-						row += h;
+					column.forEach(([el, h], k) => {
+						// both columns end level: the last section of the shorter one is stretched, no empty space under it
+						const rest = k === column.length - 1 ? longest - (row - start) - h : 0;
+						set(el, String(i + 1), h + rest);
+						el.classList.toggle("alt-fs-fill", rest > 0);
+						row += h + rest;
 					});
 				});
-				row = start + Math.max(...columns.map(end));
+				row = start + longest;
 				for (const el of below) {
 					el.classList.remove("alt-fs-half");
 					const span = height(el);
@@ -127,6 +144,8 @@
 		const now = document.body.classList.contains(FULL);
 		if (now !== full) {
 			full = now;
+			// the Required bar keeps the height it had with the most lines: another width, other lines
+			document.querySelectorAll(".alt-drawer .at-gtd-banner").forEach((el) => (el.style.minHeight = ""));
 			update();
 		}
 	}).observe(document.body, { attributes: true, attributeFilter: ["class"] });

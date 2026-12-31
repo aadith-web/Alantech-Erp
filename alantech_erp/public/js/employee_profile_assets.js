@@ -43,7 +43,7 @@
 
 	// The Assets section: a .space-y-12 whose first heading is "Assets" (renamed once found)
 	function find_section() {
-		for (const host of document.querySelectorAll(".frappe-island")) {
+		for (const host of document.getElementsByClassName("frappe-island")) { // kept by the browser: no search twice a second
 			const root = host.shadowRoot;
 			if (!root) continue;
 			for (const box of root.querySelectorAll(".space-y-12")) {

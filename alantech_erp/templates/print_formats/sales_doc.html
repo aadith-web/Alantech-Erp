@@ -293,8 +293,7 @@
           {% if so %}<td>{{ i.get("gst_hsn_code") or "-" }}</td>{% endif %}
           <td class="r">{{ i.qty }} {{ i.uom or "" }}</td>
           <td class="r">{{ m(i.price_list_rate or i.rate) }}</td>
-          <td class="r">{% if so %}{{ "%.2f"|format(i.discount_percentage or 0) }}%{% else %}{{ m((i.discount_amount or
-            0) * i.qty) }}{% endif %}</td>
+          <td class="r">{{ m((i.discount_amount or 0) * i.qty) }}</td>
           {% if not so %}<td class="r">{{ m((i.get("igst_amount") or 0) + (i.get("cgst_amount") or 0) +
             (i.get("sgst_amount") or 0)) }}</td>{% endif %}
           <td class="r">{{ m(i.amount) }}</td>

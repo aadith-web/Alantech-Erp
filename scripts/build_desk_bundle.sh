@@ -41,7 +41,8 @@ FILES=(
   approval_picker.js
   change_log.js
   zoho_items.js
-  vat_template.js
+  item_taxes.js
+  address_line.js
   payment_milestones.js
   industry_colors.js
   country_dropdown.js

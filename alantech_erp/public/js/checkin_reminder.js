@@ -134,13 +134,18 @@
 
   const SHOW = { checkin: show_checkin, reentry: show_reentry, checkout: show_checkout };
 
+  let nothing_until = 0; // the server just said there is nothing to show: not asked again on every page
+
   async function run_checks() {
     if (running || !frappe.session || frappe.session.user === "Guest") return;
     if (dialog_open()) return;
     running = true;
     try {
       const d = (await frappe.call({ method: API + "get_reminder" })).message || {};
-      if (!d.show_popup || !SHOW[d.kind]) return;
+      if (!d.show_popup || !SHOW[d.kind]) {
+        nothing_until = Date.now() + 60000;
+        return;
+      }
       if (Date.now() < (hidden_until[d.kind] || 0)) return; // dismissed with Later
       SHOW[d.kind](d);
     } finally {
@@ -169,6 +174,8 @@
   });
   frappe.router.on("change", () => {
     bind_realtime();
-    schedule(600);
+    if (Date.now() < nothing_until) return;
+    // a form that opens waits for every open call: not among those
+    schedule(frappe.get_route?.()?.[0] === "Form" ? 3000 : 600);
   });
 })();

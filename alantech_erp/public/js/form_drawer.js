@@ -368,10 +368,16 @@
 	const watch = (panel) => {
 		watcher = new MutationObserver(() => {
 			if (pending) return;
-			pending = requestAnimationFrame(() => {
+			pending = 1;
+			const run = () => {
 				pending = 0;
 				add_controls();
-			});
+			};
+			// at once while one of them is missing; the buttons listed in Bulk Actions can wait (every typed value
+			// changes the form several times)
+			const complete = actions?.trigger_el.isConnected && panel.querySelector(".alt-drawer-close") && panel.querySelector(".at-pa__lead .alt-drawer-expand");
+			if (complete) setTimeout(run, 250);
+			else requestAnimationFrame(run);
 		});
 		watcher.observe(panel, { childList: true, subtree: true });
 		add_controls();

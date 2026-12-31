@@ -4,15 +4,23 @@ from hashlib import sha256
 from frappe.utils import cint, today, add_days
 
 
-def check_msme_invoices():
+def get_notification_days():
+    # 0 (no reminder) while the site has not been migrated yet: this runs on every desk page
+    if not frappe.get_meta("Accounts Settings").has_field("alt_msme_notification_days"):
+        return 0
 
-    # Fetch MSME notification days from Accounts Settings
-    notification_days = cint(
+    return cint(
         frappe.db.get_single_value(
             "Accounts Settings",
             "alt_msme_notification_days"
         )
     )
+
+
+def check_msme_invoices():
+
+    # Fetch MSME notification days from Accounts Settings
+    notification_days = get_notification_days()
 
     if notification_days <= 0:
         return
@@ -349,12 +357,7 @@ def get_pending_msme_alerts():
         return []
 
     # Fetch notification days
-    notification_days = cint(
-        frappe.db.get_single_value(
-            "Accounts Settings",
-            "alt_msme_notification_days"
-        )
-    )
+    notification_days = get_notification_days()
 
     if notification_days <= 0:
         return []

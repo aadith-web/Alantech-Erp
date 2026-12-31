@@ -816,13 +816,18 @@ function alt_digits_only(control) {
 
   const SHOW = { checkin: show_checkin, reentry: show_reentry, checkout: show_checkout };
 
+  let nothing_until = 0; // the server just said there is nothing to show: not asked again on every page
+
   async function run_checks() {
     if (running || !frappe.session || frappe.session.user === "Guest") return;
     if (dialog_open()) return;
     running = true;
     try {
       const d = (await frappe.call({ method: API + "get_reminder" })).message || {};
-      if (!d.show_popup || !SHOW[d.kind]) return;
+      if (!d.show_popup || !SHOW[d.kind]) {
+        nothing_until = Date.now() + 60000;
+        return;
+      }
       if (Date.now() < (hidden_until[d.kind] || 0)) return; // dismissed with Later
       SHOW[d.kind](d);
     } finally {
@@ -851,7 +856,9 @@ function alt_digits_only(control) {
   });
   frappe.router.on("change", () => {
     bind_realtime();
-    schedule(600);
+    if (Date.now() < nothing_until) return;
+    // a form that opens waits for every open call: not among those
+    schedule(frappe.get_route?.()?.[0] === "Form" ? 3000 : 600);
   });
 })();
 ;/* ---- notification_read.js ---- */
@@ -1050,7 +1057,7 @@ function alt_digits_only(control) {
 
 	// The profile renders inside the island's shadow root; find the one that has the sidebar's Assets item
 	function find_profile_root() {
-		for (const host of document.querySelectorAll(".frappe-island")) {
+		for (const host of document.getElementsByClassName("frappe-island")) { // kept by the browser: no search twice a second
 			const root = host.shadowRoot;
 			if (root && desktop_nav(root)) return root;
 		}
@@ -1417,7 +1424,7 @@ function alt_digits_only(control) {
 
 	// The profile renders inside the island's shadow root; find the one that has the sidebar's Assets item
 	function find_profile_root() {
-		for (const host of document.querySelectorAll(".frappe-island")) {
+		for (const host of document.getElementsByClassName("frappe-island")) { // kept by the browser: no search twice a second
 			const root = host.shadowRoot;
 			if (root && desktop_nav(root)) return root;
 		}
@@ -1789,7 +1796,7 @@ function alt_digits_only(control) {
 
 	// The Assets section: a .space-y-12 whose first heading is "Assets" (renamed once found)
 	function find_section() {
-		for (const host of document.querySelectorAll(".frappe-island")) {
+		for (const host of document.getElementsByClassName("frappe-island")) { // kept by the browser: no search twice a second
 			const root = host.shadowRoot;
 			if (!root) continue;
 			for (const box of root.querySelectorAll(".space-y-12")) {
@@ -3768,10 +3775,16 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	const watch = (panel) => {
 		watcher = new MutationObserver(() => {
 			if (pending) return;
-			pending = requestAnimationFrame(() => {
+			pending = 1;
+			const run = () => {
 				pending = 0;
 				add_controls();
-			});
+			};
+			// at once while one of them is missing; the buttons listed in Bulk Actions can wait (every typed value
+			// changes the form several times)
+			const complete = actions?.trigger_el.isConnected && panel.querySelector(".alt-drawer-close") && panel.querySelector(".at-pa__lead .alt-drawer-expand");
+			if (complete) setTimeout(run, 250);
+			else requestAnimationFrame(run);
 		});
 		watcher.observe(panel, { childList: true, subtree: true });
 		add_controls();
@@ -3850,11 +3863,24 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 	const WIDE = ["Table", "Text Editor", "Code", "HTML Editor", "Markdown Editor", "HTML", "Geolocation", "Signature"];
 	const GAP = 10; // between the sections, as in the CSS
 
+	// drawn over the end of the card above it (the total below the items, alantech_desk.css): that part is not its own
+	const overlap = (section) => Math.min(0, parseFloat(getComputedStyle(section).marginTop) || 0);
+	// a text that is only shown (the address of the picked customer) fits beside other sections: it must not move the
+	// section to a row of its own when it appears
+	const TEXT = ["Text Editor", "Code", "HTML Editor", "Markdown Editor"];
+	const only_shown = (el) => {
+		const value = el.querySelector(".control-value");
+		return !!value?.offsetHeight && !el.querySelector(".control-input")?.offsetHeight;
+	};
 	const is_wide = (section) =>
+		overlap(section) < 0 ||
 		WIDE.some((type) =>
-			[...section.querySelectorAll(`.frappe-control[data-fieldtype="${type}"]`)].some((el) => el.offsetHeight > 24)
+			[...section.querySelectorAll(`.frappe-control[data-fieldtype="${type}"]`)].some((el) => el.offsetHeight > 24 && !(TEXT.includes(type) && only_shown(el)))
 		);
-	const height = (section) => Math.ceil(section.getBoundingClientRect().height) + GAP;
+	const height = (section) => {
+		section.classList.remove("alt-fs-fill"); // its own height, not the one it was stretched to
+		return Math.ceil(section.getBoundingClientRect().height + overlap(section)) + GAP;
+	};
 	const total = (list) => list.reduce((sum, h) => sum + h, 0);
 
 	// Do the sections fit one below the other? Decided when the form is expanded, its tab opened or the window
@@ -3911,14 +3937,18 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 					while (column.length > 1 && end(column.slice(0, -1)) >= end(other)) below.unshift(column.pop()[0]);
 				}
 				const start = row;
+				const longest = Math.max(...columns.map(end));
 				columns.forEach((column, i) => {
 					row = start;
-					column.forEach(([el, h]) => {
-						set(el, String(i + 1), h);
-						row += h;
+					column.forEach(([el, h], k) => {
+						// both columns end level: the last section of the shorter one is stretched, no empty space under it
+						const rest = k === column.length - 1 ? longest - (row - start) - h : 0;
+						set(el, String(i + 1), h + rest);
+						el.classList.toggle("alt-fs-fill", rest > 0);
+						row += h + rest;
 					});
 				});
-				row = start + Math.max(...columns.map(end));
+				row = start + longest;
 				for (const el of below) {
 					el.classList.remove("alt-fs-half");
 					const span = height(el);
@@ -3969,6 +3999,8 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 		const now = document.body.classList.contains(FULL);
 		if (now !== full) {
 			full = now;
+			// the Required bar keeps the height it had with the most lines: another width, other lines
+			document.querySelectorAll(".alt-drawer .at-gtd-banner").forEach((el) => (el.style.minHeight = ""));
 			update();
 		}
 	}).observe(document.body, { attributes: true, attributeFilter: ["class"] });
@@ -4411,51 +4443,279 @@ alantech.approval.pick_next = function (frm, action) {
 	}
 })();
 
-;/* ---- vat_template.js ---- */
-// Sales Taxes and Charges Template on the sales documents: "VAT 5%" (setup/vat_template.py) is offered
-// always, except for a customer known to be Local (Customer classification): no VAT inside India. So it is there
-// before a customer is picked and for a Lead too. It is never filled by itself.
+;/* ---- item_taxes.js ---- */
+// Tax per item on the sales and purchase forms (sales/item_taxes.py, setup/item_tax_form.py).
+//  - Tax of a row: every enabled Item Tax Template of the company; VAT 5% not for a Local customer (India)
+//  - the tax lines are asked from the server when an item's tax, the party, an address or the place of supply changes,
+//    so the total is right before the document is saved
+//  - under Tax in the total panel: one line per tax (CGST 9%, SGST 9%...), or why there is none, and the link that
+//    opens the Tax Details section (the tax table, for a freight line or a check)
 (() => {
+	const SALES = ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice"];
+	const PURCHASE = ["Supplier Quotation", "Purchase Order", "Purchase Receipt", "Purchase Invoice"];
 	const VAT = "VAT 5%";
-	const customer_of = (frm) =>
-		frm.doc.customer || (frm.doc.quotation_to === "Customer" ? frm.doc.party_name : null) || "";
+	const PARTY = [
+		"company", "customer", "party_name", "quotation_to", "supplier", "customer_address", "company_address", "supplier_address",
+		"billing_address", "shipping_address", "shipping_address_name", "dispatch_address_name", "place_of_supply", "gst_category",
+		"company_gstin", "billing_address_gstin", "supplier_gstin", "is_export_with_gst", "is_reverse_charge", "tax_category",
+	];
+	// "VAT 5% - AT" is shown as "VAT 5%": there is one company
+	frappe.form.link_formatters["Item Tax Template"] = (value) => String(value || "").replace(/ - [^-]+$/, "");
+	const esc = (v) => frappe.utils.escape_html(String(v ?? ""));
+	const editable = (frm) => !frm.doc.docstatus && !(frm.doc.is_return && frm.doc.return_against) && !frm.doc.is_pos;
 
-	const load = async (frm) => {
-		const customer = customer_of(frm);
-		if (frm.__alt_vat_customer === customer) return;
-		frm.__alt_vat_customer = customer;
+	// what the lines depend on
+	const state = (frm) =>
+		JSON.stringify([
+			PARTY.map((f) => frm.doc[f] || ""),
+			[...new Set((frm.doc.items || []).map((row) => row.item_tax_template || ""))].sort(),
+			(frm.doc.taxes || []).map((row) => row.account_head || ""),
+		]);
+
+	const update = frappe.utils.debounce(async (frm) => {
+		if (window.cur_frm !== frm || !editable(frm) || !frm.doc.company || !(frm.doc.items || []).some((row) => row.item_code)) return;
+		// India Compliance fills its own lines after the party; its answer comes first
+		if (frm.updating_party_details) return update(frm);
+		const asked = state(frm);
+		if (frm.__alt_tax_state === asked) return;
+		const name = frm.doc.name;
+		let answer;
+		try {
+			answer = await frappe.xcall("alantech_erp.sales.item_taxes.get_tax_lines", { doc: frm.doc });
+		} catch (e) {
+			return; // the lines are made on save too
+		}
+		if (frm.doc.name !== name || state(frm) !== asked) return update(frm);
+		const heads = (rows) => JSON.stringify((rows || []).map((row) => row.account_head));
+		if (heads(answer.taxes) !== heads(frm.doc.taxes)) {
+			const old = new Map((frm.doc.taxes || []).map((row) => [row.name, row]));
+			const rows = answer.taxes.map((row) => (row.name && old.get(row.name)) || row);
+			frm.doc.taxes = [];
+			rows.forEach((row) => {
+				if (row.doctype) {
+					row.idx = frm.doc.taxes.length + 1;
+					frm.doc.taxes.push(row);
+					return;
+				}
+				const { name: _name, ...values } = row;
+				Object.assign(frappe.model.add_child(frm.doc, "taxes"), values);
+			});
+			if (frm.fields_dict.taxes_and_charges) frm.doc.taxes_and_charges = answer.taxes_and_charges || "";
+			frm.refresh_field("taxes");
+			await frm.cscript.refresh_item_tax_rates?.();
+			frm.dirty();
+		}
+		frm.__alt_tax_note = answer.note;
+		frm.__alt_tax_state = state(frm);
+		draw(frm);
+	}, 250);
+
+	/* ---------------------------------------------------------------- total panel */
+
+	const RATE = (frm, account) => {
+		const rates = new Set();
+		(frm.doc.items || []).forEach((row) => {
+			try {
+				const rate = JSON.parse(row.item_tax_rate || "{}")[account];
+				if (rate !== undefined && rate !== "N/A" && flt(rate)) rates.add(flt(rate));
+			} catch (e) {
+				// no rate shown
+			}
+		});
+		return [...rates].sort((a, b) => a - b).map((r) => `${r}%`).join(" / ");
+	};
+
+	function draw(frm) {
+		const control = frm.fields_dict.total_taxes_and_charges?.$wrapper?.[0];
+		if (!control) return;
+		frm.layout.wrapper[0].classList.toggle("alt-tax-closed", !frm.__alt_tax_open);
+		let box = control.parentElement.querySelector(":scope > .alt-sum-taxes");
+		if (!box) {
+			box = document.createElement("div");
+			box.className = "alt-sum-taxes";
+			// Tax Details and the tax breakups: closed until asked for
+			box.addEventListener("click", (e) => {
+				if (!e.target.closest(".alt-sum-more")) return;
+				frm.__alt_tax_open = !frm.__alt_tax_open;
+				draw(frm);
+				if (frm.__alt_tax_open) frm.fields_dict.taxes?.$wrapper[0].scrollIntoView({ block: "center", behavior: "smooth" });
+			});
+			control.after(box);
+		}
+		const lines = (frm.doc.taxes || [])
+			.filter((row) => flt(row.tax_amount) || flt(row.tax_amount_after_discount_amount))
+			.map((row) => {
+				const rate = row.charge_type === "Actual" ? "" : RATE(frm, row.account_head) || (flt(row.rate) ? `${flt(row.rate)}%` : "");
+				const text = String(row.description || row.account_head || "").replace(/<[^>]*>/g, "").replace(/\s+@.*$/, "");
+				return `<div><span>${esc(__(text))}${rate && !text.includes("%") ? ` <i>${rate}</i>` : ""}</span><b>${format_currency(row.tax_amount_after_discount_amount || row.tax_amount, frm.doc.currency)}</b></div>`;
+			});
+		const note = editable(frm) && !lines.length && frm.__alt_tax_note ? `<p>${esc(frm.__alt_tax_note)}</p>` : "";
+		const open = !!frm.__alt_tax_open;
+		const html = lines.join("") + note +
+			`<button type="button" class="alt-sum-more">${open ? __("Hide tax details") : __("Tax details")}</button>`;
+		if (box.__html !== html) box.innerHTML = box.__html = html;
+		draw_company_currency(frm, control.parentElement);
+	}
+
+	// another currency than the company's: the same total in the company's currency, at the end of the panel
+	// (ERPNext's own base_ fields, a long list with long names, are hidden in alantech_desk.css)
+	function draw_company_currency(frm, form) {
+		const doc = frm.doc;
+		const own = doc.company && window.erpnext?.get_currency?.(doc.company);
+		let box = form.querySelector(":scope > .alt-sum-base");
+		if (!own || !doc.currency || doc.currency === own) return box?.remove();
+		if (!box) {
+			box = document.createElement("div");
+			box.className = "alt-sum-base";
+			form.append(box);
+		}
+		const row = (label, value, main) =>
+			`<div${main ? ' class="main"' : ""}><span>${esc(label)}</span><b>${format_currency(value, own)}</b></div>`;
+		const optional = (label, value) => (flt(value) ? row(label, value) : "");
+		const rounded = !cint(doc.disable_rounded_total) && flt(doc.base_rounded_total);
+		const html =
+			`<header><span>${esc(__("In {0}", [own]))}</span><em>1 ${esc(doc.currency)} = ${format_currency(doc.conversion_rate, own, 4).replace(/(\.\d\d\d*?)0+$/, "$1")}</em></header>` +
+			row(__("Sub Total"), doc.base_total) +
+			optional(__("Discount"), -flt(doc.base_discount_amount)) +
+			optional(__("Tax"), doc.base_total_taxes_and_charges) +
+			(rounded ? optional(__("Adjustment"), doc.base_rounding_adjustment) : "") +
+			row(__("Grand Total"), rounded || doc.base_grand_total, true);
+		if (box.__html !== html) box.innerHTML = box.__html = html;
+	}
+
+	/* ---------------------------------------------------------------- Tax of a row */
+
+	const load_customer = async (frm) => {
+		const customer = frm.doc.customer || (frm.doc.quotation_to === "Customer" ? frm.doc.party_name : null) || "";
+		if (frm.__alt_tax_customer === customer) return;
+		frm.__alt_tax_customer = customer;
 		frm.__alt_local = false;
 		if (!customer) return;
 		const { message } = await frappe.db.get_value("Customer", customer, "alt_tax_type");
-		if (frm.__alt_vat_customer !== customer) return;
-		frm.__alt_local = message?.alt_tax_type === "Local";
-		// VAT picked first, then an Indian customer
-		if (frm.__alt_local && !frm.doc.docstatus && (frm.doc.taxes_and_charges || "").startsWith(VAT)) {
-			frappe.show_alert(
-				{ message: __("{0} is a Local customer: choose a GST template instead of {1}.", [frappe.utils.escape_html(customer), VAT]), indicator: "orange" },
-				10
-			);
-		}
+		if (frm.__alt_tax_customer === customer) frm.__alt_local = message?.alt_tax_type === "Local";
 	};
 
 	const set_query = (frm) =>
-		frm.set_query("taxes_and_charges", () => {
-			const filters = [["company", "=", frm.doc.company || ""], ["docstatus", "!=", 2], ["disabled", "=", 0]];
-			if (frm.__alt_local && frm.doc.gst_category !== "Overseas") filters.push(["title", "!=", VAT]);
+		frm.set_query("item_tax_template", "items", () => {
+			const filters = [["company", "=", frm.doc.company || ""], ["disabled", "=", 0]];
+			if (SALES.includes(frm.doctype) && frm.__alt_local && frm.doc.gst_category !== "Overseas") filters.push(["title", "!=", VAT]);
 			return { filters };
 		});
 
-	for (const doctype of ["Quotation", "Sales Order", "Delivery Note", "Sales Invoice"]) {
-		frappe.ui.form.on(doctype, {
-			// after ERPNext's own, which is set in its onload / setup
+	for (const doctype of [...SALES, ...PURCHASE]) {
+		const events = {
 			refresh(frm) {
-				set_query(frm);
-				load(frm);
+				set_query(frm); // after ERPNext's own
+				if (SALES.includes(doctype)) load_customer(frm);
+				frm.__alt_tax_state = frm.is_new() ? null : state(frm); // a saved document has its lines
+				if (frm.is_new() || !(frm.doc.taxes || []).length) frm.__alt_tax_state = null;
+				draw(frm);
+				update(frm);
 			},
-			customer: load,
-			party_name: load,
+			total_taxes_and_charges: draw,
+			currency: draw,
+			conversion_rate: draw,
+			taxes_remove: update,
+			items_remove: update,
+		};
+		PARTY.forEach((field) => (events[field] = (frm) => {
+			if (["customer", "party_name"].includes(field)) load_customer(frm);
+			update(frm);
+		}));
+		frappe.ui.form.on(doctype, events);
+		frappe.ui.form.on(`${doctype} Item`, {
+			item_tax_template: (frm) => update(frm),
+			item_code: (frm) => update(frm),
 		});
 	}
+
+	// Prices for a document without items: ERPNext asks two or three times while a form opens, only to get the price
+	// list's currency and rate. The same question is answered from the first one; with an item it always asks.
+	$(document).on("app_ready", () => {
+		const proto = window.erpnext?.TransactionController?.prototype;
+		if (!proto?.apply_price_list || proto.__alt_price_list) return;
+		proto.__alt_price_list = true;
+		const FIELDS = ["price_list_currency", "plc_conversion_rate"];
+		const answers = new Map();
+		const apply = proto.apply_price_list;
+		proto.apply_price_list = function (item, ...rest) {
+			const { frm } = this;
+			const doc = frm.doc;
+			if (item || !doc.items || doc.items.some((row) => row.item_code)) return apply.call(this, item, ...rest);
+			const key = JSON.stringify([doc.doctype, doc.company, doc.selling_price_list || doc.buying_price_list, doc.currency,
+				doc.conversion_rate, doc.transaction_date || doc.posting_date]);
+			const known = answers.get(key);
+			if (known) {
+				FIELDS.forEach((f, i) => doc[f] !== known[i] && frm.set_value(f, known[i]));
+				return;
+			}
+			const call = apply.call(this, item, ...rest);
+			call?.then?.((r) => {
+				const parent = r?.message?.parent;
+				if (parent && FIELDS.every((f) => parent[f])) answers.set(key, FIELDS.map((f) => parent[f]));
+			});
+			return call;
+		};
+	});
+
+	// every calculation: the lines follow
+	$(document).on("app_ready", () => {
+		const proto = window.erpnext?.taxes_and_totals?.prototype;
+		if (!proto || proto.__alt_lines) return;
+		proto.__alt_lines = true;
+		const calculate = proto.calculate_taxes_and_totals;
+		proto.calculate_taxes_and_totals = async function (...args) {
+			const out = await calculate.apply(this, args);
+			if (this.frm?.fields_dict?.total_taxes_and_charges) draw(this.frm);
+			return out;
+		};
+	});
+})();
+
+;/* ---- address_line.js ---- */
+// The address of a picked customer or supplier (Billing Address Details...) as one compact line: "Souparnika, Kannur,
+// Kerala 670001, India". Frappe shows it in a box with a line for each part, twice, which pushes the form apart.
+// Only how it is shown: the stored text, prints and emails keep their lines. Styles: alantech_desk.css ".alt-address-line".
+(() => {
+	const FIELDS = ["address_display", "shipping_address", "company_address_display", "billing_address_display", "shipping_address_display", "dispatch_address"];
+	const DOCTYPES = [
+		"Quotation", "Sales Order", "Delivery Note", "Sales Invoice",
+		"Supplier Quotation", "Purchase Order", "Purchase Receipt", "Purchase Invoice",
+	];
+
+	const one_line = (html) => {
+		// parsed in an inert document: nothing in the value runs or loads
+		const doc = new DOMParser().parseFromString(String(html || "").replace(/<br\s*\/?>|<\/(p|div)>/gi, "\n"), "text/html");
+		return doc.body.textContent.split("\n").map((part) => part.trim().replace(/,$/, "")).filter(Boolean).join(", ");
+	};
+
+	const show = (control) => {
+		const area = control.disp_area && $(control.disp_area)[0];
+		if (!area) return;
+		const text = one_line(control.get_model_value?.() ?? control.value);
+		if (area.textContent !== text || area.children.length) area.textContent = text;
+	};
+
+	const refresh = (frm) => {
+		for (const field of FIELDS) {
+			const control = frm.fields_dict[field];
+			if (!control || !(control.df.read_only || frm.doc.docstatus)) continue;
+			// a Link on some forms (shipping_address of a purchase)
+			if (!["Text Editor", "Small Text", "Text"].includes(control.df.fieldtype)) continue;
+			control.$wrapper.addClass("alt-address-line");
+			if (!control.__alt_line) {
+				control.__alt_line = true;
+				const set = control.set_disp_area;
+				control.set_disp_area = function (...args) {
+					const out = set?.apply(this, args);
+					show(this);
+					return out;
+				};
+			}
+			show(control);
+		}
+	};
+	DOCTYPES.forEach((doctype) => frappe.ui.form.on(doctype, { refresh }));
 })();
 
 ;/* ---- payment_milestones.js ---- */
@@ -4698,7 +4958,8 @@ alantech.approval.pick_next = function (frm, action) {
 //             Delete: after a confirmation when the child DocType has grid_row_views.js' row_delete
 //             option. depends_on, mandatory_depends_on and read_only_depends_on are followed
 //             (doc = row, parent = the form).
-//   footer    Line Items, the total of the quantity column, "+ Pick more assets" (picker) or "+ Add row"
+//   footer    one line: Total Qty - 3  Count - 1, "+ Pick more assets" (picker) or "+ Add row"
+//             (not while the last row is still empty: the cursor goes to that one)
 // A table wider than the drawer scrolls sideways inside its frame; No. and the row actions stay put.
 // Item tables (card_text) are compact instead (.is-fit): every column fits the drawer, the inputs always show
 // their boxes, − / + are on quantities only.
@@ -4819,11 +5080,11 @@ alantech.approval.pick_next = function (frm, action) {
 		BLOCK.includes(df.fieldtype) && !card_text(grid.df.options).includes(df.fieldname);
 
 	// width of a column in an item table, in px at the drawer's width; it shrinks to 90% before the table scrolls
-	const FIT = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 80, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
+	const FIT = { Int: 56, Float: 56, Percent: 56, Check: 44, Currency: 86, Date: 100, Datetime: 130, Time: 80, Select: 90, Data: 90, "Read Only": 90 };
 	const is_qty = (df) => ["Int", "Float"].includes(df.fieldtype) && /qty|quantity/.test(df.fieldname);
 	const fit_width = (df, p) =>
-		p.under.length && df.fieldname === p.main_link?.fieldname ? 195
-			: is_qty(df) ? 104 : /uom/.test(df.fieldname) ? 72 : FIT[df.fieldtype] || 105;
+		p.under.length && df.fieldname === p.main_link?.fieldname ? 165
+			: is_qty(df) ? 104 : /uom/.test(df.fieldname) ? 72 : ["item_tax_template", "gst_hsn_code"].includes(df.fieldname) ? 76 : df.fieldtype === "Currency" && df.read_only ? 108 : FIT[df.fieldtype] || 105; // an amount is the longest number of the row
 
 	// column width and alignment (CSS: .is-num, .is-step, .is-check, .is-text)
 	const size_of = (df) =>
@@ -4918,9 +5179,46 @@ alantech.approval.pick_next = function (frm, action) {
 	const pencil = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg>';
 	const chevron_up = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>';
 
+	// A row nothing was filled in yet. A table with a required Link (or an item) needs that one; in any other table a
+	// single value the user gave is enough, the DocType's own defaults do not count.
+	function is_blank_row(grid, row) {
+		const { listed, main_link } = plan(grid, row);
+		// typed and still being looked up counts too
+		const typed = (df) => grid.__alt_tc?.cards.get(row.name)?.cells[df.fieldname]?.control?.$input?.val?.();
+		if (main_link && (main_link.reqd || main_link.fieldname === "item_code")) {
+			return !(row[main_link.fieldname] || typed(main_link) || (main_link.fieldname === "item_code" && row.item_name));
+		}
+		const given = (df) => {
+			const v = row[df.fieldname] ?? "";
+			if (v === "" || (cint(v) === 0 && flt(v) === 0 && [...NUMERIC, "Check"].includes(df.fieldtype))) return false;
+			// Frappe fills a dropdown with its first option by itself
+			const first = df.fieldtype === "Select" ? String(df.options || "").split("\n")[0] : "";
+			return ![String(df.default ?? ""), first].includes(String(v));
+		};
+		const fields = listed.filter((df) => df.fieldtype !== "Button" && visible(df, row, grid.frm) && !read_only(df, row, grid));
+		return !!fields.length && !fields.some((df) => given(df) || (!["Check", "Select"].includes(df.fieldtype) && !row[df.fieldname] && typed(df)));
+	}
+
+	// the cursor in a row's first field
+	function focus_row(grid, row) {
+		const el = grid.__alt_tc?.cards.get(row.name)?.el;
+		el?.scrollIntoView({ block: "center", inline: "nearest" }); // room for the item list below it
+		el?.querySelector(".alt-tc__row :is(input, textarea, select):not([type=checkbox], [disabled], [readonly])")?.focus({ preventScroll: true });
+	}
+
+	// no second empty row: the last one is filled in first
+	function last_row_blank(grid) {
+		const row = (grid.get_data() || []).at(-1);
+		if (!row || !is_blank_row(grid, row)) return false;
+		frappe.show_alert({ message: __("Fill in row {0} before adding another row.", [row.idx]), indicator: "orange" }, 4);
+		focus_row(grid, row);
+		return true;
+	}
+
 	function open_picker(grid) {
 		const picker = picker_of(grid);
 		if (picker) return picker.pick(grid.frm, grid);
+		if (last_row_blank(grid)) return;
 		if (grid.__alt_tc_page) return frappe.ui.form.alt_add_in_table(grid);
 		grid.add_new_row();
 		sync(grid);
@@ -4936,14 +5234,13 @@ alantech.approval.pick_next = function (frm, action) {
 			open_picker(grid); // e.g. Add Asset: rows are picked in its own list
 			return true;
 		}
+		if (last_row_blank(grid)) return true;
 		const row = grid.add_new_row(null, null, false, null, true);
 		if (!row) return false;
 		frm.dirty();
 		grid.__alt_tc_page = frm.docname;
 		sync(grid);
-		const el = grid.__alt_tc?.cards.get(row.name)?.el;
-		el?.scrollIntoView({ block: "center", inline: "nearest" }); // room for the item list below it
-		el?.querySelector(".alt-tc__row :is(input, textarea, select):not([type=checkbox], [disabled], [readonly])")?.focus({ preventScroll: true });
+		focus_row(grid, row);
 		return true;
 	};
 
@@ -4999,7 +5296,7 @@ alantech.approval.pick_next = function (frm, action) {
 		const fit = card_text(grid.df.options).length > 0;
 		const frame = $host.find(".alt-tc__frame")[0];
 		frame.classList.toggle("is-fit", fit);
-		if (fit) frame.style.setProperty("--alt-tc-min", `${104 + cols.reduce((sum, c) => sum + c.w * 0.9, 0)}px`);
+		if (fit) frame.style.setProperty("--alt-tc-min", `${92 + cols.reduce((sum, c) => sum + c.w * 0.9, 0)}px`);
 		render_header($host, cols);
 		// cards of removed rows go; existing cards are kept (a control being typed in keeps its focus)
 		for (const [name, card] of st.cards) {
@@ -5324,10 +5621,11 @@ alantech.approval.pick_next = function (frm, action) {
 		const qty = qty_field(grid);
 		const picker = picker_of(grid);
 		const total = qty ? rows.reduce((a, r) => a + flt(r[qty.fieldname]), 0) : null;
-		const total_label = picker?.total_label || __("Total {0}", [__(qty?.label || "")]);
+		const total_label = picker?.total_label || (/^(qty|quantity)$/.test(qty?.fieldname) ? __("Total Qty") : __("Total {0}", [__(qty?.label || "")]));
+		const decimals = Math.min(3, (String(flt(total, 3)).split(".")[1] || "").length); // 2.5 is not shown as 3
 		const $f = $host.find(".alt-tc__foot").html(`
-			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat"><span>${__("Line Items")}</span><b>${rows.length}</b></div>`}
-			${qty ? `<div class="alt-tc__stat"><span>${esc(total_label)}</span><b>${format_number(total, null, 0)} <em class="alt-tc__auto">${__("Auto-calculated")}</em></b></div>` : ""}
+			${qty ? `<div class="alt-tc__stat">${esc(total_label)} - <b>${format_number(total, null, decimals)}</b></div>` : ""}
+			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat">${__("Count")} - <b>${rows.length}</b></div>`}
 			<span class="alt-tc__spacer"></span>`);
 		if (can_add(grid) && !picker?.hide_more) {
 			$(`<button type="button" class="btn alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)
@@ -5453,7 +5751,7 @@ alantech.approval.pick_next = function (frm, action) {
 //   table    eye (view) + pencil (edit, only while the table is editable) on each row; a click on a row opens its details view
 //            (no inline editing on click); "{n} items" + "+ Add Row" at the top (the bottom Add Row
 //            is hidden; it adds the line in the table itself, see drawer_table_cards.js); "Click any row..." hint beside the table label; totals under the table
-//            (Total Quantity when the row has a qty field, plus the child DocType's own totals)
+//            (Total Qty and Count when the row has a qty field, plus the child DocType's own totals)
 //   view     read-only card: # chip, "Row #n Details — {main link}", status badge, Edit Row,
 //            previous / next, close; the row's fields in 3 columns, links with ↗, long text full
 //            width; a labelled section shown only on a condition (depends_on) is a highlighted panel
@@ -5915,7 +6213,8 @@ alantech.approval.pick_next = function (frm, action) {
 		const qty = fields.find((df) => /^(qty|quantity)$/.test(df.fieldname) && ["Int", "Float"].includes(df.fieldtype));
 		if (qty) {
 			const sum = rows.reduce((s, r) => s + flt(r[qty.fieldname]), 0);
-			items.push(`<span>${__("Total Quantity")}: <b>${format_number(sum, null, qty.fieldtype === "Int" ? 0 : null)}</b></span>`);
+			const decimals = Math.min(3, (String(flt(sum, 3)).split(".")[1] || "").length);
+			items.push(`<span>${__("Total Qty")} - <b>${format_number(sum, null, decimals)}</b></span>`, `<span>${__("Count")} - <b>${rows.length}</b></span>`);
 		}
 		(conf(grid).totals || []).forEach((t) => {
 			let v = 0;
