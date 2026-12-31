@@ -447,7 +447,7 @@
 		}
 		const n = (grid.data || []).length;
 		grid.wrapper.find(".alt-rv-count").text(n === 1 ? __("1 item") : __("{0} items", [n]));
-		$top.find(".alt-rv-add").toggle(can_add);
+		$top.find(".alt-rv-add")[0].style.display = can_add ? "" : "none"; // not toggle(): it asks for the page's styles
 		$grid.closest(".frappe-control").toggleClass("alt-rv-top-add", can_add);
 		// read-only table (submitted doc, read-only field, disabled form): no pencil, the eye stays
 		$grid.toggleClass("alt-rv-readonly", !grid.is_editable());

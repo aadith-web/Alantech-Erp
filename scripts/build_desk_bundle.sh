@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../alantech_erp/public/js"
 FILES=(
+  form_speed.js
   csrf_bridge.js
   custom_button_permission.js
   customer_billing_overview.js

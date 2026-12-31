@@ -249,7 +249,14 @@ def _users_of(persons):
 
 # ====================================================================== reading records
 def _can(doctype):
-	return bool(frappe.db.exists("DocType", doctype)) and frappe.has_permission(doctype, "read")
+	"""Asked for every card and link of the dashboard: looked up once per request and user."""
+	cache = getattr(frappe.local, "alt_dashboard_can", None)
+	if cache is None:
+		cache = frappe.local.alt_dashboard_can = {}
+	key = (frappe.session.user, doctype)
+	if key not in cache:
+		cache[key] = bool(frappe.db.exists("DocType", doctype)) and frappe.has_permission(doctype, "read")
+	return cache[key]
 
 
 def _so_names_of(persons):

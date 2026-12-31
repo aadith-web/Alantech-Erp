@@ -36,6 +36,7 @@
 		if (!shown.length) return;
 		const stacked = fits_stacked(pane, shown);
 		pane.classList.toggle("alt-fs-stacked", stacked);
+		pane.parentElement.classList.toggle("alt-fs-one-column", stacked); // the open tab decides for the banner above it
 		let row = 1;
 		const set = (el, column, span) => {
 			el.classList.toggle("alt-fs-half", column !== "1 / -1");

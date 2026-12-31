@@ -88,6 +88,16 @@ class RevisionStatus:
 			return
 		super().validate_status_against_quotations(quotation_status)
 
+	def map_fields(self):
+		"""As ERPNext (empty fields from the party), read at once instead of two queries for each empty field."""
+		if not self.opportunity_from or not self.party_name:
+			return
+		party = {df.fieldname for df in frappe.get_meta(self.opportunity_from).fields if not df.get("is_custom_field")}
+		party &= set(frappe.get_meta(self.opportunity_from).get_valid_columns())
+		empty = [field for field in self.meta.get_valid_columns() if not self.get(field) and field in party]
+		if empty:
+			self.update(frappe.db.get_value(self.opportunity_from, self.party_name, empty, as_dict=True) or {})
+
 
 WON_STATUS = "Converted"  # the Sales Order is submitted (ERPNext sets it too)
 
