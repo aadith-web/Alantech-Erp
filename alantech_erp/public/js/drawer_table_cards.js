@@ -160,7 +160,8 @@
 		if (!on) {
 			host?.remove();
 			grid.__alt_tc?.resize?.disconnect();
-			control.classList.remove("alt-tc-on", "alt-tc-same-label");
+			grid.__alt_tc?.buttons?.disconnect();
+			control.classList.remove("alt-tc-on", "alt-tc-same-label", "alt-tc-no-buttons");
 			moved_buttons(grid).forEach((c) => c.$wrapper?.removeClass("alt-tc-moved"));
 			return;
 		}
@@ -192,6 +193,14 @@
 			});
 			st.resize.observe(frame);
 			st.resize.observe(frame.querySelector(".alt-tc__thead")); // as wide as the columns
+			// does the hidden grid's footer show a button of its own?
+			const footer = grid.wrapper[0].querySelector(".grid-footer");
+			const mark = () =>
+				control.classList.toggle("alt-tc-no-buttons", !footer?.querySelector(".btn-custom:not(.hidden)"));
+			st.buttons?.disconnect();
+			st.buttons = new MutationObserver(mark);
+			if (footer) st.buttons.observe(footer, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+			mark();
 		}
 		render_actions(grid, $host);
 		render_cards(grid, $host, st);
@@ -264,7 +273,8 @@
 					frm.refresh_field(grid.df.fieldname);
 				})).appendTo($a);
 		}
-		$a.toggle(!!$a.children(":not(.alt-tc__spacer)").length);
+		// not jQuery's toggle: it reads the computed style, which lays the form out again for every table
+		if ($a[0]) $a[0].style.display = $a.children(":not(.alt-tc__spacer)").length ? "" : "none";
 	}
 
 	function render_cards(grid, $host, st) {

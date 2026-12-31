@@ -626,7 +626,7 @@ html body.alt-drawer-open.alt-drawer-full .page-container.alt-drawer {
 		}
 
 		& .alt-fs-stacked,
-		& .form-tab-content:has(> .alt-fs-stacked:is(.active, .show)) > .at-gtd-banner {
+		& .form-tab-content.alt-fs-one-column.alt-fs-one-column > .at-gtd-banner {
 			max-width: 860px;
 			margin-inline: auto;
 		}
@@ -770,12 +770,12 @@ body.alt-drawer-open .alt-drawer .layout-main-section-wrapper {
    Actions are hidden here; Save must stay displayed, Frappe's Ctrl+S clicks it only while it is
    :visible. The :not(#id)s outweigh the toolbar's own !important rules (alantech_branding
    alantech_page_chrome.css, alantech_global_tab_design.css). */
-html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions)> :not(.alt-drawer-actions, .standard-actions):not(#alt-a):not(#alt-b),
-html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions)>.standard-actions> :not(.primary-action-group, .alt-drawer-close):not(#alt-a):not(#alt-b) {
+html body.alt-drawer-open .alt-drawer .page-actions.alt-has-actions> :not(.alt-drawer-actions, .standard-actions):not(#alt-a):not(#alt-b),
+html body.alt-drawer-open .alt-drawer .page-actions.alt-has-actions>.standard-actions> :not(.primary-action-group, .alt-drawer-close):not(#alt-a):not(#alt-b) {
 	display: none !important;
 }
 
-html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions):not(#alt-a),
+html body.alt-drawer-open .alt-drawer .page-actions.alt-has-actions:not(#alt-a),
 html body.alt-drawer-open .alt-drawer .page-actions>.alt-drawer-actions:not(.hide):not(#alt-a),
 html body.alt-drawer-open .alt-drawer .page-actions>.standard-actions:not(#alt-a) {
 	display: flex !important;
@@ -806,7 +806,7 @@ html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead .at-pa__pill:not(#alt-
 }
 
 /* Expand / Restore: an icon at the left of the title, level with it; the status stays below the title */
-html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead:has(> .alt-drawer-expand):not(#alt-a) {
+html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead.at-pa__lead:not(#alt-a) {
 	position: relative;
 	padding-inline-start: 38px;
 }
@@ -843,7 +843,7 @@ html body.alt-drawer-open .alt-drawer .alt-drawer-expand.alt-drawer-expand:not(#
 
 /* the drawer (820px) already fills the screen */
 @media (max-width: 820px) {
-	html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead:has(> .alt-drawer-expand):not(#alt-a) {
+	html body.alt-drawer-open .alt-drawer .at-pa .at-pa__lead.at-pa__lead:not(#alt-a) {
 		padding-inline-start: 0;
 	}
 
@@ -906,11 +906,11 @@ html[data-theme="dark"] body.alt-drawer-open .alt-drawer .alt-drawer-close {
 
 /* phones: smaller paddings, so the three buttons still fit on one line */
 @media (max-width: 420px) {
-	html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions):not(#alt-a) {
+	html body.alt-drawer-open .alt-drawer .page-actions.alt-has-actions:not(#alt-a) {
 		gap: 6px;
 	}
 
-	html body.alt-drawer-open .alt-drawer .page-actions:has(> .alt-drawer-actions) :is(.alt-drawer-actions > button, .primary-action, .alt-drawer-close):not(#alt-a):not(#alt-b):not(#alt-c) {
+	html body.alt-drawer-open .alt-drawer .page-actions.alt-has-actions :is(.alt-drawer-actions > button, .primary-action, .alt-drawer-close):not(#alt-a):not(#alt-b):not(#alt-c) {
 		gap: 5px;
 		padding: 0 9px !important;
 		font-size: 12.5px;
@@ -1001,11 +1001,11 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field>.
 }
 
 /* the hidden grid's empty footer above the cards: no gap, unless it shows a button of its own */
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-footer .btn-custom:not(.hidden))) .grid-footer {
+body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards.alt-tc-no-buttons.alt-tc-no-buttons.alt-tc-no-buttons .grid-footer {
 	padding: 0 !important;
 }
 
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards:not(:has(.grid-footer .btn-custom:not(.hidden)))>.alt-tc {
+body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards.alt-tc-no-buttons.alt-tc-no-buttons.alt-tc-no-buttons>.alt-tc {
 	margin-top: 0;
 }
 

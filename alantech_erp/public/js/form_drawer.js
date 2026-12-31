@@ -224,6 +224,7 @@
 		// show again (alantech_desk.css), and Close would do nothing there.
 		actions?.destroy();
 		actions = null;
+		document.querySelectorAll(".alt-has-actions").forEach((el) => el.classList.remove("alt-has-actions"));
 		document.querySelectorAll(".alt-drawer-actions, .alt-drawer-expand, .alt-drawer-close").forEach((el) => el.remove());
 		if (behind) {
 			behind.classList.remove("alt-drawer-behind");
@@ -345,6 +346,7 @@
 		}
 		const wrap = actions.trigger_el.parentNode;
 		if (host.firstElementChild !== wrap) host.prepend(wrap);
+		host.classList.add("alt-has-actions");
 		const empty = !action_rows(page).length;
 		if (wrap.classList.contains("hide") !== empty) wrap.classList.toggle("hide", empty);
 

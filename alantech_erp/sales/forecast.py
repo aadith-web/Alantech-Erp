@@ -78,7 +78,7 @@ AMOUNT_KEYS = ("target", "closed_won", "commit_amount", "best_case", "pipeline",
 
 # --------------------------------------------------------------------------- settings
 def settings():
-	if not frappe.db.exists("DocType", SETTINGS):
+	if not frappe.db.exists("DocType", SETTINGS, cache=True):
 		return frappe._dict(won_source=SALES_ORDER, period_type=MONTH)
 	doc = frappe.get_cached_doc(SETTINGS)
 	return frappe._dict(

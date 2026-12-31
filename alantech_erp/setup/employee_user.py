@@ -194,6 +194,21 @@ class AlantechEmployee:
 	"""extend_doctype_class: ticked without an email adds the employee without a user (with a
 	message) instead of ERPNext's error, as the box is now ticked by default."""
 
+	def on_update(self):
+		"""ERPNext's own steps, without its frappe.clear_cache() of the whole site: after it the next page of every
+		user is built from nothing again. What an employee changes is cached per user (and cleared by the documents
+		themselves: Employee, User, User Permission)."""
+		self.update_nsm_model()
+		before = self.get_doc_before_save()
+		for user in {self.user_id, before.user_id if before else None} - {None, ""}:
+			frappe.clear_cache(user=user)
+		frappe.cache.delete_value("employees_with_number")  # Call Log
+		if self.user_id:
+			self.update_user()
+			self.update_user_permissions()
+			self.update_user_status()
+		self.reset_employee_emails_cache()
+
 	def validate_auto_user_creation(self):
 		pass
 

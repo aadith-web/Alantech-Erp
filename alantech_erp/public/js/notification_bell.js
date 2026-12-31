@@ -124,7 +124,15 @@
 
 	$(document).ready(() => {
 		build();
-		new MutationObserver(build).observe(document.body, { childList: true, subtree: true });
+		let queued = false; // once per frame, however much changed
+		new MutationObserver(() => {
+			if (queued) return;
+			queued = true;
+			requestAnimationFrame(() => {
+				queued = false;
+				build();
+			});
+		}).observe(document.body, { childList: true, subtree: true });
 	});
 	frappe.realtime?.on("notification", refresh_unread);
 	frappe.realtime?.on("alt_notification_read", (data) => set_unread(data && data.unread));
