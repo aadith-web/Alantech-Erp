@@ -976,23 +976,23 @@ html body[data-route^="Form/"] .at-pa .at-pa__lead {
    Child tables of a form in the drawer, drawn like the table of the Edit / View page (alantech_branding
    alantech_form_grid.css, alantech_grid_cells.css: same --atg-* colours, lines, radius and row height).
    The real grid stays underneath, hidden; its own custom buttons (grid.add_custom_button) still show. */
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .form-grid-container,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-add-row,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-add-multiple-rows,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-remove-rows,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-remove-all-rows,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-duplicate-rows,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-pagination,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-download,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .grid-footer .grid-upload {
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .form-grid-container,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-add-row,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-add-multiple-rows,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-remove-rows,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-remove-all-rows,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-duplicate-rows,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-pagination,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-download,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .grid-footer .grid-upload {
 	display: none !important;
 }
 
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-moved {
+body .frappe-control.alt-tc-moved.alt-tc-moved.alt-tc-moved {
 	display: none !important;
 }
 
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field>.control-label {
+body .frappe-control.alt-tc-same-label.alt-tc-same-label.alt-tc-same-label .grid-field>.control-label {
 	display: none;
 }
 
@@ -1001,11 +1001,11 @@ body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-same-label .grid-field>.
 }
 
 /* the hidden grid's empty footer above the cards: no gap, unless it shows a button of its own */
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards.alt-tc-no-buttons.alt-tc-no-buttons.alt-tc-no-buttons .grid-footer {
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards.alt-tc-no-buttons.alt-tc-no-buttons.alt-tc-no-buttons .grid-footer {
 	padding: 0 !important;
 }
 
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards.alt-tc-no-buttons.alt-tc-no-buttons.alt-tc-no-buttons>.alt-tc {
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards.alt-tc-no-buttons.alt-tc-no-buttons.alt-tc-no-buttons>.alt-tc {
 	margin-top: 0;
 }
 
@@ -2459,8 +2459,8 @@ html body .form-grid .grid-row.grid-row-open .form-in-grid.alt-rv-edit .frappe-c
 
 /* drawer cards (drawer_table_cards.js) have their own toolbar, count and totals: the table's label
    bar and totals line from grid_row_views.js stay out of the drawer */
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .alt-rv-label-row,
-body.alt-drawer-open .alt-drawer .frappe-control.alt-tc-cards .alt-rv-totals {
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .alt-rv-label-row,
+body .frappe-control.alt-tc-cards.alt-tc-cards.alt-tc-cards .alt-rv-totals {
 	display: none !important;
 }
 
