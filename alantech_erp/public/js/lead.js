@@ -101,10 +101,16 @@ frappe.ui.form.on("Lead", {
   mobile_no: (frm) => alt_lead_check_mobile(frm, "mobile_no"),
   whatsapp_no: (frm) => alt_lead_check_mobile(frm, "whatsapp_no"),
 
-  // Mobile No / Email ID already used by another lead: not saved, with a link to that lead (new tab)
+  // Mobile No / Email ID already used by another lead or a customer, or the Company of a customer: not saved,
+  // with a link to it (new tab)
   async before_save(frm) {
-    if (!frm.doc.mobile_no && !frm.doc.email_id) return;
-    const args = { lead: frm.is_new() ? "" : frm.doc.name, mobile_no: frm.doc.mobile_no, email_id: frm.doc.email_id };
+    if (!frm.doc.mobile_no && !frm.doc.email_id && !frm.doc.company_name) return;
+    const args = {
+      lead: frm.is_new() ? "" : frm.doc.name,
+      mobile_no: frm.doc.mobile_no,
+      email_id: frm.doc.email_id,
+      company_name: frm.doc.company_name,
+    };
     const { message: conflicts } = await frappe.call({
       method: "alantech_erp.sales.lead.find_lead_conflicts",
       args,
@@ -113,7 +119,15 @@ frappe.ui.form.on("Lead", {
 
     const lines = conflicts
       .map((c) => {
-        const label = c.field === "mobile_no" ? __("Mobile No") : __("Email ID");
+        const label = { mobile_no: __("Mobile No"), email_id: __("Email ID"), company_name: __("Company") }[c.field];
+        if (c.customer_name) {
+          const name = `<b>${frappe.utils.escape_html(c.customer_name)}</b>`;
+          const customer = c.customer
+            ? `<a href="${frappe.utils.get_form_link("Customer", c.customer)}" target="_blank" rel="noopener">${name}</a>`
+            : name;
+          const disabled = c.disabled ? ` ${__("(disabled)")}` : "";
+          return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with customer")} ${customer}${disabled}</li>`;
+        }
         const title = frappe.utils.escape_html(c.lead_title);
         // no link to a lead of another team (the server leaves its ID out)
         const lead = c.lead
@@ -122,11 +136,16 @@ frappe.ui.form.on("Lead", {
         return `<li>${label} <b>${frappe.utils.escape_html(c.value)}</b> ${__("is with lead")} ${lead}</li>`;
       })
       .join("");
+    const customer = conflicts.some((c) => c.customer_name);
     frappe.validated = false;
     frappe.msgprint({
-      title: __("Lead Already Exists"),
+      title: customer ? __("Already a Customer") : __("Lead Already Exists"),
       indicator: "orange",
-      message: `<ul>${lines}</ul>${__("Open the existing lead, or change the value here to save.")}`,
+      message: `<ul>${lines}</ul>${
+        customer
+          ? __("Open the existing customer and create the Deal or Quotation there, or change the value here to save.")
+          : __("Open the existing lead, or change the value here to save.")
+      }`,
     });
   },
 });

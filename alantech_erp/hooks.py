@@ -872,6 +872,9 @@ doc_events = {
             "alantech_erp.setup.enquiry_description.sync",
         ],
         "onload": "alantech_erp.sales.customer.onload",
+        # mobile, email and company name go to the Lead it was made from (sales/lead.py customer_to_lead)
+        "on_update": "alantech_erp.sales.lead.customer_on_update",
+        "after_rename": "alantech_erp.sales.lead.customer_after_rename",
         # no rename once the customer has a submitted Sales Invoice
         "before_rename": "alantech_erp.sales.customer.before_rename",
     },
@@ -1257,8 +1260,10 @@ auth_hooks = ["alantech_erp.api.mobile_auth.check_token"]
 
 # Login page branding ("Login to AlanTech" + logo)
 after_install = [
-    "alantech_erp.install.apply_branding"
-    ]
+    "alantech_erp.install.apply_branding",
+    # before the fixtures: a new site has no All Departments yet
+    "alantech_erp.install.create_department_root",
+]
 after_migrate = [
     # Newest first (Created On, descending) as the default list sort for every DocType (setup/default_list_sort.py)
     "alantech_erp.setup.default_list_sort.apply_default_list_sort",

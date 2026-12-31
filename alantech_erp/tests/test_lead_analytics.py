@@ -3,7 +3,7 @@
 import frappe
 from frappe.tests import IntegrationTestCase
 
-from alantech_erp.setup.lead_form_layout import HAS_QUOTATION, has_quotation
+from alantech_erp.setup.lead_form_layout import HAS_QUOTATION, NO_ADDRESS, has_quotation
 
 
 class TestLeadAnalytics(IntegrationTestCase):
@@ -26,6 +26,14 @@ class TestLeadAnalytics(IntegrationTestCase):
 			"state", "country", "address_html", "qualified_by", "qualified_on",
 		]
 		self.assertEqual([f for f in names if f in shown], shown)
+
+	def test_address_fields_until_there_is_an_address(self):
+		meta = frappe.get_meta("Lead")
+		names = [f.fieldname for f in meta.fields]
+		for fieldname in ("address_line1", "city", "state", "country"):
+			self.assertEqual(meta.get_field(fieldname).depends_on, NO_ADDRESS, fieldname)
+		at = names.index("address_section")
+		self.assertFalse([f for f in meta.fields[at + 1 : names.index("contact_html")] if f.fieldtype == "Section Break"])
 
 	def test_qualification_is_read_only(self):
 		meta = frappe.get_meta("Lead")

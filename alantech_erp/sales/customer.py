@@ -30,6 +30,7 @@ from frappe.utils import cstr, get_link_to_form
 
 from alantech_erp.setup.customer_individual import join_name
 from alantech_erp.sales import INDIVIDUAL, LOCKED_FIELD_EDITORS, TAX_LOCAL, TAX_OVERSEAS, TAX_TYPE_FIELD
+from alantech_erp.sales.customer_unique import check_lead_can_become_customer
 
 OVERSEAS_CATEGORY = "Overseas"
 LOCAL_DEFAULT_CATEGORY = "Registered Regular"
@@ -127,6 +128,7 @@ def make_customer_from_lead(source_name: str, target_doc: str | None = None):
 	from erpnext.crm.doctype.lead.lead import make_customer
 
 	customer = make_customer(source_name, target_doc)
+	check_lead_can_become_customer(customer.get("lead_name"))
 	classify_from_lead(customer, chosen=False)
 	industry_from_lead(customer)
 	name_from_lead(customer)
@@ -140,6 +142,7 @@ def make_customer_from_opportunity(source_name: str, target_doc: str | None = No
 	from erpnext.crm.doctype.opportunity.opportunity import make_customer
 
 	customer = make_customer(source_name, target_doc)
+	check_lead_can_become_customer(customer.get("lead_name"))
 	classify_from_lead(customer, chosen=False)
 	industry_from_lead(customer)
 	name_from_lead(customer)

@@ -22,6 +22,7 @@ from frappe import _
 from frappe.model import no_value_fields, numeric_fieldtypes
 from frappe.utils import cstr, comma_and, escape_html, flt, now_datetime
 
+from alantech_erp.sales.customer_unique import check_lead_is_not_a_customer
 from alantech_erp.setup.change_log import StatusTrail
 
 # Phone fields checked as mobile numbers, with the label named in the message
@@ -149,6 +150,7 @@ class AlantechLead(StatusTrail, Lead):
 		self.check_status_by_hand()  # first: ERPNext would quietly turn the first three into Open
 		super().validate()
 		self.check_mobile_no_is_unique()
+		check_lead_is_not_a_customer(self)
 		self.check_not_qualified()
 
 	def check_converted_is_read_only(self):
@@ -226,7 +228,7 @@ class AlantechLead(StatusTrail, Lead):
 			fields=["name", "title", "lead_name", "mobile_no"],
 			limit=100,
 		)
-		duplicates = [r for r in rows if mobile_key(r.mobile_no) == key][:5]
+		duplicates = _without_customers([r for r in rows if mobile_key(r.mobile_no) == key])[:5]
 		if not duplicates:
 			return
 		links = [
@@ -250,8 +252,9 @@ class AlantechLead(StatusTrail, Lead):
 			"Lead",
 			filters={"email_id": self.email_id, "name": ["!=", self.name]},
 			fields=["name", "title", "lead_name"],
-			limit=5,
+			limit=100,
 		)
+		duplicates = _without_customers(duplicates)[:5]
 		if not duplicates:
 			return
 		links = [
@@ -278,6 +281,52 @@ def _is_changed(df, before, now):
 	return cstr(old) != cstr(new)
 
 
+def _without_customers(leads):
+	"""The leads that did not become a customer. The others are found as the customer they are now (its mobile, email and
+	name are theirs too, customer_to_lead), so the message names the customer only."""
+	if not leads:
+		return []
+	made = set(frappe.get_all("Customer", filters={"lead_name": ["in", [row.name for row in leads]]}, pluck="lead_name"))
+	return [row for row in leads if row.name not in made]
+
+
+# --------------------------------------------------------------------------- customer -> its lead
+def customer_on_update(doc, method=None):
+	"""Customer: a changed Mobile No, Email ID or (company) name goes to the Lead it was made from."""
+	before = doc.get_doc_before_save()
+	if before and doc.get("lead_name"):
+		customer_to_lead(doc, [f for f in ("mobile_no", "email_id", "customer_name") if cstr(before.get(f)) != cstr(doc.get(f))])
+
+
+def customer_after_rename(doc, method=None, old=None, new=None, merge=False):
+	"""The Rename dialog changes the name too when customers are named after it."""
+	if not merge and doc.get("lead_name") and frappe.defaults.get_global_default("cust_master_name") == "Customer Name":
+		customer_to_lead(doc, ["customer_name"])
+
+
+def customer_to_lead(customer, changed):
+	"""Written past the Lead's own save, which keeps a Converted Lead as it was; its Recent Changes show who did it.
+	An emptied value stays on the Lead. The name of an Individual is the person's, not a company: it is not copied."""
+	from alantech_erp.sales.customer import is_individual
+	from alantech_erp.setup.change_log import log
+
+	if not changed:
+		return
+	fields = ["mobile_no", "email_id", "company_name", "title", "whatsapp_no"]
+	lead = frappe.db.get_value("Lead", customer.lead_name, fields, as_dict=True)
+	if not lead:
+		return
+	values = {f: customer.get(f) for f in ("mobile_no", "email_id") if f in changed and customer.get(f)}
+	if "customer_name" in changed and customer.get("customer_name") and not is_individual(customer):
+		values["company_name"] = values["title"] = customer.customer_name  # title as Lead.set_title
+	values = {f: v for f, v in values.items() if cstr(lead.get(f)) != cstr(v)}
+	if not values:
+		return
+	search = {"mobile_search": mobile_search_text(values["mobile_no"], lead.whatsapp_no)} if "mobile_no" in values else {}
+	frappe.db.set_value("Lead", customer.lead_name, {**values, **search}, update_modified=False)
+	log("Lead", customer.lead_name, {f: (lead.get(f), v) for f, v in values.items() if f != "title"}, via=("Customer", customer.name))
+
+
 # --------------------------------------------------------------------------- check before save (lead.js)
 def _lead_conflicts(lead, mobile_no=None, email_id=None):
 	"""Other leads that already have this Mobile No / Email ID (numbers compared after cleaning up)."""
@@ -301,7 +350,7 @@ def _lead_conflicts(lead, mobile_no=None, email_id=None):
 		limit=200,
 	)
 	found = []
-	for row in rows:
+	for row in _without_customers(rows):
 		if mkey and mobile_key(row.mobile_no) == mkey:
 			found.append({"field": "mobile_no", "value": mobile_no, "lead": row.name, "lead_title": row.title or row.lead_name or row.name})
 		if ekey and email_key(row.email_id) == ekey:
@@ -310,19 +359,31 @@ def _lead_conflicts(lead, mobile_no=None, email_id=None):
 
 
 @frappe.whitelist()
-def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
-	"""Shown before a lead is saved with a Mobile No / Email ID another lead has, with a link to that lead.
+def find_lead_conflicts(lead=None, mobile_no=None, email_id=None, company_name=None):
+	"""Shown before a lead is saved with a Mobile No / Email ID another lead or a customer has, or the company name of a
+	customer, with a link to it.
 	A value the saved lead already has is not checked again: an older duplicate must not block
 	saving a change to another field."""
-	from alantech_erp.sales.customer_unique import email_key, mobile_key
+	from alantech_erp.sales.customer_unique import customers_of_lead_values, email_key, made_from_lead, mobile_key
 
 	frappe.has_permission("Lead", "read", throw=True)
 	if lead:
-		saved = frappe.db.get_value("Lead", lead, ["mobile_no", "email_id"], as_dict=True) or {}
+		saved = frappe.db.get_value("Lead", lead, ["mobile_no", "email_id", "company_name"], as_dict=True) or {}
+		if cstr(company_name).strip() == cstr(saved.get("company_name")).strip():
+			company_name = None
 		if mobile_no and mobile_key(mobile_no) == mobile_key(saved.get("mobile_no")):
 			mobile_no = None
 		if email_id and email_key(email_id) == email_key(saved.get("email_id")):
 			email_id = None
+	customers = [
+		{"field": field, "value": value, "customer": name, "customer_name": customer_name, "disabled": disabled}
+		for _label, value, name, customer_name, disabled, field in customers_of_lead_values(
+			mobile_no, email_id, company_name, exclude=made_from_lead(lead)
+		)
+	]
+	for row in customers:  # another team's: no name, no link
+		if not frappe.has_permission("Customer", "read", row["customer"]):
+			row.update({"customer": None, "customer_name": _("a customer in another team")})
 	if frappe.db.get_single_value("CRM Settings", "allow_lead_duplication_based_on_emails"):
 		email_id = None  # as check_email_id_is_unique
 	rows = _lead_conflicts(lead or None, mobile_no, email_id)
@@ -330,7 +391,7 @@ def find_lead_conflicts(lead=None, mobile_no=None, email_id=None):
 		if not frappe.has_permission("Lead", "read", row["lead"]):
 			row["lead"] = None
 			row["lead_title"] = _("a lead in another team")
-	return rows
+	return customers + rows
 
 
 # Address fields shown in the Lead's Address & Contacts block -> the Address field they come from

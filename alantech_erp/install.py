@@ -65,3 +65,13 @@ def fix_dashboard_chart_types():
 	if changed:
 		frappe.db.commit()
 		frappe.clear_cache()
+
+def create_department_root():
+	"""The departments of fixtures/department.json hang under All Departments, which ERPNext's setup wizard makes.
+	The fixtures are read right after this, also on a new site where the wizard has not been done; the wizard
+	leaves an existing root as it is."""
+	if not frappe.db.exists("DocType", "Department") or frappe.db.exists("Department", "All Departments"):
+		return
+	root = frappe.get_doc({"doctype": "Department", "department_name": "All Departments", "is_group": 1, "parent_department": ""})
+	root.flags.ignore_mandatory = True
+	root.insert(ignore_permissions=True)
