@@ -196,12 +196,11 @@ $(document).on("app_ready", () => {
 // without a print format get no column.
 // Print permission, role-restricted formats and the draft / cancelled Print Settings are respected.
 $(document).on("app_ready", () => {
-  const WIDTH = 60;
   const ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>`;
 
   const style = document.createElement("style");
   style.textContent = `html body .frappe-list .list-row-col.alt-print-col {
-  flex: 0 0 ${WIDTH}px; width: ${WIDTH}px; display: flex; justify-content: center; }
+  display: flex; justify-content: center; }
 html body .page-container .frappe-list .alt-print-col .alt-print-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 30px; height: 30px; min-height: 0; padding: 0 !important; border-radius: 7px; }
@@ -219,18 +218,6 @@ html body .page-container .frappe-list .alt-print-col .alt-print-btn svg {
     frappe.set_route("print", doctype, String(name));
   }
 
-  // Actions is pinned to the right on some lists: pin Print beside it, or it scrolls underneath
-  function pin($cell, $actions) {
-    if (!$actions.length) return;
-    const css = getComputedStyle($actions[0]);
-    if (css.position !== "sticky") return;
-    $cell.css({
-      position: "sticky",
-      right: (parseFloat(css.right) || 0) + $actions.outerWidth(),
-      zIndex: css.zIndex,
-      background: "inherit",
-    });
-  }
 
   // before the Actions cell when there is one, else last
   function place($row, $cell, actions_class) {
@@ -240,7 +227,6 @@ html body .page-container .frappe-list .alt-print-col .alt-print-btn svg {
     } else if (!$cell.parent().length) {
       $row.append($cell);
     }
-    pin($cell, $actions);
   }
 
   function add_print_column(lv) {
