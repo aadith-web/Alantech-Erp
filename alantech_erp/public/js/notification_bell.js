@@ -59,7 +59,7 @@
 
 	function render_items(logs) {
 		if (!logs.length) {
-			return `<p class="text-muted alt-bell-empty">${__("No notifications yet.")}</p>`;
+			return `<p class="text-muted alt-bell-empty">${__("No new notifications.")}</p>`;
 		}
 		return `<ul class="alt-bell-list">${logs
 			.map(
@@ -84,13 +84,13 @@
 				frappe.set_route("List", "Notification Log");
 			},
 			secondary_action_label: __("Clear all"),
-			// marks every unread notification of the user as read; the rows stay in the list
+			// marks every unread notification of the user as read; the popup empties, rows stay in Notification Log
 			secondary_action() {
 				frappe
 					.xcall("alantech_erp.setup.notifications.mark_all_read")
 					.then((r) => {
 						set_unread(r && r.unread);
-						dialog.$wrapper.find(".alt-bell-item").removeClass("unread");
+						$body.html(render_items([]));
 					})
 					.catch(() => {});
 			},
@@ -102,7 +102,7 @@
 		frappe
 			.xcall("alantech_erp.setup.notifications.get_notification_logs", { limit: LATEST })
 			.then((result) => {
-				const logs = (result && result.notification_logs) || [];
+				const logs = ((result && result.notification_logs) || []).filter((log) => !log.read);
 				$body.html(render_items(logs));
 				$body.on("click", ".alt-bell-item", function (e) {
 					e.preventDefault();
