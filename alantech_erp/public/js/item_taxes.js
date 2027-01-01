@@ -79,7 +79,28 @@
 		return [...rates].sort((a, b) => a - b).map((r) => `${r}%`).join(" / ");
 	};
 
+	// Total Qty and Line Items: the first lines of the panel. Called by the items table too (a new empty row changes only
+	// the count); true: they are in the panel, so not under the table (drawer_table_cards.js, grid_row_views.js)
+	function draw_count(frm) {
+		const form = [...SALES, ...PURCHASE].includes(frm?.doctype) && frm.fields_dict.total_taxes_and_charges?.$wrapper?.[0]?.parentElement;
+		if (!form) return false;
+		let box = form.querySelector(":scope > .alt-sum-count");
+		if (!box) {
+			box = document.createElement("div");
+			box.className = "alt-sum-count";
+			form.prepend(box);
+		}
+		const rows = frm.doc.items || [];
+		const qty = flt(rows.reduce((sum, row) => sum + flt(row.qty), 0), 3);
+		const decimals = (String(qty).split(".")[1] || "").length; // 2.5 is not shown as 3
+		const html = `<div><span>${__("Total Qty")}</span><b>${format_number(qty, null, decimals)}</b></div><div><span>${__("Line Items")}</span><b>${rows.length}</b></div>`;
+		if (box.__html !== html) box.innerHTML = box.__html = html;
+		return true;
+	}
+	frappe.ui.form.alt_item_count = (grid) => grid.df?.fieldname === "items" && draw_count(grid.frm);
+
 	function draw(frm) {
+		draw_count(frm);
 		const control = frm.fields_dict.total_taxes_and_charges?.$wrapper?.[0];
 		if (!control) return;
 		frm.layout.wrapper[0].classList.toggle("alt-tax-closed", !frm.__alt_tax_open);

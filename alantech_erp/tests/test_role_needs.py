@@ -97,6 +97,8 @@ class TestRoleNeeds(TestCase):
 				if doctype in role_needs.ADMIN_DELETES and role == "System Manager":
 					self.assertEqual(rights & {"create", "delete"}, {"delete"})  # admin deletes a Lead
 					continue
+				if doctype in role_needs.ASSET_RIGHTS.get(role, {}):
+					continue
 				if doctype in role_needs.CRM_DOCTYPES and role in role_needs.CRM_ROLES:
 					continue
 				if doctype == "Address":

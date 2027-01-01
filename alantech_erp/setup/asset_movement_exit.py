@@ -13,6 +13,8 @@ goes to Asset Repair (setup/asset_request_return.py, alantech/doctype/employee_a
 """
 
 from alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover import check_can_receive_asset
+from alantech_erp.setup.asset_notify import notify_movement
+from alantech_erp.setup.issue_payroll_check import check_payroll_completed
 
 
 def validate(doc, method=None):
@@ -24,3 +26,11 @@ def validate(doc, method=None):
 		if employee and employee not in checked:
 			checked.add(employee)
 			check_can_receive_asset(employee, doc.transaction_date)
+			# the handover's rule; an approved request and Assign asset on the profile went around it
+			check_payroll_completed(employee, doc.transaction_date)
+
+
+def on_submit(doc, method=None):
+	"""Assign asset on the employee profile: nothing else tells the employee"""
+	if doc.purpose == "Issue" and not doc.reference_doctype:
+		notify_movement(doc)

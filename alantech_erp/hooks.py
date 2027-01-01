@@ -235,6 +235,8 @@ extend_doctype_class = {
 # Employee import summary (setup/employee_user.py): Employee.on_update clears the whole cache
 persistent_cache_keys = ["alt_employee_import_notes|*"]
 doctype_list_js = {
+    # Open / Approved / Rejected / Asset Pending instead of Draft / Submitted
+    "Asset Request": "public/js/asset_request_list.js",
     # "Create Category Chain": a Category with its Sub and Micro Categories in one save (setup/item_category_chain.py)
     "Item Category Master": "public/js/item_category_master_list.js",
     "Employee": "public/js/employee_list.js",
@@ -610,6 +612,7 @@ doc_events = {
     # no asset Issue to a Left / relieved employee, from any document (setup/asset_movement_exit.py)
     "Asset Movement": {
         "validate": "alantech_erp.setup.asset_movement_exit.validate",
+        "on_submit": "alantech_erp.setup.asset_movement_exit.on_submit",
     },
     # Return request: Asset Condition recorded by HR before approval (ClickUp 14yr2e58th7)
     # a Damaged return goes to Asset Repair on approval, and the asset is taken back on approval
@@ -1502,6 +1505,8 @@ after_migrate = [
     # Roles / role profiles / DocType rights by designation (ClickUp 14yr2e5942j, 14yr2e59435);
     # after every other permission set-up above, which it overrides on the matrix DocTypes
     "alantech_erp.setup.designation_roles.execute",
+    # asset reports for Accounts Head and Finance Manager (setup/role_needs.py)
+    "alantech_erp.setup.role_needs.asset_reports",
     #Auto checkout
     "alantech_erp.setup.auto_checkout.set_auto_checkout_default_on",
     "alantech_erp.purchase.min_qty.setup_notifications",
@@ -1515,6 +1520,7 @@ after_migrate = [
     "alantech_erp.demo.data.after_migrate",
     "alantech_erp.setup.asset_handover.allow_employees_to_read_handover",
     "alantech_erp.setup.asset_handover.allow_hr_to_assign_asset",
+    "alantech_erp.setup.asset_handover.allow_hr_to_repair",
    
 
 ]

@@ -967,6 +967,23 @@
    "collapsible": 1,
    "hidden": 0,
    "indent": 0,
+   "is_default_module": 0,
+   "item_type": "DocType",
+   "keep_closed": 0,
+   "label": "Asset Request",
+   "link_doctype": "DocType",
+   "link_to": "Asset Request",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "indent": 0,
    "is_default_module": 1,
    "item_type": "DocType",
    "keep_closed": 0,
@@ -1795,7 +1812,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-24 09:35:00.000000",
+ "modified": "2027-01-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "HR and Payroll",
  "name": "HR & Payroll",

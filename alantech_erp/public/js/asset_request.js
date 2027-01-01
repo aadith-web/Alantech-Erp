@@ -5,7 +5,7 @@
 const ALT_RETURN = "alantech_erp.setup.asset_request_return";
 const ALT_ISSUE = "alantech_erp.setup.asset_request_issue";
 const ALT_INSPECTION = ["alt_condition", "alt_damage_details", "alt_inspected_by", "alt_inspection_date",
-	"alt_inspection_remarks"];
+	"alt_inspection_remarks", "alt_recover_from_salary", "alt_deduction_amount"];
 
 frappe.ui.form.on("Asset Request", {
 	setup(frm) {
@@ -19,6 +19,8 @@ frappe.ui.form.on("Asset Request", {
 	refresh(frm) {
 		alt_employee_access(frm);
 		alt_inspection_access(frm);
+		alt_own_request(frm);
+		frm.set_df_property("alt_return_qty", "read_only", frm.doc.docstatus === 0 ? 0 : 1);
 		alt_issue_refresh(frm);
 		if (frm.doc.request_type !== "Return" || frm.doc.docstatus !== 1 || frm.doc.status !== "Approved") return;
 
@@ -38,6 +40,12 @@ frappe.ui.form.on("Asset Request", {
 			});
 	},
 
+	// Approved / Rejected counts only once submitted; saved only, the request looked approved while nothing was given
+	after_save(frm) {
+		if (frm.doc.docstatus !== 0 || !["Approved", "Rejected"].includes(frm.doc.status) || !frm.perm?.[0]?.submit) return;
+		setTimeout(() => frm.doc.docstatus === 0 && !frm.is_dirty() && frm.savesubmit(), 300);
+	},
+
 	status(frm) {
 		if (frm.doc.request_type === "Return" && frm.doc.status === "Approved") alt_inspection_defaults(frm);
 	},
@@ -45,8 +53,49 @@ frappe.ui.form.on("Asset Request", {
 	alt_condition(frm) {
 		if (frm.doc.alt_condition !== "Damaged") frm.set_value("alt_damage_details", "");
 		if (frm.doc.alt_condition) alt_inspection_defaults(frm);
+		alt_deduction_default(frm);
+	},
+
+	alt_recover_from_salary(frm) {
+		alt_deduction_default(frm);
+	},
+
+	alt_return_qty(frm) {
+		const held = cint(frm.doc.alt_held_qty);
+		if (held > 1 && (cint(frm.doc.alt_return_qty) < 1 || cint(frm.doc.alt_return_qty) > held)) {
+			frappe.show_alert({ message: __("Enter a quantity from 1 to {0}.", [held]), indicator: "orange" });
+			frm.set_value("alt_return_qty", held);
+			return;
+		}
+		if (flt(frm.doc.alt_deduction_amount)) alt_deduction_default(frm, true);
 	},
 });
+
+// Damaged: the amount recovered from salary, seen and changed by HR before approving
+function alt_deduction_default(frm, again) {
+	const { asset, alt_condition, alt_recover_from_salary, alt_return_qty, docstatus } = frm.doc;
+	if (docstatus !== 0) return;
+	if (alt_condition !== "Damaged" || !cint(alt_recover_from_salary)) {
+		if (flt(frm.doc.alt_deduction_amount)) frm.set_value("alt_deduction_amount", 0);
+		return;
+	}
+	if (!asset || (flt(frm.doc.alt_deduction_amount) && !again)) return;
+	frappe
+		.xcall("alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction.get_asset_details", {
+			asset, qty: cint(alt_return_qty) || 1,
+		})
+		.then((d) => {
+			if (frm.doc.asset === asset && frm.doc.alt_condition === "Damaged") frm.set_value("alt_deduction_amount", d?.asset_value || 0);
+		});
+}
+
+// somebody else approves HR's own request (setup/employee_profile_assets.py)
+function alt_own_request(frm) {
+	if (frm.is_new() || frm.doc.docstatus !== 0 || !frm.perm?.[0]?.submit) return;
+	if (!frappe.boot.alantech_employee || frm.doc.employee !== frappe.boot.alantech_employee) return;
+	frm.set_df_property("status", "read_only", 1);
+	frm.set_intro(__("This is your own request: another HR user or the Managing Director approves it."), "blue");
+}
 
 // An employee asks for themselves: Employee is their own record and Status stays as it is, both
 // read-only. HR (who may approve) and System Manager keep both fields. The server refuses the same

@@ -23,7 +23,12 @@ designation, but not everything those documents take:
   admin delete     System Manager deletes a Lead (duplicates, test entries). Frappe offers Delete, also to
                    Administrator, only when a role has the right, and the workbook gives it to none
 
-Rights are only added. Nothing but party address and the last two gives create or delete, and submitting or cancelling a Quotation or
+  assets           ERPNext lets Accounts User and Quality Manager make an Asset, and no designation has those
+                   roles: only Administrator could, so HR had nothing to give. Accounts Head and Finance
+                   Manager create, submit and cancel assets, post their depreciation, scrap them and add the
+                   cost of a repair; Accounts Executive prepares an asset as a draft. HR keeps read
+
+Rights are only added. Nothing but party address and the last three gives create or delete, and submitting or cancelling a Quotation or
 Purchase Order works through the workflow's steps only (sales/workflow_guard.py). Self-service rows
 (Employee) are left alone. Recalculated on every migrate, so a changed workflow is followed.
 """
@@ -54,6 +59,32 @@ CRM_DOCTYPES = (
 	"Opportunity Lost Reason", "Quotation Lost Reason", "Competitor", "Prospect", "Email Campaign",
 	"Sales Partner Type", "Contract", "Contract Template",
 )
+
+KEEP = {"select", "read", "write", "create", "submit", "cancel", "amend", "report", "export", "print", "email"}
+DRAFT = {"select", "read", "write", "create", "report", "print", "email"}
+ASSET_RIGHTS = {
+	**dict.fromkeys(("Accounts Head", "Finance Manager"), {
+		"Asset": KEEP,
+		"Asset Depreciation Schedule": KEEP,
+		"Asset Repair": KEEP,
+		"Location": DRAFT,
+		"Asset Activity": LOOK,
+		"Asset Category": LOOK,
+		"Company": LOOK,  # the form fetches from it
+		"Item": LOOK,
+		"Purchase Receipt": LOOK,
+		"Purchase Invoice": LOOK,
+	}),
+	"Accounts Executive": {
+		"Asset": DRAFT,
+		"Asset Depreciation Schedule": LOOK,
+		"Asset Category": LOOK,
+		"Company": LOOK,  # the form fetches from it
+		"Item": LOOK,
+		"Purchase Receipt": LOOK,
+		"Purchase Invoice": LOOK,
+	},
+}
 
 APPROVER_READS = {
 	"Quotation": ("Customer", "Item", "Item Group", "Item Price", "Price List", "Sales Taxes and Charges Template",
@@ -98,8 +129,40 @@ def collect(spec, designations):
 		if frappe.db.exists("DocType", doctype) and not frappe.get_meta(doctype).istable:
 			for role in CRM_ROLES:
 				add(doctype, role, FULL)
+	_assets(add)
 	return needs
 
+
+def _assets(add):
+	"""The accounts designations and the assets (ASSET_RIGHTS), with what the asset forms point to"""
+	for role, doctypes in ASSET_RIGHTS.items():
+		for doctype, rights in doctypes.items():
+			if not frappe.db.exists("DocType", doctype):
+				continue
+			if not frappe.get_meta(doctype).is_submittable:
+				rights = rights - {"submit", "cancel", "amend"}
+			add(doctype, role, rights)
+			if doctype in ("Asset", "Asset Repair"):
+				for target in _link_targets(doctype)[0]:
+					add(target, role, {"select"})
+
+
+ASSET_REPORTS = ("Fixed Asset Register", "Asset Depreciation Ledger", "Asset Depreciations and Balances")
+
+
+def asset_reports():
+	"""after_migrate, after designation_roles: ERPNext opens these to Accounts User only, which nobody has."""
+	from alantech_erp.setup.designation_roles import _add_has_role
+
+	for report in ASSET_REPORTS:
+		if not frappe.db.exists("Report", report):
+			continue
+		for role in ("Accounts Head", "Finance Manager"):
+			if frappe.db.exists("Role", role):
+				_add_has_role("Report", report, role)
+				custom = frappe.db.get_value("Custom Role", {"report": report})  # replaces the report's own roles
+				if custom:
+					_add_has_role("Custom Role", custom, role)
 
 def _workflow_steps(add, only=None):
 	for name in [only] if only else frappe.get_all("Workflow", filters={"is_active": 1}, pluck="name"):

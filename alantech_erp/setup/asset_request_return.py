@@ -37,7 +37,7 @@ HRMS itself is not changed.
 import frappe
 from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
-from frappe.utils import get_link_to_form, now_datetime, nowdate
+from frappe.utils import cint, flt, get_link_to_form, now_datetime, nowdate
 
 from hrms.hr.doctype.asset_request.asset_request import make_asset_movement as hrms_make_asset_movement
 from hrms.hr.page.employee_profile.employee_profile import review_request as hrms_review_request
@@ -60,16 +60,38 @@ class ReturnAlreadyReceivedError(frappe.ValidationError):
 HANDOVER = "Employee Asset Handover"
 REQUEST = "Asset Request"
 RETURN_ONLY = "eval:doc.request_type=='Return'"
+MORE_THAN_ONE = "eval:doc.request_type=='Return' && doc.alt_held_qty > 1"
+DAMAGED_RETURN = "eval:doc.request_type=='Return' && doc.alt_condition=='Damaged'"
 INSPECTION_FIELDS = (
 	"alt_condition",
 	"alt_damage_details",
 	"alt_inspected_by",
 	"alt_inspection_date",
 	"alt_inspection_remarks",
+	"alt_deduction_amount",
 )
 
 CUSTOM_FIELDS = {
 	REQUEST: [
+		# a grouped asset (5 mobiles in one record): part of what the employee holds can come back
+		{
+			"fieldname": "alt_held_qty",
+			"label": "Quantity Held",
+			"fieldtype": "Int",
+			"insert_after": "asset_name",
+			"read_only": 1,
+			"depends_on": MORE_THAN_ONE,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "alt_return_qty",
+			"label": "Quantity to Return",
+			"fieldtype": "Int",
+			"insert_after": "alt_held_qty",
+			"depends_on": MORE_THAN_ONE,
+			"description": "Only some damaged? Return those first, and the others with another request.",
+			"no_copy": 1,
+		},
 		{
 			"fieldname": "alt_inspection_section",
 			"label": "Asset Inspection",
@@ -98,10 +120,30 @@ CUSTOM_FIELDS = {
 			"mandatory_depends_on": "eval:doc.request_type=='Return' && doc.alt_condition=='Damaged'",
 			"no_copy": 1,
 		},
+		# the damage's salary deduction was made with the asset's full value, without HR seeing it
+		{
+			"fieldname": "alt_recover_from_salary",
+			"label": "Recover From Salary",
+			"fieldtype": "Check",
+			"default": "1",
+			"insert_after": "alt_damage_details",
+			"depends_on": DAMAGED_RETURN,
+			"no_copy": 1,
+		},
+		{
+			"fieldname": "alt_deduction_amount",
+			"label": "Deduction Amount",
+			"fieldtype": "Currency",
+			"options": "Company:company:default_currency",
+			"insert_after": "alt_recover_from_salary",
+			"depends_on": "eval:doc.request_type=='Return' && doc.alt_condition=='Damaged' && doc.alt_recover_from_salary",
+			"description": "Filled with the asset's present value. Change it to the repair cost if that is what the employee pays.",
+			"no_copy": 1,
+		},
 		{
 			"fieldname": "alt_column_break_inspection",
 			"fieldtype": "Column Break",
-			"insert_after": "alt_damage_details",
+			"insert_after": "alt_deduction_amount",
 		},
 		{
 			"fieldname": "alt_inspected_by",
@@ -161,17 +203,22 @@ def validate(doc, method=None):
 	if doc.request_type != "Return":
 		for field in INSPECTION_FIELDS:
 			doc.set(field, None)
+		doc.alt_held_qty = doc.alt_return_qty = 0
 		return
 
+	set_return_qty(doc)
 	if not can_inspect(doc):
 		# an employee cannot fill or change the inspection of their own return
 		before = doc.get_doc_before_save()
 		for field in INSPECTION_FIELDS:
 			doc.set(field, before.get(field) if before else None)
+		doc.alt_recover_from_salary = before.alt_recover_from_salary if before else 1
 		return
 
 	if doc.alt_condition != DAMAGED:
 		doc.alt_damage_details = None
+		doc.alt_recover_from_salary = 1  # for when it is set to Damaged
+	set_deduction(doc)
 
 	if doc.status != "Approved":
 		return
@@ -191,6 +238,39 @@ def validate(doc, method=None):
 		)
 	doc.alt_inspected_by = doc.alt_inspected_by or frappe.session.user
 	doc.alt_inspection_date = doc.alt_inspection_date or nowdate()
+
+
+def set_return_qty(doc):
+	"""Quantity of a grouped asset: what the employee holds, or less. A single asset is always 1."""
+	from alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover import held_qty, is_grouped_asset
+
+	if not doc.asset or not is_grouped_asset(doc.asset):
+		doc.alt_held_qty = doc.alt_return_qty = 1
+		return
+	held = held_qty(doc.asset).get(doc.employee, 0)
+	doc.alt_held_qty = held
+	doc.alt_return_qty = cint(doc.alt_return_qty) or held
+	if not 0 < doc.alt_return_qty <= held:
+		frappe.throw(
+			_("{0} holds {1} of asset {2}. Enter a Quantity to Return from 1 to {1}.").format(
+				frappe.bold(doc.employee_name or doc.employee), held, frappe.bold(doc.asset_name or doc.asset)
+			),
+			title=_("Quantity Not Available"),
+		)
+
+
+def set_deduction(doc):
+	"""Damaged: the amount the handover recovers from salary, for HR to see and change before approving."""
+	from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction import asset_value
+
+	if doc.alt_condition != DAMAGED or not cint(doc.alt_recover_from_salary):
+		doc.alt_deduction_amount = 0
+	elif flt(doc.alt_deduction_amount) < 0:
+		frappe.throw(_("Enter a Deduction Amount above zero, or untick Recover From Salary."))
+	elif not flt(doc.alt_deduction_amount):
+		doc.alt_deduction_amount = asset_value(doc.asset, cint(doc.alt_return_qty) or 1)
+		if not doc.alt_deduction_amount:
+			doc.alt_recover_from_salary = 0  # nothing left to recover
 
 
 def on_submit(doc, method=None):
@@ -266,6 +346,16 @@ def before_cancel(doc, method=None):
 	"""doc_events Asset Request before_cancel: the asset was taken back with a handover on approval;
 	that is undone first (it gives the asset back to the employee)."""
 	handover = get_handover(doc.name, submitted_only=True)
+	movement = None if handover else frappe.db.get_value(
+		"Asset Movement", {"reference_doctype": REQUEST, "reference_name": doc.name, "docstatus": 1}, "name"
+	)
+	if movement and doc.request_type == "Issue":
+		frappe.throw(
+			_("Cancel {0} first: it gave the asset to {1}.").format(
+				get_link_to_form("Asset Movement", movement), frappe.bold(doc.employee_name or doc.employee)
+			),
+			title=_("Asset Already Given"),
+		)
 	if handover and doc.request_type == "Issue":
 		frappe.throw(
 			_("Cancel {0} first: it gave the asset to {1}.").format(
@@ -347,16 +437,17 @@ def build_handover(request):
 	for field in ("employee_name", "department"):
 		if handover.meta.has_field(field):
 			handover.set(field, frappe.db.get_value("Employee", request.employee, field))
-	# a grouped asset (ClickUp 14yr2e58t39): the whole quantity the employee holds comes back
+	# a grouped asset (ClickUp 14yr2e58t39): the Quantity to Return of the request
 	from alantech_erp.alantech.doctype.employee_asset_handover.employee_asset_handover import available_qty
 
 	held = available_qty(request.asset, "Receipt", request.employee) or 1
+	qty = min(cint(request.alt_return_qty) or held, held)
 	handover.append(
 		"items",
 		{
 			"asset": request.asset,
 			"asset_name": request.asset_name or frappe.db.get_value("Asset", request.asset, "asset_name"),
-			"qty": held,
+			"qty": qty,
 			"available_qty": held,
 			"current_location": location,
 			"return_location": location,
@@ -364,6 +455,9 @@ def build_handover(request):
 			"issue_description": request.alt_damage_details if request.alt_condition == DAMAGED else None,
 		}
 	)
+	if request.alt_condition == DAMAGED:
+		handover.items[0].recover_from_salary = cint(request.alt_recover_from_salary)
+		handover.items[0].deduction_amount = flt(request.alt_deduction_amount)
 	return handover
 
 

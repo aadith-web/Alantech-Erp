@@ -70,6 +70,14 @@ class TestForms(IntegrationTestCase):
 		item.save()
 		self.assertFalse(item.taxes)
 
+	def test_discount_on_is_in_the_panel(self):
+		for doctype in DOCTYPES:
+			meta = frappe.get_meta(doctype)
+			names = [df.fieldname for df in meta.fields]
+			field = meta.get_field("apply_discount_on")
+			self.assertEqual((field.hidden, field.label), (0, "Discount On"), doctype)
+			self.assertEqual(names.index("apply_discount_on"), names.index("discount_amount") + 1, doctype)
+
 	def test_picked_tax_stays_when_the_price_changes(self):
 		from erpnext.stock.get_item_details import get_item_tax_template as standard
 

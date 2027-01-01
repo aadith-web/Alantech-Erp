@@ -21,6 +21,7 @@ from frappe import _
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.utils import cint, get_link_to_form, now_datetime
 
+from alantech_erp.setup.asset_notify import notify_given, notify_request
 from alantech_erp.setup.asset_request_return import HANDOVER, REQUEST, can_inspect, get_handover
 
 MOVEMENT = "Asset Movement"
@@ -49,6 +50,14 @@ class AssetNotChosenError(frappe.ValidationError):
 def execute():
 	"""after_migrate (hooks.py). Create-only, as for the return's fields."""
 	create_custom_fields(CUSTOM_FIELDS, update=False)
+	# requests carried out before the field was there: the list says Asset Pending without it
+	for name, asset in frappe.db.sql(
+		f"""select r.name, i.asset from `tabAsset Request` r
+		join `tabAsset Movement` m on m.reference_doctype = 'Asset Request' and m.reference_name = r.name and m.docstatus = 1
+		join `tabAsset Movement Item` i on i.parent = m.name
+		where r.docstatus = 1 and r.request_type = 'Issue' and ifnull(r.{FIELD}, '') = ''"""
+	):
+		frappe.db.set_value(REQUEST, name, FIELD, asset, update_modified=False)
 
 
 def free_assets(company, category, txt=""):
@@ -109,6 +118,7 @@ def validate(doc, method=None):
 
 
 def on_submit(doc, method=None):
+	notify_request(doc)
 	if doc.request_type != "Issue" or doc.status != "Approved":
 		return
 	if doc.get(FIELD):
@@ -224,3 +234,4 @@ def give_asset(name: str, asset: str) -> None:
 	check_free(doc, asset)
 	doc.db_set(FIELD, asset)
 	hand_over(doc, asset)
+	notify_given(doc, asset)
