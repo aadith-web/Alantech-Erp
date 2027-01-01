@@ -86,8 +86,20 @@ class AlantechAssetRequest(AssetRequest):
 
 	def validate(self):
 		super().validate()
+		self.check_own_request()
 		if self.request_type == "Issue" and self.employee:
 			check_can_receive_asset(self.employee, nowdate(), self.employee_name)
+
+	def check_own_request(self):
+		"""HRMS refuses this on the employee profile only; the form let HR approve their own request."""
+		if self.status not in ("Approved", "Rejected") or self.docstatus == 2:
+			return
+		if frappe.db.get_value("Employee", self.employee, "user_id") == frappe.session.user:
+			frappe.throw(
+				_("You cannot approve or reject your own request. Another HR user or the Managing Director has to do it."),
+				frappe.PermissionError,
+				title=_("Your Own Request"),
+			)
 
 	def validate_return(self):
 		if not (self.asset and is_grouped_asset(self.asset)):

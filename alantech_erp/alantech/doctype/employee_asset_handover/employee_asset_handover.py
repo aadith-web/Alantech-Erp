@@ -72,6 +72,7 @@ from alantech_erp.alantech.doctype.asset_salary_deduction.asset_salary_deduction
 	check_not_deducted,
 	make_from_handover,
 )
+from alantech_erp.setup.asset_notify import notify_handover
 from alantech_erp.setup.asset_request_return import repair_of_request, request_repair
 from alantech_erp.setup.issue_payroll_check import check_payroll_completed
 from alantech_erp.setup.asset_request_return import validate_handover as validate_asset_request
@@ -79,7 +80,7 @@ from alantech_erp.setup.asset_request_return import validate_handover as validat
 ISSUE, RECEIPT = "Issue", "Receipt"
 GOOD, DAMAGED = "Good", "Damaged"
 CLOSED_ASSET_STATUSES = ("Sold", "Scrapped")
-HANDOVER_ROLES = {"System Manager", "HR Manager", "HR User"}
+HANDOVER_ROLES = {"System Manager", "HR Manager", "HR User", "HR Executive", "Managing Director"}
 
 
 def warranty_expired(expiry, on=None):
@@ -123,6 +124,9 @@ class EmployeeAssetHandover(Document):
 		if self.transaction_type == RECEIPT:
 			self.make_asset_repairs()
 			self.make_salary_deductions()
+			self.tell_missing_deductions()
+		if not self.asset_request:  # a request tells the employee itself
+			notify_handover(self)
 
 	def before_cancel(self):
 		self.check_later_movements()
@@ -219,10 +223,10 @@ class EmployeeAssetHandover(Document):
 					row.idx, label, asset.company, self.company))
 			if asset.status in CLOSED_ASSET_STATUSES:
 				frappe.throw(_("Row {0}: Asset {1} is {2}.").format(row.idx, label, _(asset.status)))
-			if self.transaction_type == ISSUE and asset.status == "Out of Order":
+			if self.transaction_type == ISSUE and asset.status == "Out of Order" and not is_grouped(asset):
 				frappe.throw(_("Row {0}: Asset {1} is Out of Order (under repair) and cannot be issued.").format(
 					row.idx, label))
-			repair = unrepaired([row.asset]).get(row.asset) if self.transaction_type == ISSUE else None
+			repair = unrepaired([row.asset]).get(row.asset) if self.transaction_type == ISSUE and not is_grouped(asset) else None
 			if repair:
 				frappe.throw(_("Row {0}: Asset {1} can be issued once its Asset Repair {2} is Completed (Repair Status: {3}).").format(
 					row.idx, label, get_link_to_form("Asset Repair", repair.name), _(repair.repair_status)),
@@ -388,6 +392,16 @@ class EmployeeAssetHandover(Document):
 					", ".join(get_link_to_form("Asset Salary Deduction", n) for n in created)),
 				title=_("Salary Deduction"), indicator="orange")
 
+	def tell_missing_deductions(self):
+		"""An asset reported Missing comes back: its value is (being) deducted from salary. HR decides."""
+		names = frappe.get_all("Asset Salary Deduction", filters={"docstatus": 1, "reason": "Missing",
+			"employee": self.employee, "asset": ["in", [r.asset for r in self.items]]}, pluck="name")
+		if names:
+			frappe.msgprint(
+				_("This asset was reported Missing and its value is deducted from salary with {0}. Cancel the deduction if the amount should not be recovered now that the asset is back.").format(
+					", ".join(get_link_to_form("Asset Salary Deduction", n) for n in names)),
+				title=_("Salary Deduction for a Missing Asset"), indicator="orange")
+
 	# --- cancel ----------------------------------------------------------
 	def salary_deductions(self):
 		"""This Receipt's deductions that are not cancelled yet."""
@@ -438,7 +452,8 @@ class EmployeeAssetHandover(Document):
 					frappe.throw(_("Asset {0}: {1} of the {2} issued here were already received back. Cancel that Receipt first.").format(
 						label, qty - held, qty))
 			else:
-				free = available_qty(row.asset, ISSUE)
+				# in the store, damaged or not
+				free = cint(frappe.db.get_value("Asset", row.asset, "asset_quantity")) - sum(held_qty(row.asset).values())
 				if free < qty:
 					frappe.throw(_("Asset {0}: {1} of the {2} received here were issued again. Cancel that Issue first.").format(
 						label, qty - free, qty))
@@ -513,18 +528,36 @@ def unrepaired(names):
 	return {asset: r for asset, r in latest.items() if r.repair_status != "Completed"}
 
 
+def damaged_units(name):
+	"""Grouped asset: how many of its units wait for a repair, so the good ones can still be issued. A repair
+	made from a handover is for that row's Quantity; one made by hand does not say how many: all of them."""
+	total = cint(frappe.db.get_value("Asset", name, "asset_quantity"))
+	repairs = frappe.get_all("Asset Repair", filters={"asset": name, "docstatus": ["<", 2]},
+	                         fields=["name", "repair_status"], order_by="creation desc")
+	units, repaired = 0, False
+	for r in repairs:
+		if r.repair_status == "Completed":
+			repaired = True
+			continue
+		if r.repair_status == "Cancelled" and repaired:
+			continue  # called off, then repaired with a later one
+		qty = frappe.db.get_value("Employee Asset Handover Item", {"asset_repair": r.name, "docstatus": 1}, "qty")
+		units += cint(qty) or total
+	return min(units, total)
+
+
 def available_qty(name, transaction_type=ISSUE, employee=None, asset=None):
 	"""Issue: quantity not issued to anyone. Receipt: quantity `employee` holds."""
 	asset = asset or frappe.db.get_value("Asset", name, ["asset_quantity", "custodian", "status"], as_dict=True)
 	if not asset:
 		return 0
-	if transaction_type == ISSUE and unrepaired([name]):
+	if transaction_type == ISSUE and not is_grouped(asset) and unrepaired([name]):
 		return 0
 	if is_grouped(asset):
 		held = held_qty(name)
 		if transaction_type == RECEIPT:
 			return held.get(employee, 0)
-		return max(cint(asset.asset_quantity) - sum(held.values()), 0)
+		return max(cint(asset.asset_quantity) - sum(held.values()) - damaged_units(name), 0)
 	if transaction_type == RECEIPT:
 		return 1 if employee and asset.custodian == employee else 0
 	return 0 if asset.custodian or asset.status == "Out of Order" else 1
@@ -596,8 +629,6 @@ def pickable_assets(filters, txt=""):
 	filters = frappe._dict(filters or {})
 	receipt = filters.transaction_type == RECEIPT
 	conditions = {"docstatus": 1, "status": ["not in", CLOSED_ASSET_STATUSES]}
-	if not receipt:
-		conditions["status"] = ["not in", (*CLOSED_ASSET_STATUSES, "Out of Order")]
 	if filters.company:
 		conditions["company"] = filters.company
 	or_filters = None
@@ -618,11 +649,12 @@ def pickable_assets(filters, txt=""):
 	repairing = {} if receipt else unrepaired([a.name for a in assets])
 	result = []
 	for a in assets:
-		if a.name in repairing:
+		# a grouped asset under repair: its good units are still there (damaged_units)
+		if not receipt and not is_grouped(a) and (a.name in repairing or a.status == "Out of Order"):
 			continue
 		if is_grouped(a):
 			holdings = {emp: q for (name, emp), q in held.items() if name == a.name}
-			qty = holdings.get(filters.employee, 0) if receipt else cint(a.asset_quantity) - sum(holdings.values())
+			qty = holdings.get(filters.employee, 0) if receipt else cint(a.asset_quantity) - sum(holdings.values()) - damaged_units(a.name)
 		elif receipt:
 			qty = 1 if filters.employee and a.custodian == filters.employee else 0
 		else:

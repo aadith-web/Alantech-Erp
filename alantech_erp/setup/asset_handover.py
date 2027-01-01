@@ -111,5 +111,18 @@ def allow_hr_to_assign_asset():
 
     for role in ("HR User", "HR Manager"):
         add_permission("Asset Movement", role, 0)
-        for ptype in ("read", "write", "create"):
+        # without submit the movement stayed a draft and the employee never got the asset
+        for ptype in ("read", "write", "create", "submit", *(("cancel",) if role == "HR Manager" else ())):
             update_permission_property("Asset Movement", role, 0, ptype, 1)
+
+
+def allow_hr_to_repair():
+    """A damaged return opens an Asset Repair. No designation could open it, so the repair was never
+    completed and the asset could never be issued again."""
+    from frappe.permissions import add_permission, update_permission_property
+
+    for role, rights in (("HR Manager", ("read", "write", "create", "submit", "cancel", "print", "email", "report")),
+                         ("HR User", ("read", "report"))):
+        add_permission("Asset Repair", role, 0)
+        for ptype in rights:
+            update_permission_property("Asset Repair", role, 0, ptype, 1)

@@ -132,7 +132,9 @@
 		sizes.disconnect();
 		decided = new WeakMap();
 		if (!document.body.classList.contains(FULL)) return;
-		document.querySelectorAll(".alt-drawer .at-gtd-pane > *").forEach((el) => sizes.observe(el));
+		// its content too: a section stretched to the end of the other column (.alt-fs-fill) keeps its height while
+		// fields appear in it (the address of the picked customer), and they ran over the section below
+		document.querySelectorAll(".alt-drawer .at-gtd-pane > *, .alt-drawer .at-gtd-pane > .form-section > .section-body").forEach((el) => sizes.observe(el));
 		layout();
 	};
 	window.addEventListener("resize", () => {

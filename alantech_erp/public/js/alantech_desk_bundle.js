@@ -3987,7 +3987,9 @@ html body .page-container .frappe-list .list-row-col:not(.list-subject, .select-
 		sizes.disconnect();
 		decided = new WeakMap();
 		if (!document.body.classList.contains(FULL)) return;
-		document.querySelectorAll(".alt-drawer .at-gtd-pane > *").forEach((el) => sizes.observe(el));
+		// its content too: a section stretched to the end of the other column (.alt-fs-fill) keeps its height while
+		// fields appear in it (the address of the picked customer), and they ran over the section below
+		document.querySelectorAll(".alt-drawer .at-gtd-pane > *, .alt-drawer .at-gtd-pane > .form-section > .section-body").forEach((el) => sizes.observe(el));
 		layout();
 	};
 	window.addEventListener("resize", () => {
@@ -4525,7 +4527,28 @@ alantech.approval.pick_next = function (frm, action) {
 		return [...rates].sort((a, b) => a - b).map((r) => `${r}%`).join(" / ");
 	};
 
+	// Total Qty and Line Items: the first lines of the panel. Called by the items table too (a new empty row changes only
+	// the count); true: they are in the panel, so not under the table (drawer_table_cards.js, grid_row_views.js)
+	function draw_count(frm) {
+		const form = [...SALES, ...PURCHASE].includes(frm?.doctype) && frm.fields_dict.total_taxes_and_charges?.$wrapper?.[0]?.parentElement;
+		if (!form) return false;
+		let box = form.querySelector(":scope > .alt-sum-count");
+		if (!box) {
+			box = document.createElement("div");
+			box.className = "alt-sum-count";
+			form.prepend(box);
+		}
+		const rows = frm.doc.items || [];
+		const qty = flt(rows.reduce((sum, row) => sum + flt(row.qty), 0), 3);
+		const decimals = (String(qty).split(".")[1] || "").length; // 2.5 is not shown as 3
+		const html = `<div><span>${__("Total Qty")}</span><b>${format_number(qty, null, decimals)}</b></div><div><span>${__("Line Items")}</span><b>${rows.length}</b></div>`;
+		if (box.__html !== html) box.innerHTML = box.__html = html;
+		return true;
+	}
+	frappe.ui.form.alt_item_count = (grid) => grid.df?.fieldname === "items" && draw_count(grid.frm);
+
 	function draw(frm) {
+		draw_count(frm);
 		const control = frm.fields_dict.total_taxes_and_charges?.$wrapper?.[0];
 		if (!control) return;
 		frm.layout.wrapper[0].classList.toggle("alt-tax-closed", !frm.__alt_tax_open);
@@ -5623,9 +5646,10 @@ alantech.approval.pick_next = function (frm, action) {
 		const total = qty ? rows.reduce((a, r) => a + flt(r[qty.fieldname]), 0) : null;
 		const total_label = picker?.total_label || (/^(qty|quantity)$/.test(qty?.fieldname) ? __("Total Qty") : __("Total {0}", [__(qty?.label || "")]));
 		const decimals = Math.min(3, (String(flt(total, 3)).split(".")[1] || "").length); // 2.5 is not shown as 3
+		const in_panel = frappe.ui.form.alt_item_count?.(grid); // Total Qty and Count are in the total panel (item_taxes.js)
 		const $f = $host.find(".alt-tc__foot").html(`
-			${qty ? `<div class="alt-tc__stat">${esc(total_label)} - <b>${format_number(total, null, decimals)}</b></div>` : ""}
-			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat">${__("Count")} - <b>${rows.length}</b></div>`}
+			${qty && !in_panel ? `<div class="alt-tc__stat">${esc(total_label)} - <b>${format_number(total, null, decimals)}</b></div>` : ""}
+			${picker?.hide_line_items || in_panel ? "" : `<div class="alt-tc__stat">${__("Line Items")} - <b>${rows.length}</b></div>`}
 			<span class="alt-tc__spacer"></span>`);
 		if (can_add(grid) && !picker?.hide_more) {
 			$(`<button type="button" class="btn alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)
@@ -6211,10 +6235,10 @@ alantech.approval.pick_next = function (frm, action) {
 		const rows = (grid.frm && grid.frm.doc[grid.df.fieldname]) || [];
 		const items = [];
 		const qty = fields.find((df) => /^(qty|quantity)$/.test(df.fieldname) && ["Int", "Float"].includes(df.fieldtype));
-		if (qty) {
+		if (qty && !frappe.ui.form.alt_item_count?.(grid)) {
 			const sum = rows.reduce((s, r) => s + flt(r[qty.fieldname]), 0);
 			const decimals = Math.min(3, (String(flt(sum, 3)).split(".")[1] || "").length);
-			items.push(`<span>${__("Total Qty")} - <b>${format_number(sum, null, decimals)}</b></span>`, `<span>${__("Count")} - <b>${rows.length}</b></span>`);
+			items.push(`<span>${__("Total Qty")} - <b>${format_number(sum, null, decimals)}</b></span>`, `<span>${__("Line Items")} - <b>${rows.length}</b></span>`);
 		}
 		(conf(grid).totals || []).forEach((t) => {
 			let v = 0;

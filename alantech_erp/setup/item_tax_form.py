@@ -45,10 +45,10 @@ BESIDE = {
 	"Purchase Receipt": ("incoterm", "named_place", "shipping_rule", "remarks", "instructions"),
 	"Purchase Invoice": ("incoterm", "named_place", "shipping_rule", "remarks"),
 }
-RIGHT = ("total", "additional_discount_percentage", "discount_amount", "total_taxes_and_charges", "grand_total",
+RIGHT = ("total", "additional_discount_percentage", "discount_amount", "apply_discount_on", "total_taxes_and_charges", "grand_total",
 	"rounding_adjustment", "rounded_total", "in_words", "total_advance", "advance_paid", "outstanding_amount")
 TAX_SECTION = "taxes_section"
-TAX_DETAILS = ("taxes_and_charges", "taxes", "tax_category", "shipping_rule", "incoterm", "named_place", "apply_discount_on",
+TAX_DETAILS = ("taxes_and_charges", "taxes", "tax_category", "shipping_rule", "incoterm", "named_place",
 	"is_cash_or_non_trade_discount", "additional_discount_account", "coupon_code", "disable_rounded_total",
 	"use_company_roundoff_cost_center")
 LABELS = {
@@ -74,6 +74,7 @@ def execute():
 	for doctype in DOCTYPES:
 		once(f"alt_item_tax_form_{frappe.scrub(doctype)}", doctype, set_form)
 		once(f"alt_item_tax_column_{frappe.scrub(doctype)}", f"{doctype} Item", set_item_table)
+		once(f"alt_discount_on_{frappe.scrub(doctype)}", doctype, set_discount_on)
 	set_item()
 
 
@@ -110,6 +111,22 @@ def set_form(doctype):
 	):
 		if meta.has_field(fieldname):
 			set_property(doctype, fieldname, "depends_on", condition, "Data")
+
+
+def set_discount_on(doctype):
+	"""Net Total or Grand Total: in the panel under the discount (it was hidden, or closed in Tax Details)."""
+	meta = frappe.get_meta(doctype)
+	names = [df.fieldname for df in meta.fields]
+	if not {"apply_discount_on", "discount_amount"} <= set(names):
+		return
+	names.remove("apply_discount_on")
+	names.insert(names.index("discount_amount") + 1, "apply_discount_on")
+	set_property(doctype, None, "field_order", json.dumps(names), "Data")
+	for prop, value, prop_type in (
+		("hidden", "0", "Check"), ("label", "Discount On", "Data"),
+		("description", "Net Total: the discount is taken before tax. Grand Total: after tax.", "Text"),
+	):
+		set_property(doctype, "apply_discount_on", prop, value, prop_type)
 
 
 def new_order(fields, section, column, beside=()):

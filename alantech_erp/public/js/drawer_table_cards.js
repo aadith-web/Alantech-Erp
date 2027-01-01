@@ -680,9 +680,10 @@
 		const total = qty ? rows.reduce((a, r) => a + flt(r[qty.fieldname]), 0) : null;
 		const total_label = picker?.total_label || (/^(qty|quantity)$/.test(qty?.fieldname) ? __("Total Qty") : __("Total {0}", [__(qty?.label || "")]));
 		const decimals = Math.min(3, (String(flt(total, 3)).split(".")[1] || "").length); // 2.5 is not shown as 3
+		const in_panel = frappe.ui.form.alt_item_count?.(grid); // Total Qty and Count are in the total panel (item_taxes.js)
 		const $f = $host.find(".alt-tc__foot").html(`
-			${qty ? `<div class="alt-tc__stat">${esc(total_label)} - <b>${format_number(total, null, decimals)}</b></div>` : ""}
-			${picker?.hide_line_items ? "" : `<div class="alt-tc__stat">${__("Count")} - <b>${rows.length}</b></div>`}
+			${qty && !in_panel ? `<div class="alt-tc__stat">${esc(total_label)} - <b>${format_number(total, null, decimals)}</b></div>` : ""}
+			${picker?.hide_line_items || in_panel ? "" : `<div class="alt-tc__stat">${__("Line Items")} - <b>${rows.length}</b></div>`}
 			<span class="alt-tc__spacer"></span>`);
 		if (can_add(grid) && !picker?.hide_more) {
 			$(`<button type="button" class="btn alt-tc__add">+ ${esc(picker ? picker.more_label || __("Add more") : __("Add row"))}</button>`)

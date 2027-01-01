@@ -50,7 +50,7 @@ frappe.ui.form.on("Employee Asset Handover", {
 		if ((frm.doc.items || []).some((r) => r.asset_salary_deduction)) {
 			frm.add_custom_button(__("Salary Deductions"), () => frappe.set_route("List", "Asset Salary Deduction", { employee_asset_handover: frm.doc.name }), __("View"));
 		}
-		if (!frm.is_new()) {
+		if (!frm.is_new() && frappe.model.can_read("Asset Repair")) {
 			frm.add_custom_button(__("Asset Repairs"), () => frappe.set_route("List", "Asset Repair", { alt_responsible_employee: frm.doc.employee }), __("View"));
 		}
 	},

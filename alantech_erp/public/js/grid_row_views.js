@@ -463,10 +463,10 @@
 		const rows = (grid.frm && grid.frm.doc[grid.df.fieldname]) || [];
 		const items = [];
 		const qty = fields.find((df) => /^(qty|quantity)$/.test(df.fieldname) && ["Int", "Float"].includes(df.fieldtype));
-		if (qty) {
+		if (qty && !frappe.ui.form.alt_item_count?.(grid)) {
 			const sum = rows.reduce((s, r) => s + flt(r[qty.fieldname]), 0);
 			const decimals = Math.min(3, (String(flt(sum, 3)).split(".")[1] || "").length);
-			items.push(`<span>${__("Total Qty")} - <b>${format_number(sum, null, decimals)}</b></span>`, `<span>${__("Count")} - <b>${rows.length}</b></span>`);
+			items.push(`<span>${__("Total Qty")} - <b>${format_number(sum, null, decimals)}</b></span>`, `<span>${__("Line Items")} - <b>${rows.length}</b></span>`);
 		}
 		(conf(grid).totals || []).forEach((t) => {
 			let v = 0;
